@@ -21,6 +21,9 @@ internal static class DeviceDriver
     // WASM inside a cold WebView can take a while to hydrate on a low-end emulator.
     public static readonly TimeSpan HydrationTimeout = TimeSpan.FromSeconds(120);
 
+    // Creating an iOS session includes building WebDriverAgent on a cold runner (see Create).
+    private static readonly TimeSpan IosSessionTimeout = TimeSpan.FromMinutes(10);
+
     public static AppiumDriver Create(UITestConfig config)
     {
         var options = new AppiumOptions
@@ -49,7 +52,45 @@ internal static class DeviceDriver
 
         options.AddAdditionalAppiumOption(IOSMobileCapabilityType.BundleId, config.BundleId);
         options.AddAdditionalAppiumOption("newCommandTimeout", 300);
-        return new IOSDriver(config.AppiumServerUri, options, DefaultTimeout);
+        // The first session on a fresh machine compiles WebDriverAgent with xcodebuild, which takes
+        // minutes on a CI runner — far beyond the driver's 60 s default. Give the build and the
+        // first connection room, and put xcodebuild's output in the Appium log so a WDA failure is
+        // diagnosable from the artifact alone.
+        options.AddAdditionalAppiumOption("wdaLaunchTimeout", (int)IosSessionTimeout.TotalMilliseconds);
+        options.AddAdditionalAppiumOption("wdaConnectionTimeout", (int)IosSessionTimeout.TotalMilliseconds);
+        options.AddAdditionalAppiumOption("showXcodeLog", true);
+        // The WKWebView registers with the Web Inspector a beat after launch; let the driver wait
+        // for it rather than report an empty context list on the first ask.
+        options.AddAdditionalAppiumOption("webviewConnectTimeout", 20_000);
+        // A system alert over the app would hide the WebView from the happy path.
+        options.AddAdditionalAppiumOption("autoAcceptAlerts", true);
+        // The HTTP timeout must cover session creation (the WDA build above), so it is far longer
+        // than Android's; ordinary commands still return in milliseconds.
+        return new IOSDriver(config.AppiumServerUri, options, IosSessionTimeout);
+    }
+
+    /// <summary>
+    /// Types into a text field. On iOS, Appium synthesises the keystrokes in JavaScript rather than
+    /// through the system keyboard, and the events a framework binds to are not guaranteed to fire —
+    /// so after typing, make sure the field holds the text and announce it with the <c>input</c> /
+    /// <c>change</c> events Blazor listens for. Android's Chromedriver sends real key events and
+    /// needs none of this.
+    /// </summary>
+    public static void TypeInto(this AppiumDriver driver, IWebElement element, string text, UITestConfig config)
+    {
+        element.SendKeys(text);
+        if (!config.IsIos) return;
+
+        driver.ExecuteScript(
+            """
+            const el = arguments[0], text = arguments[1];
+            if (el.value !== text) {
+              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, text);
+            }
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            """,
+            element, text);
     }
 
     /// <summary>
@@ -64,8 +105,15 @@ internal static class DeviceDriver
             var webview = driver.Contexts.FirstOrDefault(c => c.Contains("WEBVIEW", StringComparison.OrdinalIgnoreCase));
             if (webview is not null)
             {
-                driver.Context = webview;
-                return;
+                // The context can be listed a moment before it is attachable (iOS reports the page
+                // while the Web Inspector is still connecting), so a failed switch is retried
+                // until the deadline rather than failing the run on the first attempt.
+                try
+                {
+                    driver.Context = webview;
+                    return;
+                }
+                catch (WebDriverException) when (DateTime.UtcNow < deadline) { }
             }
             Thread.Sleep(PollInterval);
         }

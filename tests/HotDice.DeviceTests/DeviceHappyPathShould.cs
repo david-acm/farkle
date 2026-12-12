@@ -42,7 +42,7 @@ public sealed partial class DeviceHappyPathShould
             evidence.Capture("launch");
 
             // ── 2. Enter a name and host a game ──
-            driver.FindElements(Selectors.NameInput).First().SendKeys("Alice");
+            driver.TypeInto(driver.FindElements(Selectors.NameInput).First(), "Alice", config);
             driver.WaitForEnabled(Selectors.StartNewGame).Click();
 
             // Detect the game via the DOM, not the WebView URL: Blazor Hybrid drives navigation

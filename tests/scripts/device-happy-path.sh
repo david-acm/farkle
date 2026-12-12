@@ -8,7 +8,7 @@
 #
 # Prereqs (see docs/mobile-device-testing.md): a booted emulator/simulator, an Appium server
 # (auto-started here if UITEST_APPIUM_URL is unset and `appium` is on PATH), the maui workload,
-# and a reachable backend (UITEST_BACKEND_URL). The capture gotchas this script encodes — UDID
+# and a backend on this machine (UITEST_BACKEND_URL, default http://localhost:5000/). The capture gotchas this script encodes — UDID
 # pinning, SIGINT (not kill) to finalize the recording, class isolation — are the reference app's
 # hard-won lessons; the runbook explains each.
 set -euo pipefail
@@ -50,35 +50,86 @@ export UITEST_UDID="$UDID"
 export UITEST_ADB="$(command -v adb || echo adb)"
 log "Target device: $UDID"
 
+# ── Two addresses for ONE backend. The test process runs on this machine and reaches the backend
+#    on localhost (it plays the "second player"). The app reaches the same backend from inside the
+#    device: the Android emulator needs the host-loopback alias 10.0.2.2, an iOS simulator shares
+#    the host network. The app's address has to be baked in at build time — a device can't read a
+#    host environment variable. ─────────────────────────────────────────────────────────────────
+export UITEST_BACKEND_URL="${UITEST_BACKEND_URL:-http://localhost:5000/}"
+if [ "$PLATFORM" = "android" ]; then
+  APP_BACKEND_URL="${UITEST_APP_BACKEND_URL:-http://10.0.2.2:5000}"
+else
+  APP_BACKEND_URL="${UITEST_APP_BACKEND_URL:-http://localhost:5000}"
+fi
+
 # ── Build the app if a prebuilt artifact wasn't supplied. ──────────────────────────────────────
 if [ -z "${UITEST_APP_PATH:-}" ]; then
   if [ "$PLATFORM" = "android" ]; then
-    log "Publishing the Android app…"
-    dotnet publish "$SHELL_CSPROJ" -f net10.0-android -c "$CONFIGURATION" -p:AndroidPackageFormat=apk
+    log "Publishing the Android app (backend: $APP_BACKEND_URL)…"
+    dotnet publish "$SHELL_CSPROJ" -f net10.0-android -c "$CONFIGURATION" -p:AndroidPackageFormat=apk \
+      -p:HotDiceBackendUrl="$APP_BACKEND_URL"
     UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*-Signed.apk' -print -quit)"
     [ -n "$UITEST_APP_PATH" ] || UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*.apk' -print -quit)"
   else
-    log "Building the iOS app for the simulator…"
-    dotnet build "$SHELL_CSPROJ" -f net10.0-ios -c "$CONFIGURATION" -p:RuntimeIdentifier=iossimulator-arm64
+    log "Building the iOS app for the simulator (backend: $APP_BACKEND_URL)…"
+    # HotDiceDeviceTest makes the WKWebView inspectable (Appium can't attach otherwise) and allows
+    # cleartext http to local addresses — see the switch in HotDice.Shell.csproj.
+    dotnet build "$SHELL_CSPROJ" -f net10.0-ios -c "$CONFIGURATION" -p:RuntimeIdentifier=iossimulator-arm64 \
+      -p:HotDiceBackendUrl="$APP_BACKEND_URL" -p:HotDiceDeviceTest=true
     UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*.app' -type d -print -quit)"
   fi
 fi
-export UITEST_APP_PATH
 [ -n "$UITEST_APP_PATH" ] || { echo "Could not locate a built app artifact." >&2; exit 1; }
+[ -e "$UITEST_APP_PATH" ] || { echo "App artifact not found: $UITEST_APP_PATH" >&2; exit 1; }
+# Absolutise: the Appium server resolves a relative app path against ITS working directory.
+UITEST_APP_PATH="$(cd "$(dirname "$UITEST_APP_PATH")" && pwd)/$(basename "$UITEST_APP_PATH")"
+export UITEST_APP_PATH
 log "App artifact: $UITEST_APP_PATH"
+
+# ── Record what we are about to drive. The WebView/OS version is the first thing to check when a
+#    run looks wrong (an old System WebView renders the whole Hybrid UI dated). ─────────────────
+{
+  echo "platform: $PLATFORM"
+  echo "udid: $UDID"
+  if [ "$PLATFORM" = "android" ]; then
+    echo "android: $(adb -s "$UDID" shell getprop ro.build.version.release 2>/dev/null | tr -d '\r') (API $(adb -s "$UDID" shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r'))"
+    echo "model: $(adb -s "$UDID" shell getprop ro.product.model 2>/dev/null | tr -d '\r')"
+    echo "screen: $(adb -s "$UDID" shell wm size 2>/dev/null | tr -d '\r')"
+    echo "webview: $(adb -s "$UDID" shell dumpsys webviewupdate 2>/dev/null | grep -i 'Current WebView package' | tr -d '\r' | sed 's/^ *//')"
+  else
+    xcrun simctl list devices 2>/dev/null | grep -B40 "$UDID" | grep -E '^-- |'"$UDID" | tail -2 | sed 's/^ *//'
+    echo "xcode: $(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
+  fi
+} > "$DIAG_DIR/device-info.txt" 2>&1 || true
+cat "$DIAG_DIR/device-info.txt"
 
 # ── Start an Appium server if none was provided. ───────────────────────────────────────────────
 APPIUM_PID=""
 if [ -z "${UITEST_APPIUM_URL:-}" ]; then
   if command -v appium >/dev/null 2>&1; then
     log "Starting a local Appium server…"
-    # Allow on-demand Chromedriver download so the driver can automate the WebView whatever the
-    # System WebView's Chromium version is (paired with the chromedriverAutodownload capability).
-    appium --log "$DIAG_DIR/appium.log" \
-      --allow-insecure=uiautomator2:chromedriver_autodownload >/dev/null 2>&1 &
+    APPIUM_ARGS=(--log "$DIAG_DIR/appium.log")
+    # Android only: allow on-demand Chromedriver download so the driver can automate the WebView
+    # whatever the System WebView's Chromium version is (paired with the chromedriverAutodownload
+    # capability). The flag names the uiautomator2 driver, which an iOS-only host doesn't have.
+    [ "$PLATFORM" = "android" ] && APPIUM_ARGS+=(--allow-insecure=uiautomator2:chromedriver_autodownload)
+    appium "${APPIUM_ARGS[@]}" >/dev/null 2>&1 &
     APPIUM_PID=$!
     export UITEST_APPIUM_URL="http://127.0.0.1:4723/"
-    sleep 5
+    # Poll for readiness instead of sleeping a fixed time: a cold server on a busy runner can take
+    # longer than any guess, and a run that starts before it listens fails for the wrong reason.
+    appium_ready=0
+    for _ in $(seq 1 60); do
+      if curl -sf "${UITEST_APPIUM_URL}status" >/dev/null 2>&1; then appium_ready=1; break; fi
+      kill -0 "$APPIUM_PID" 2>/dev/null || break
+      sleep 1
+    done
+    if [ "$appium_ready" -ne 1 ]; then
+      echo "::error::The Appium server did not become ready (see appium.log in the artifact)." >&2
+      tail -40 "$DIAG_DIR/appium.log" 2>/dev/null || true
+      kill "$APPIUM_PID" 2>/dev/null || true
+      exit 1
+    fi
   else
     echo "Appium is not on PATH and UITEST_APPIUM_URL is unset. Install appium or set the URL." >&2
     exit 1
@@ -87,8 +138,11 @@ fi
 
 # ── Start screen recording, PINNED to the resolved UDID. Finalize with SIGINT (NOT kill) or the
 #    container writes a truncated, unplayable file. ─────────────────────────────────────────────
-VIDEO="$DIAG_DIR/happy-path.mp4"
+# Every file this run writes carries the platform prefix (the per-state frames already did), so
+# the Android and iOS artifacts can be published side by side without one overwriting the other.
+VIDEO="$DIAG_DIR/$PLATFORM-happy-path.mp4"
 REC_PID=""
+LOG_PID=""
 start_recording() {
   if [ "$PLATFORM" = "android" ]; then
     # screenrecord caps at 180s; the opening flow is well under that.
@@ -109,20 +163,42 @@ finalize_recording() {
   fi
   kill -INT "$REC_PID" 2>/dev/null || true
   wait "$REC_PID" 2>/dev/null || true
+  REC_PID=""
   if [ "$PLATFORM" = "android" ]; then
     sleep 2
     adb -s "$UDID" pull /sdcard/happy-path.mp4 "$VIDEO" >/dev/null 2>&1 || true
     adb -s "$UDID" shell rm -f /sdcard/happy-path.mp4 >/dev/null 2>&1 || true
   fi
 }
+# The app's own log is what explains a launch crash or a blank WebView. iOS: stream the unified
+# log for the app's process while the test runs. Android: dump logcat once at the end.
+start_app_log() {
+  if [ "$PLATFORM" = "ios" ]; then
+    xcrun simctl spawn "$UDID" log stream --style compact \
+      --predicate 'processImagePath CONTAINS "HotDice"' > "$DIAG_DIR/ios-app.log" 2>&1 &
+    LOG_PID=$!
+  fi
+}
+finalize_app_log() {
+  if [ -n "$LOG_PID" ]; then
+    kill "$LOG_PID" 2>/dev/null || true
+    wait "$LOG_PID" 2>/dev/null || true
+    LOG_PID=""
+  fi
+  if [ "$PLATFORM" = "android" ] && [ ! -f "$DIAG_DIR/android-logcat.txt" ]; then
+    adb -s "$UDID" logcat -d -t 4000 > "$DIAG_DIR/android-logcat.txt" 2>/dev/null || true
+  fi
+}
 cleanup() {
   finalize_recording
+  finalize_app_log
   [ -n "$APPIUM_PID" ] && kill "$APPIUM_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 log "Recording to $VIDEO"
 start_recording
+start_app_log
 
 # ── Run the one UI class in isolation (a shared process can leak driver/session state). ─────────
 set +e
@@ -140,7 +216,7 @@ if grep -q "DriveTheOpeningFlowOnDevice \[SKIP\]" "$DIAG_DIR/dotnet-test.log" 2>
   STATUS=1
 fi
 
-finalize_recording; trap - EXIT; [ -n "$APPIUM_PID" ] && kill "$APPIUM_PID" 2>/dev/null || true
+finalize_recording; finalize_app_log; trap - EXIT; [ -n "$APPIUM_PID" ] && kill "$APPIUM_PID" 2>/dev/null || true
 
 # Evidence guard: a green run with no real evidence proves nothing (CLAUDE.md "evidence the change").
 # The VIDEO is the primary visual proof, so a missing/blank one is FATAL — a real ~30s screen recording
