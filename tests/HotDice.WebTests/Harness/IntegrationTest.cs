@@ -3,6 +3,7 @@ using System.Text;
 using Alba;
 using HotDice.ApiClient;
 using HotDice.ApiClient.Models;
+using HotDice.SharedKernel.Scoring;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Wolverine;
@@ -124,6 +125,9 @@ public abstract class IntegrationTest : IAsyncLifetime
     Client.Api.Games[gameId].Players[playerId].Keeps.PostAsync(
       new KeepDiceRequest { DiceValues = dice.Select(v => (int?)v).ToList() });
 
+  protected Task<SetAsideResponse?> SetAsideAsync(int gameId, int playerId, int die) =>
+    Client.Api.Games[gameId].Players[playerId].Setasides.PostAsync(new SetDiceAsideRequest { DieValue = die });
+
   protected Task<PassTurnResponse?> PassAsync(int gameId, int playerId) =>
     Client.Api.Games[gameId].Players[playerId].Turns.PostAsync();
 
@@ -138,6 +142,25 @@ public abstract class IntegrationTest : IAsyncLifetime
     var player2 = await JoinAsync(gameId, "Allison");
     await BeginAsync(gameId);
     return (gameId, player1, player2);
+  }
+
+  // Starts a two-player game and rolls once, retrying until the roll has a scoring trick, then returns
+  // the dice the greedy MachinePlayer would keep (the highest-scoring trick).
+  protected async Task<(int gameId, int player1, IReadOnlyList<int> bestKeep)> StartGameAndRollBestKeepAsync()
+  {
+    for (var attempt = 0; attempt < 10; attempt++)
+    {
+      var (gameId, player1, _) = await StartTwoPlayerGameAsync();
+
+      var roll = await RollAsync(gameId, player1);
+      var dice = (roll!.DiceValues ?? []).Select(v => v ?? 0).ToList();
+      var bestKeep = MachinePlayer.ChooseBestKeep(dice);
+      if (bestKeep.Count > 0) return (gameId, player1, bestKeep);
+
+      await Fixture.ResetAsync(); // clear the HotDice attempt's streams before retrying
+    }
+
+    throw new InvalidOperationException("No scoring trick was rolled after 10 attempts.");
   }
 }
 
