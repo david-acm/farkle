@@ -36,6 +36,16 @@
   }
 
   [Fact]
+  public void SayDisplayNamesArePublicInTheGameHistory()
+  {
+    // #391 (PR 402): GET /api/games/history and the /history page list every finished game's
+    // display names and scores to anyone, searchable by name.
+    var names = RenderPage().Find("[data-testid='privacy-player-names']").TextContent;
+
+    names.Should().Contain("game history").And.Contain("search").And.Contain("real name");
+  }
+
+  [Fact]
   public void NameTheBrowserStorageKeysAndCookiesTheAppUses()
   {
     var storage = RenderPage().Find("[data-testid='privacy-storage']").TextContent;

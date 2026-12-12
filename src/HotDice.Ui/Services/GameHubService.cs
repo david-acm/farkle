@@ -45,6 +45,7 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
     public event Action<LobbyStateResponse, string?>? OnGameBegan;
     public event Action<GameStateResponse, string?>? OnTableChanged;
     public event Action<GameStateResponse, string?>? OnDiceRolled;
+    public event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
@@ -65,6 +66,7 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
         Listen<LobbyStateResponse>("GameBegan", (p, t) => OnGameBegan?.Invoke(p, t));
         Listen<GameStateResponse>("TableChanged", (p, t) => OnTableChanged?.Invoke(p, t));
         Listen<GameStateResponse>("DiceRolled", (p, t) => OnDiceRolled?.Invoke(p, t));
+        Listen<PlayerAbandonedResponse>("PlayerAbandoned", (p, t) => OnPlayerAbandoned?.Invoke(p, t));
 
         // #242 — connection dropped, auto-reconnect retrying (flaky network / server restart).
         _connection.Reconnecting += error =>

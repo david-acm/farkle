@@ -70,6 +70,8 @@ internal static class GameTelemetry
     V1.DieNotAvailableToSetAside e => e.PlayerId,
     V1.DieNotSetAside e       => e.PlayerId,
     V1.OnlyHostCanStartGame e => e.PlayerId,
+    V1.PlayerAbandoned e      => e.PlayerId,
+    V1.PlayerNotInGame e      => e.PlayerId,
     _                         => null
   };
 }

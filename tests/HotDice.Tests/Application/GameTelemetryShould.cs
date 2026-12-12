@@ -35,6 +35,22 @@ public class GameTelemetryShould
     entry.Properties.Should().Contain(p => p.Key == "@GameEvent");
   }
 
+  // #392 — a departure (and its rejection) is sliceable per player like every other
+  // player-attributed event.
+  [Fact]
+  public void PromoteTheAbandoningPlayerToThePlayerIdDimension()
+  {
+    var logger = new CapturingLogger();
+
+    GameTelemetry.Log(logger, gameId: 42, @event: new GameEvents.V1.PlayerAbandoned(42, 3), position: 9);
+    GameTelemetry.Log(logger, gameId: 42, @event: new GameEvents.V1.PlayerNotInGame(3), position: 10);
+
+    logger.Entries.Should().HaveCount(2);
+    logger.Entries[0].Properties.Should().Contain(p => p.Key == "EventType" && Equals(p.Value, "PlayerAbandoned"));
+    logger.Entries.Should().AllSatisfy(e =>
+      e.Properties.Should().Contain(p => p.Key == "PlayerId" && Equals(p.Value, 3)));
+  }
+
   [Fact]
   public void LeavePlayerIdNull_ForEventsWithoutAPlayer()
   {

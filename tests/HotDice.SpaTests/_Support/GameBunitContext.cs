@@ -74,6 +74,7 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     public event Action<LobbyStateResponse, string?>? OnGameBegan;
     public event Action<GameStateResponse, string?>? OnTableChanged;
     public event Action<GameStateResponse, string?>? OnDiceRolled;
+    public event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
     public bool IsConnected { get; private set; }
 
     public Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default)
@@ -93,6 +94,7 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     public void RaisePlayerJoined(LobbyStateResponse payload, string? traceId = null) => OnPlayerJoined?.Invoke(payload, traceId);
     public void RaiseGameBegan(LobbyStateResponse payload, string? traceId = null) => OnGameBegan?.Invoke(payload, traceId);
     public void RaiseTableChanged(GameStateResponse payload, string? traceId = null) => OnTableChanged?.Invoke(payload, traceId);
+    public void RaisePlayerAbandoned(PlayerAbandonedResponse payload, string? traceId = null) => OnPlayerAbandoned?.Invoke(payload, traceId);
     public void RaiseDiceRolled(GameStateResponse payload, string? traceId = null) => OnDiceRolled?.Invoke(payload, traceId);
   }
 }

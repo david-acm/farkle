@@ -31,6 +31,7 @@ public static class GameNotifications
   public record DiceRolled(int GameId) : GameNotification(GameId);
   public record TableChanged(int GameId) : GameNotification(GameId);
   public record TurnChanged(int GameId, int PlayerId) : GameNotification(GameId);
+  public record PlayerAbandoned(int GameId, int PlayerId) : GameNotification(GameId);
 
   /// <summary>
   /// #242 — a command the decider rejected (validation-as-events). Nothing is appended, so nothing

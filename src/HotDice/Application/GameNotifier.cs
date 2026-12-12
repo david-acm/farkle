@@ -34,6 +34,9 @@ public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub, 
   // #242 — the server's send time (Unix ms, server clock), stamped as the broadcast leaves.
   private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
+  public Task PlayerAbandonedAsync(int gameId, int playerId, CancellationToken ct) =>
+    WithState(gameId, ct, s => Send(gameId, "PlayerAbandoned", AbandonGameMapper.ToPlayerAbandonedResponse(s, playerId), ct));
+
   private Task Send(int gameId, string message, object payload, CancellationToken ct) =>
     hub.Clients.Group($"game-{gameId}").SendAsync(message, payload, OriginatingTraceId(), ct);
 
