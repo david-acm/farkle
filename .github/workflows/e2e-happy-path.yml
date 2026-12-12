@@ -261,7 +261,10 @@ jobs:
         run: docker build -f src/WebApp/Dockerfile -t farkle-webapp:pr-validate .
 
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: Microsoft.Playwright 1.50.0 cannot install Chromium on Ubuntu 26.04 ("Playwright does
+    # not support chromium on ubuntu26.04-x64"), which ubuntu-latest now resolves to. Return to
+    # ubuntu-latest once Playwright is upgraded to a release that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       issues: write
