@@ -34,6 +34,11 @@ burden" of them. Nothing here is a secret; the five values below are plain repos
 
 ## Steps
 
+**Order matters: create the GitHub environment first.** Do step 6.1 (the `google-play-internal`
+environment **with required reviewers**) before anything else, and set the variables last. GitHub silently creates a missing environment **unprotected** the first time a workflow names it, so the release workflow reads the environment through the API and refuses to release — a warning and no upload — unless it has a required-reviewers rule.
+The provider condition in step 2 also names that environment, so it should exist, protected, before
+Google is told to trust it.
+
 Set these once in your shell; nothing below is sensitive.
 
 ```bash
@@ -116,9 +121,11 @@ a human action in the console.
 
 ### 6. GitHub: environment and variables
 
-1. Repository → Settings → Environments → New environment → **`google-play-internal`**. Add
-   **Required reviewers** (the owner). This is the approval gate in front of every Play upload.
-2. Settings → Secrets and variables → Actions → **Variables** → add three repository variables:
+1. **(Do this first.)** Repository → Settings → Environments → New environment →
+   **`google-play-internal`**. Add **Required reviewers** (the owner). This is the approval gate in
+   front of every Play upload.
+2. **(Do this last.)** Settings → Secrets and variables → Actions → **Variables** → add three
+   repository variables:
 
    | Variable | Value |
    |---|---|
@@ -153,6 +160,7 @@ tightly as a key can be:
   shows **no user-managed keys**.
 - `gcloud iam workload-identity-pools providers describe farkle --project="${PROJECT_ID}" --location=global --workload-identity-pool=github`
   shows the attribute condition naming this repository.
+- Settings → Environments shows `google-play-internal` with a required reviewer.
 - Play Console → Users and permissions lists the service account with exactly one app and one permission.
 - After issue #340 lands: an **approved** release run authenticates (the workflow needs
   `permissions: id-token: write`) and uploads to the internal track — this is the first real proof

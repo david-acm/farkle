@@ -39,7 +39,9 @@ No app record is needed first: a team key applies to the whole team, not to one 
    the row and the **Issuer ID** shown above the table.
 5. **Create the `testflight` environment.** Repository → Settings → Environments → New environment →
    `testflight`. Add **Required reviewers** (the owner). This is the approval gate in front of every
-   TestFlight upload, and it is what keeps the key away from an unapproved run.
+   TestFlight upload, and it is what keeps the key away from an unapproved run. **Do this before
+   step 6, in this order.** GitHub silently creates a missing environment **unprotected** the first time a workflow names it, so the release workflow reads the environment through the API and refuses to release — a warning and no upload — unless it has a required-reviewers rule. An
+   environment secret also cannot be stored until its environment exists.
 6. **Store the values** under the names issue #340's release workflow reads:
 
    | Name | Kind | Where | Value |

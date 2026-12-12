@@ -31,14 +31,19 @@ Lead times are why the order matters: start the ⏳ items first.
 | 3 | ⏳ Enrol in / confirm the Apple Developer Program (US$99/yr), declare EU trader status, register the bundle id | [`apple-developer-enrollment.md`](apple-developer-enrollment.md) | Yes | 4, 7, 11, 12 |
 | 4 | Create signing material and store it as secrets (the Android keystore needs no account; the iOS half needs 3) | [`mobile-signing-secrets.md`](mobile-signing-secrets.md) | Yes | 5, 12 |
 | 5 | Create the Play app, enrol in Play App Signing, first manual upload | [`play-app-signing.md`](play-app-signing.md) | Yes | 6, 12 |
-| 6 | Set up the keyless Play publisher identity (Workload Identity Federation) and the `google-play-internal` environment | [`play-publisher-service-account.md`](play-publisher-service-account.md) | Yes | Issue #340 |
-| 7 | Create the App Store Connect API key and the `testflight` environment | [`app-store-connect-api-key.md`](app-store-connect-api-key.md) | Yes | Issue #340 |
+| 6 | Create the `google-play-internal` environment **with required reviewers first**, then set up the keyless Play publisher identity (Workload Identity Federation), then the variables | [`play-publisher-service-account.md`](play-publisher-service-account.md) | Yes | Issue #340 |
+| 7 | Create the `testflight` environment **with required reviewers first**, then the App Store Connect API key, then its variables and environment secret | [`app-store-connect-api-key.md`](app-store-connect-api-key.md) | Yes | Issue #340 |
 | 8 | Publish the privacy policy and support page; settle backend availability | [`privacy-policy-and-support.md`](privacy-policy-and-support.md) | Sign-off + a PR | 9, 10, 11 |
 | 9 | ⚠️ Play Data safety | [`play-data-safety.md`](play-data-safety.md) | Yes, with sign-off | Closed test |
 | 10 | ⚠️ Play content rating, target audience, other declarations | [`play-content-rating.md`](play-content-rating.md) | Yes, with sign-off | Closed test |
 | 11 | ⚠️ App Privacy label, age rating; complete the privacy manifest | [`app-store-privacy-and-age-rating.md`](app-store-privacy-and-age-rating.md), [`ios-privacy-manifest.md`](ios-privacy-manifest.md) | Yes, with sign-off (+ a PR for the manifest) | App Review |
 | 12 | Listing drafts, internal tracks, ⏳ the 14-day Play closed test | [`store-testing-tracks.md`](store-testing-tracks.md) | Yes | Closed test, App Review |
 | 13 | Final art and screenshots into `assets/` | [`../assets/README.md`](../assets/README.md) | Art: yes. Screenshots: device loop | Play production, App Review |
+
+**Within steps 6 and 7 the order is fixed: environment with required reviewers → credentials →
+variables and secret.** GitHub silently creates a missing environment **unprotected** the first time a workflow names it, so the release workflow reads each environment through the API and refuses to release — a warning and no upload — unless that environment has a required-reviewers rule.
+Setting the variables first would leave a window in which a release run finds the store configured
+but the gate missing; the workflow closes that window by refusing, and this order avoids hitting it.
 
 The same dependencies as a graph (each arrow is one "Blocks" entry above):
 
@@ -87,7 +92,7 @@ Google Play publishing is **keyless**, so it has variables but no secret.
 | `ASC_API_KEY_P8` | **Environment secret** on `testflight` | `app-store-connect-api-key.md` | Issue #340's release workflow |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID` | Repository variables | `app-store-connect-api-key.md` | Issue #340's release workflow |
 | `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT_EMAIL`, `PLAY_PACKAGE_NAME` | Repository variables | `play-publisher-service-account.md` | Issue #340's release workflow |
-| `testflight`, `google-play-internal` | GitHub environments with required reviewers | the two runbooks above | Issue #340's release workflow (the approval gates) |
+| `testflight`, `google-play-internal` | GitHub environments with required reviewers — **create these before any name above them in this table** | the two runbooks above | Issue #340's release workflow (the approval gates; it will not release without the reviewers rule) |
 
 The names in the last four rows are the ones agreed with issue #340 (branch
 `feature/340-store-release-cd`); that workflow is not merged yet, so re-check them against its
