@@ -35,6 +35,8 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     // The store's actions/handlers live in the shared UI library, not in the WASM host.
     Services.AddBlazorState(o => o.Assemblies = [typeof(ClientServiceExtensions).Assembly]);
     Services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<int, HotDice.Contracts.HttpResponses.GameStateResponse?>>();
+    // #419 — the page drives its realtime session through the shared lifecycle, as in the real hosts.
+    Services.AddGameSessionLifecycle();
   }
 
   protected void JoinGame<TComponent>(IRenderedComponent<TComponent> cut, string playerName = "Tester", int assignedPlayerId = 1)
@@ -88,8 +90,11 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
       return Task.CompletedTask;
     }
 
+    public bool FailDisconnect { get; set; }
+
     public Task DisconnectAsync(CancellationToken ct = default)
     {
+      if (FailDisconnect) throw new InvalidOperationException("the connection is already gone");
       Disconnects++;
       IsConnected = false;
       return Task.CompletedTask;
