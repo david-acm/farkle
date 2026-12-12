@@ -25,6 +25,8 @@
   {
     var store = SetUp();
     var state = store.GetState<GameState>();
+    state.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Keeping; // a roll is on the table
+    state.HasActedThisTurn = true;
     state.DiceInPlay.Clear();
     state.DiceInPlay.Add(DiceInfo.Unselected(0, DieValue.Five));
 
@@ -50,5 +52,23 @@
 
     store.GetState<GameState>().DiceInPlay[0].IsSelected
       .Should().BeFalse("spectators can't change the selection");
+  }
+
+  // #409 — at turn start the table still shows the previous player's dice; they are not yours.
+  [Fact]
+  public void IgnoreTaps_AtTurnStartBeforeRolling()
+  {
+    var store = SetUp();
+    var state = store.GetState<GameState>();
+    state.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
+    state.HasActedThisTurn = false;
+    state.DiceInPlay.Clear();
+    state.DiceInPlay.Add(DiceInfo.Unselected(0, DieValue.Five));
+
+    var cut = Render(@<GameDiceTray></GameDiceTray>);
+    cut.Find(".dice-tray-die").Click();
+
+    store.GetState<GameState>().DiceInPlay[0].IsSelected
+      .Should().BeFalse("nothing can be selected before the player rolls");
   }
 }

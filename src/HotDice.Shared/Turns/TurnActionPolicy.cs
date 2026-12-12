@@ -29,7 +29,9 @@ public static class TurnActionPolicy
     /// Whether the currently staged dice selection scores (the shared <c>ScoreCalculator.CanKeep</c>).
     /// Gates Keep.
     /// </param>
-    public static ActionAvailability Evaluate(GameStage stage, bool hasActedThisTurn, bool selectionScores) =>
+    /// <param name="diceKeptThisTurn">How many dice the player has kept so far this turn.</param>
+    public static ActionAvailability Evaluate(
+        GameStage stage, bool hasActedThisTurn, bool selectionScores, int diceKeptThisTurn = 0) =>
         stage switch
         {
             // Awaiting a roll (turn start, or after a keep) — you can roll, and you can pass only
@@ -49,4 +51,8 @@ public static class TurnActionPolicy
             // None / Finished / WaitingForPlayers — no in-turn action is valid.
             _ => new ActionAvailability(false, false, false)
         };
+
+    /// <summary>Whether the dice on the table belong to the in-turn player's current roll.</summary>
+    public static bool CanSelectDice(GameStage stage, bool hasActedThisTurn, int diceKeptThisTurn) =>
+        stage == GameStage.Keeping;
 }

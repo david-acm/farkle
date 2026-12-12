@@ -81,6 +81,9 @@ public partial class GameState : State<GameState>
   public bool CanKeep => TurnActions.CanKeep;
   public bool CanPass => TurnActions.CanPass;
 
+  // Whether the dice on the table are the in-turn player's to select.
+  public bool CanSelectDice => IsMyTurn;
+
   // #286/#288 — parses a server snapshot's stage string (GameStage.ToString()) back into the
   // shared GameStage enum, for restoring the local gating after a refresh / reconnect.
   internal static GameStageEnum ParseStage(string? stage) =>
