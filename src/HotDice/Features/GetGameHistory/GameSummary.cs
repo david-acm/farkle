@@ -39,7 +39,7 @@ public record GameSummary
       IsFinished = current.IsFinished || finishing,
       FinishedAt = finishing ? timestamp : current.FinishedAt,
       PlayerNames = game.Players
-        .Select(p => p.Name.ToLowerInvariant())
+        .Select(p => p.Name.Trim().ToLowerInvariant())
         .OrderBy(n => n, StringComparer.Ordinal)
         .ToArray(),
     };

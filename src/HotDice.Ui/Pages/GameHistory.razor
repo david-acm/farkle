@@ -96,6 +96,7 @@
   private int _page = 1;
   private string? _player;
   private string? _searched;
+  private int _loadVersion;   // only the latest request may update the list (no stale overwrite)
 
   private int PageCount =>
     _history is null ? 0 : (int)Math.Ceiling(_history.TotalCount / (double)PageSize);
@@ -117,13 +118,17 @@
 
   private async Task LoadAsync()
   {
-    _error = false;
+    var version = ++_loadVersion;
     try
     {
-      _history = await Games.GetGameHistoryAsync(_page, PageSize, _searched);
+      var history = await Games.GetGameHistoryAsync(_page, PageSize, _searched);
+      if (version != _loadVersion) return;
+      _history = history;
+      _error = false;
     }
     catch (Exception)
     {
+      if (version != _loadVersion) return;
       _error = true;
     }
   }
