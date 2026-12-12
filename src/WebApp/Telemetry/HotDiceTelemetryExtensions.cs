@@ -38,7 +38,7 @@ public static class HotDiceTelemetryExtensions
         .AddMeter("Marten")
         .AddMeter("Wolverine"));
 
-    // Domain-event logs (carrying the "EventType" attribute) become
+    // Domain-event logs (carrying the "EventType" attribute from GameTelemetryHandler) become
     // Application Insights customEvents — the mapping lives here in the host, so the app/core
     // keeps emitting plain ILogger events with no telemetry coupling.
     services.ConfigureOpenTelemetryLoggerProvider(logging => logging.AddProcessor(new DomainEventLogProcessor()));
