@@ -172,6 +172,14 @@ A slice broadcasts by **returning** a `GameNotifications.*` from its endpoint �
 directly. Because it rides the Marten outbox, a broadcast only fires for events that actually committed.
 The client (`GameHubService`) listens and dispatches a BlazorState action so other players' UIs update live.
 
+**Versioned snapshots (#422).** Every game payload — each broadcast, each command response and
+`GET /api/games/{id}` — carries `Version`, the game stream's version it was built from (`GameState.Version`;
+command responses get the post-append version from `SliceOutcome`). The client store applies a snapshot only
+if it is newer than `AppliedVersion` (`GameState.ShouldApply`, one guard for every source), so arrival order
+doesn't matter; `0` means unknown (an older server) and applies as before. The in-turn player's dice,
+tap-selection and turn score are local and never discarded by the guard. Restores run one at a time
+(`HotDice.Client.Realtime.SerialSnapshotReads`): a trigger during a read shares one follow-up read.
+
 ---
 
 ## Domain Model Concepts
@@ -272,7 +280,7 @@ The game UI (`HotDice.Ui`, in the WASM site and the MAUI shell) uses **BlazorSta
 | `RemotePlayerJoined` / `RemoteGameBegan` | Apply lobby broadcasts received via SignalR |
 | `RemoteTableChanged` | Applies a live table snapshot (roll / set-aside / keep) received via SignalR |
 | `RemoteTurnChanged` | Applies a turn change received via SignalR `OnTurnChanged` |
-| `RestoreGameState` | Rebuilds the view from `GET /api/games/{id}` after a refresh or reconnect |
+| `RestoreGameState` | Rebuilds the view from `GET /api/games/{id}` after a refresh or reconnect (one read at a time; applied only if newer than the view, #422) |
 | `LeaveGame` | Resets game state |
 | `AbandonGame` | Tells the API the player abandons the game, then resets game state (a failed call leaves the store as it was — BlazorState rolls back and does not rethrow) |
 | `RemotePlayerAbandoned` | Applies a departure received via SignalR `OnPlayerAbandoned` (scoreboard, turn, winner) |

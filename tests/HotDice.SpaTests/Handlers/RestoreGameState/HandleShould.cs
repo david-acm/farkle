@@ -255,8 +255,9 @@ public class HandleShould : HandlerTestContext
     State.TurnNumber.Should().Be(2);
   }
 
-  // Live broadcasts keep landing during every read: give up after a bounded number of re-reads and
-  // keep what they pushed — they are what keeps the view current, and a read could only be staler.
+  // Live broadcasts keep landing during every read: keep what they pushed — they are what keeps the
+  // view current. #418 re-read up to three times and then gave up; since #422 the version guard
+  // drops the older snapshot outright, so one read is enough and nothing is read again.
   [Fact]
   public async Task KeepTheBroadcastsAndStopReading_WhenEveryReadIsOvertaken()
   {
@@ -274,7 +275,7 @@ public class HandleShould : HandlerTestContext
 
     await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 2, PlayerName: "Bob", IsResync: true));
 
-    reads.Should().BeInRange(2, 5);
+    reads.Should().Be(1);
     State.IsInLobby.Should().BeFalse();
   }
 

@@ -18,13 +18,13 @@ public partial class GameState
 
       public override Task Handle(Action action, CancellationToken aCancellationToken)
       {
-        State.BroadcastsReceived++; // #417 — a resync in flight must not overwrite this
         var p = action.Payload;
 
         // Not (or no longer) seated in that game — e.g. the echo of this client's own departure
         // arriving after the store was reset. Applying it would repopulate a game we already left.
         if (!State.HasJoined || State.GameId.Value != p.GameId)
           return Task.CompletedTask;
+        if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
 
         var turnMoved = State.CurrentPlayerId != p.CurrentPlayerId;
 

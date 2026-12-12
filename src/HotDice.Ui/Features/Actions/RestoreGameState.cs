@@ -1,7 +1,9 @@
 using BlazorState;
 using HotDice.SharedKernel.Turns;
 using HotDice.Ui.Pages.Game.Components;
+using HotDice.Client.Realtime;
 using HotDice.Ui.Services;
+using static HotDice.Contracts.HttpResponses;
 
 namespace HotDice.Ui.Features;
 
@@ -18,23 +20,37 @@ public partial class GameState
     // only a resync can recover a missed broadcast, so only it is measured (#242).
     public record Action(int PlayerId, string PlayerName, bool IsResync = false) : IAction;
 
-    public class Handler(IStore store, IGameService service, IUiTelemetry telemetry) : ActionHandler<Action>(store)
+    public class Handler(IStore store, IGameService service, IUiTelemetry telemetry, SerialSnapshotReads<GameStateResponse?> reads)
+      : ActionHandler<Action>(store)
     {
       private GameState State => Store.GetState<GameState>();
 
-      // #417 — how many times a read may be overtaken by a broadcast before the resync gives up.
-      internal const int MaxReads = 3;
-
       public override async Task Handle(Action action, CancellationToken aCancellationToken)
       {
-        var snapshot = await ReadNotOvertakenAsync();
-        if (snapshot is null) return; // game gone (or broadcasts are live) — leave state as it is
+        // #422 — one read at a time: a restore triggered while another is in flight (page load, hub
+        // connect, reconnect, app resume) waits for it and shares one follow-up read.
+        var gameId   = State.GameId.Value;
+        var snapshot = await reads.ReadAsync(() => service.GetGameStateAsync(gameId));
+        if (snapshot is null) return; // game gone — leave state as it is
 
         var before = action.IsResync ? Shared(State) : null;
 
-        State.GameId          = new GameId(snapshot.GameId);
-        State.PlayerId        = new PlayerId(action.PlayerId);
-        State.PlayerName      = new PlayerName(action.PlayerName);
+        State.GameId     = new GameId(snapshot.GameId);
+        State.PlayerId   = new PlayerId(action.PlayerId);
+        State.PlayerName = new PlayerName(action.PlayerName);
+
+        // #422 — the read may predate a broadcast (or another restore) the store already applied
+        // while it was in flight, or since. The identity above is this client's own; the game view
+        // is applied only if this snapshot is newer than the one the store shows.
+        if (State.ShouldApply(snapshot.Version))
+          Apply(snapshot, action.PlayerId);
+
+        if (before is not null)
+          await TrackResyncAsync(before, Shared(State));
+      }
+
+      private void Apply(GameStateResponse snapshot, int playerId)
+      {
         State.CurrentPlayerId = snapshot.CurrentPlayerId;
         State.TurnNumber      = snapshot.TurnNumber; // #244
         State.GameStage       = snapshot.Stage;
@@ -56,7 +72,7 @@ public partial class GameState
         // Dice and the in-progress turn score belong to the player whose turn it is.
         // In live play other players never see the active player's dice, so a restoring
         // non-active player gets an empty board — matching what they'd otherwise see.
-        var myTurn = snapshot.CurrentPlayerId == action.PlayerId;
+        var myTurn = snapshot.CurrentPlayerId == playerId;
         State.TurnScore = new TurnScore(myTurn ? snapshot.TurnScore : 0);
 
         // #286 — restore the local play-stage gating from the snapshot's stage. "Has acted this
@@ -70,33 +86,20 @@ public partial class GameState
         // #409 — with the stage and has-acted flag, lets the shared policy tell a leftover of the
         // current roll from the previous player's dice or a hot-dice echo on the restored table.
         State.DiceKeptThisTurn = myTurn ? snapshot.DiceKept.Count : 0;
+
+        // #422 — the in-turn player's tap selection is local: when their board still holds the
+        // dice on the server's table (the same roll), keep it, selection and all, rather than
+        // reset every die to unselected.
+        if (myTurn && SameDice(State.DiceInPlay, snapshot.TableCenter)) return;
         State.DiceInPlay = myTurn
           ? snapshot.TableCenter
               .Select((v, i) => DiceInfo.Unselected(i, DieValue.FromValue(v)))
               .ToList()
           : [];
-
-        if (before is not null)
-          await TrackResyncAsync(before, Shared(State));
       }
 
-      // #417 — the resync runs while this client is already in the game group, so a broadcast can be
-      // applied while the GET is in flight. The server read may predate that broadcast (Bob's resync
-      // reads the lobby, Alice begins, GameBegan lands, then the lobby snapshot arrives), and applying
-      // it would put the player back in the lobby, or off their turn, with nothing left to correct it.
-      // So when a broadcast landed during the read, read again: the new read starts after that
-      // broadcast was sent, so it is at least as new. If broadcasts keep overtaking every read they
-      // are clearly flowing, and they are what keeps the view current: keep it and stop.
-      private async Task<HotDice.Contracts.HttpResponses.GameStateResponse?> ReadNotOvertakenAsync()
-      {
-        for (var read = 0; read < MaxReads; read++)
-        {
-          var seen     = State.BroadcastsReceived;
-          var snapshot = await service.GetGameStateAsync(State.GameId);
-          if (snapshot is null || State.BroadcastsReceived == seen) return snapshot;
-        }
-        return null;
-      }
+      private static bool SameDice(IEnumerable<DiceInfo> board, IReadOnlyList<int> table) =>
+        board.Select(d => (int)d.Value).Order().SequenceEqual(table.Order());
 
       // #242 — missed-broadcast recovery. The parts of the view every player shares and only a
       // broadcast changes; if the server snapshot moved any of them, this client had missed a

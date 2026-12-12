@@ -18,6 +18,7 @@ public partial class GameState
       {
         // Only the host can begin; the button is hidden for everyone else.
         var lobby = await service.BeginGameAsync(State.GameId, State.PlayerId);
+        if (!State.ShouldApply(lobby.Version)) return; // #422 — a newer broadcast already landed
 
         State.GameStage       = lobby.Stage;
         State.CurrentPlayerId = lobby.CurrentPlayerId;
