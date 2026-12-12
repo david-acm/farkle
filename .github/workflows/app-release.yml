@@ -136,7 +136,10 @@ jobs:
     needs: release
     # Skip cleanly when the workload wasn't provisioned (release produced no FQDN).
     if: ${{ needs.release.outputs.fqdn != '' }}
-    runs-on: ubuntu-latest
+    # Pinned: Microsoft.Playwright 1.50.0 cannot install Chromium on Ubuntu 26.04 ("Playwright does
+    # not support chromium on ubuntu26.04-x64"), which ubuntu-latest now resolves to. Return to
+    # ubuntu-latest once Playwright is upgraded to a release that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       BASE_URL: ${{ needs.release.outputs.fqdn }}
