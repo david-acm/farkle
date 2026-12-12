@@ -51,8 +51,10 @@ this repo. **Drop** — not carried; reason given. *Owner* is the epic step issu
 > one-command local repro (`tests/scripts/device-happy-path.sh`), the evidence loop + PR comment
 > (extending `storyboard.yml`'s pattern), the capture runbook
 > ([`docs/mobile-device-testing.md`](mobile-device-testing.md)), and the **Android** per-PR gate
-> (`CI - Mobile Device UI`) as `continue-on-error`. Follow-ups: the **iOS** gate, the **nightly breadth
-> matrix**, the flip to **required**, and a scripted-dice backend for the deterministic Keep step.
+> (`CI - Mobile Device UI`) as `continue-on-error`. Second increment: the **iOS** per-PR gate, the
+> **nightly breadth matrix** (`CI - Mobile Device Nightly`, reporting on its own), and the
+> scripted-dice backend for the deterministic Keep step. Still open: the flip to **required**, once
+> both platforms have been green across a week of real PRs.
 
 | Practice | Reference artifact | Verdict | Target here | Owner |
 |---|---|---|---|---|

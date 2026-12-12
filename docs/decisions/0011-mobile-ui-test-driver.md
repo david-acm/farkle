@@ -62,9 +62,15 @@ the seams in ADR 0010.
 - The device tests are net-new (`tests/HotDice.DeviceTests`), built and run only by the device workflow;
   they add an Appium/Selenium dependency to that project alone and never enter the coverage gate (a device
   test exercises the shell, which ADR 0010 §6 deliberately leaves ungated).
-- **First increment (this PR):** the harness, the shared selectors, the evidence loop, the local wrapper,
-  the runbook, and the **Android** per-PR gate as `continue-on-error`. The **iOS** gate, the **nightly
-  breadth matrix**, and the flip from `continue-on-error` to **required** are follow-ups, tracked on #339.
+- **First increment:** the harness, the shared selectors, the evidence loop, the local wrapper,
+  the runbook, and the **Android** per-PR gate as `continue-on-error`.
+- **Second increment:** the **iOS** per-PR gate (XCUITest on a simulator) and the **nightly breadth
+  matrix**, both built from one reusable job definition per platform. Driving the iOS web view needed
+  one thing Android did not: a `WKWebView` is only reachable by Appium when the app marks it
+  inspectable, so the app under test is built with `-p:HotDiceDeviceTest=true` (off in store builds).
+  That is a cost of this decision worth recording — the driver reaches into the app's web view, so
+  the app has to allow it. The flip from `continue-on-error` to **required** remains open on #339
+  until both platforms have been green across a week of real PRs.
 - **Deterministic dice for Keep:** the "keep a *scoring* die" step needs a guaranteed scoring die,
   because die faces are not in the DOM (a 3-D CSS cube — the Playwright suite intercepts the `/rolls`
   response instead, which Appium cannot do as cleanly). The gate boots the backend with

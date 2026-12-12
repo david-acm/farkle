@@ -66,8 +66,8 @@ for a turn-based game **provided animation stays in CSS** (it does) and interop 
   already references MudBlazor's `_content/` assets and the scoped-CSS bundle — that it *compiles* says
   nothing about whether WKWebView serves them, which is exactly the risk below. The **device UI tier**
   ([ADR 0011](decisions/0011-mobile-ui-test-driver.md), `tests/HotDice.DeviceTests`) now drives this on
-  a real Android emulator per PR (`CI - Mobile Device UI`); the iOS gate is the follow-up that closes
-  the WKWebView half. Runbook: [`docs/mobile-device-testing.md`](mobile-device-testing.md).
+  a real Android emulator **and an iOS simulator** per PR (`CI - Mobile Device UI`), with a nightly
+  breadth matrix behind it; physical hardware is still unverified. Runbook: [`docs/mobile-device-testing.md`](mobile-device-testing.md).
 - **Phase 3:** SignalR mobile lifecycle + reconnect + resume re-sync; optionally add **push
   notifications** (APNs/FCM) for "your turn" alerts when backgrounded.
 - **Phase 4:** privacy manifest, signing, **on-device** testing, submit to both stores.
