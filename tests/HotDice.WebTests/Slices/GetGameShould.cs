@@ -53,6 +53,20 @@ public class GetGameShould(AppFixture fixture) : IntegrationTest(fixture)
     snapshot.Winner.Should().BeEquivalentTo(new ContractWinner(player1, "David", 5_000));
   }
 
+  // A game ended by abandonment (#392) has a winner too, and a reload must restore it the same way.
+  [Fact]
+  public async Task ReturnTheWinnerOfAnAbandonedGameThroughTheClient()
+  {
+    var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
+
+    var abandoned = await AbandonAsync(gameId, player1);
+    var snapshot  = await UiGameService.GetGameStateAsync(gameId);
+
+    abandoned!.Winner!.PlayerId.Should().Be(player2, "the generated client reads the abandon response's winner");
+    snapshot!.Stage.Should().Be("Finished");
+    snapshot.Winner.Should().BeEquivalentTo(new ContractWinner(player2, "Allison", 0));
+  }
+
   // The other half of the winner contract: a game still in play reads back with no winner.
   [Fact]
   public async Task ReturnNoWinnerForAGameInPlayThroughTheClient()

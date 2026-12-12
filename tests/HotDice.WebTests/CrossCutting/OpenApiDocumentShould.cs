@@ -14,6 +14,7 @@ public class OpenApiDocumentShould(AppFixture fixture) : IntegrationTest(fixture
   [Theory]
   [InlineData("GameStateResponse")]
   [InlineData("PassTurnResponse")]
+  [InlineData("PlayerAbandonedResponse")]
   public async Task DescribeTheNullableWinnerAsAPlainReference(string schema)
   {
     var result = await Host.Scenario(s => s.Get.Url("/openapi/v1.json"));
