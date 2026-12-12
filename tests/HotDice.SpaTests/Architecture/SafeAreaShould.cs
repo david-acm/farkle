@@ -35,10 +35,22 @@ public class SafeAreaShould
       .Should().MatchRegex(@"padding-top:\s*" + InsetTop);
 
   [Fact]
-  public void PushTheShellMainContentBelowTheTallerAppBar() =>
-    // mt-16 is `margin-top: 4rem !important`, so the override needs !important too.
-    Rule(ShellCss(), @"\.mud-main-content")
-      .Should().MatchRegex(@"margin-top:\s*calc\(\s*4rem\s*\+\s*" + InsetTop + @"[^;]*!important");
+  public void PushTheShellMainContentBelowTheTallerAppBar()
+  {
+    // MainLayout's mt-16 is MudBlazor's `.mt-16 { margin-top: 4rem !important }`, and index.html
+    // loads MudBlazor.min.css AFTER app.css. An equally specific `!important` override therefore
+    // loses the cascade (seen on the iOS simulator in #420's first device run: the header row slid
+    // under the app bar), so the override must be !important AND more specific than one class.
+    var m = Regex.Match(ShellCss(),
+      @"(?<selector>[^{}]+)\{(?<body>[^}]*margin-top:\s*calc\(\s*4rem\s*\+\s*" + InsetTop + @"[^}]*)\}");
+    m.Success.Should().BeTrue("expected a rule adding the inset to the main content's 4rem margin");
+
+    m.Groups["body"].Value.Should().Contain("!important");
+    var selector = m.Groups["selector"].Value.Trim();
+    selector.Should().Contain(".mud-main-content");
+    Regex.Matches(selector, @"\.[\w-]+").Count.Should().BeGreaterThan(1,
+      $"'{selector}' must outrank MudBlazor's later-loaded single-class .mt-16 rule");
+  }
 
   [Fact]
   public void DropTheClippedShellDrawerBelowTheTallerAppBar() =>
