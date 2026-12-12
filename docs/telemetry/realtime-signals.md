@@ -57,7 +57,11 @@ token is involved. The hub's new `ServerTime` method returns only the server's c
 Broadcast→receive latency spans two clocks, and a browser's or phone's clock can be seconds off, so
 `receivedAt − sentAt` would be wrong by the whole offset. Instead:
 
-1. The server stamps each broadcast with its own send time (a third SignalR argument).
+1. The server stamps each broadcast with its own send time, as a `sentAtMs` property inside the
+   payload. It is deliberately not another SignalR argument: a client built before this change (a
+   web tab left open across a deploy, an installed app) binds exactly two arguments, and SignalR
+   drops a message whose arguments do not bind, whereas an unknown JSON property is simply ignored.
+   `RealtimeTelemetryShould.StillDeliverBroadcastsToAClientBuiltBeforeTheSendTimeExisted` pins that.
 2. On every connect and reconnect the client calls the hub's `ServerTime` three times and keeps the
    tightest sample: `offset = serverTime − (sent + received) / 2` (the NTP estimate). The true offset
    is within ±RTT/2 of it.
@@ -92,9 +96,6 @@ README and a `kqlItem(...)` in the module; `tests/scripts/telemetry-queries.test
   `farkleTelemetry` helper, so every client event above is dropped inside the app: `UiTelemetry`
   catches the failed JavaScript call and carries on (the game is unaffected). Sending telemetry from
   the app would change the store privacy declarations, so it is deliberately left out.
-- **Older app builds miss broadcasts.** The broadcast now has three arguments; a client built before
-  this change declares two, and SignalR drops a message whose arguments do not bind. The web client
-  ships with the server, so only a mobile build installed earlier is affected (none is in a store).
 - **An automatic reconnect does not resync.** `GameHubService` re-joins the group on `Reconnected`
   but does not re-fetch the snapshot, so a broadcast missed during a short outage is neither healed
   nor counted. Only the connect/rejoin path (#236) is measured.

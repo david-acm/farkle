@@ -4,6 +4,7 @@ using HotDice.Features;
 using HotDice.Realtime;
 using Marten;
 using Microsoft.AspNetCore.SignalR;
+using static HotDice.Contracts.HttpResponses;
 
 namespace HotDice.Application;
 
@@ -16,26 +17,25 @@ namespace HotDice.Application;
 public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub, TimeProvider clock)
 {
   public Task LobbyChangedAsync(int gameId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "PlayerJoined", LobbyMapper.ToLobbyState(s), ct));
+    WithState(gameId, ct, s => Send(gameId, "PlayerJoined", new TimedLobbyState(LobbyMapper.ToLobbyState(s), Now), ct));
 
   public Task GameBeganAsync(int gameId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "GameBegan", LobbyMapper.ToLobbyState(s), ct));
+    WithState(gameId, ct, s => Send(gameId, "GameBegan", new TimedLobbyState(LobbyMapper.ToLobbyState(s), Now), ct));
 
   public Task DiceRolledAsync(int gameId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "DiceRolled", GameStateMapper.ToGameState(s), ct));
+    WithState(gameId, ct, s => Send(gameId, "DiceRolled", new TimedGameState(GameStateMapper.ToGameState(s), Now), ct));
 
   public Task TableChangedAsync(int gameId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "TableChanged", GameStateMapper.ToGameState(s), ct));
+    WithState(gameId, ct, s => Send(gameId, "TableChanged", new TimedGameState(GameStateMapper.ToGameState(s), Now), ct));
 
   public Task TurnChangedAsync(int gameId, int playerId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "TurnChanged", PassTurnMapper.ToPassTurnResponse(s, playerId), ct));
+    WithState(gameId, ct, s => Send(gameId, "TurnChanged", new TimedPassTurn(PassTurnMapper.ToPassTurnResponse(s, playerId), Now), ct));
 
-  // #242 — the third argument is the server's send time (Unix ms, server clock). The client turns it
-  // into broadcast→receive latency after correcting for the clock offset it measures with the hub's
-  // ServerTime method; see HotDice.Client.Realtime.BroadcastClock.
+  // #242 — the server's send time (Unix ms, server clock), stamped as the broadcast leaves.
+  private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
+
   private Task Send(int gameId, string message, object payload, CancellationToken ct) =>
-    hub.Clients.Group($"game-{gameId}").SendAsync(
-      message, payload, OriginatingTraceId(), clock.GetUtcNow().ToUnixTimeMilliseconds(), ct);
+    hub.Clients.Group($"game-{gameId}").SendAsync(message, payload, OriginatingTraceId(), ct);
 
   // #221 — the originating command's trace id (the App Insights operation_Id). At broadcast time
   // Activity.Current is the consumer.GameBroadcasts span, which shares the command's trace (#241), so
@@ -47,4 +47,29 @@ public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub, 
     var state = await query.LoadAsync<GameState>($"game-{gameId}", ct);
     if (state is not null) await broadcast(state);
   }
+}
+
+// #242 — the broadcast payloads with one more JSON property, sentAtMs: the server's send time, which
+// the client turns into broadcast→receive latency after correcting for the clock offset it measures
+// with the hub's ServerTime method (HotDice.Client.Realtime.BroadcastClock). It rides INSIDE the
+// payload rather than as another SignalR argument because a client built before it — a web tab left
+// open across a deploy, an installed app — binds exactly two arguments and SignalR would drop the
+// whole message; an unknown JSON property it simply ignores. SignalR serializes the runtime type, so
+// these server-only subtypes add the property without touching the shared HTTP contracts.
+internal sealed record TimedLobbyState : LobbyStateResponse
+{
+  public TimedLobbyState(LobbyStateResponse payload, long sentAtMs) : base(payload) => SentAtMs = sentAtMs;
+  public long SentAtMs { get; }
+}
+
+internal sealed record TimedGameState : GameStateResponse
+{
+  public TimedGameState(GameStateResponse payload, long sentAtMs) : base(payload) => SentAtMs = sentAtMs;
+  public long SentAtMs { get; }
+}
+
+internal sealed record TimedPassTurn : PassTurnResponse
+{
+  public TimedPassTurn(PassTurnResponse payload, long sentAtMs) : base(payload) => SentAtMs = sentAtMs;
+  public long SentAtMs { get; }
 }

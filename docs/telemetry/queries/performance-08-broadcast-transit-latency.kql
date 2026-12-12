@@ -4,7 +4,7 @@
 // offset, measured NTP-style against the hub's ServerTime, so this is NOT naive clock arithmetic.
 // The offset is only known to within ±clockRttMs/2, so samples whose sync round trip was loose are
 // dropped (MaxSyncRttMs); "Unmeasured" counts arrivals with no transit (clock not synced).
-// Source: src/HotDice/Application/GameNotifier.cs (send time, 3rd SignalR argument)
+// Source: src/HotDice/Application/GameNotifier.cs (send time, sentAtMs in the payload)
 // Source: src/HotDice.Client/Realtime/BroadcastClock.cs (transitMs, clockOffsetMs, clockRttMs)
 // Source: src/HotDice.Ui/Services/GameHubService.cs (Realtime.BroadcastReceived; messageType, GameId, PlayerId)
 let MaxSyncRttMs = 500;

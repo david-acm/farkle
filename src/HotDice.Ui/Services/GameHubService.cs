@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HotDice.Client.Realtime;
 using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR;
@@ -58,7 +59,7 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
             .Build();
 
         // #221 — each broadcast carries the originating command's trace id as a second arg;
-        // #242 — and the server's send time (Unix ms) as a third, for broadcast→receive latency.
+        // #242 — and the server's send time (Unix ms) as a sentAtMs property inside the payload.
         Listen<PassTurnResponse>("TurnChanged", (p, t) => OnTurnChanged?.Invoke(p, t));
         Listen<LobbyStateResponse>("PlayerJoined", (p, t) => OnPlayerJoined?.Invoke(p, t));
         Listen<LobbyStateResponse>("GameBegan", (p, t) => OnGameBegan?.Invoke(p, t));
@@ -103,13 +104,22 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
 
     // #242 — every broadcast is counted on arrival as Realtime.BroadcastReceived with its skew-corrected
     // transit time, then handed to the page. Telemetry is fire-and-forget: it never delays the update.
+    // The payload is bound as raw JSON so sentAtMs can be read next to it; a server that sends none
+    // (older, or a test double) yields an uncounted transit rather than a failure.
     private void Listen<TPayload>(string message, Action<TPayload, string?> deliver) =>
-        _connection!.On<TPayload, string?, long?>(message, (payload, traceId, sentAtMs) =>
+        _connection!.On<JsonElement, string?>(message, (json, traceId) =>
         {
+            var receivedAt = NowMs;
             _ = TrackAsync("Realtime.BroadcastReceived",
-                _broadcastClock.Describe(message, traceId, sentAtMs, NowMs));
-            deliver(payload, traceId);
+                _broadcastClock.Describe(message, traceId, SentAtMs(json), receivedAt));
+            deliver(json.Deserialize<TPayload>(HubJson)!, traceId);
         });
+
+    // The SignalR JSON protocol's defaults: camelCase, case-insensitive reads.
+    private static readonly JsonSerializerOptions HubJson = new(JsonSerializerDefaults.Web);
+
+    private static long? SentAtMs(JsonElement json) =>
+        json.TryGetProperty("sentAtMs", out var sent) && sent.TryGetInt64(out var ms) ? ms : null;
 
     // NTP-style offset between this client's clock and the server's (BroadcastClock), refreshed on
     // every (re)connect. Best effort: it never fails the connect.
