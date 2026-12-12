@@ -37,8 +37,8 @@ The codebase prioritizes architectural patterns and test-driven development:
 
 | Layer | Stack |
 |-------|-------|
-| Backend API | .NET 10, **Wolverine.HTTP 6.16** (endpoints + message bus + Marten-backed outbox) |
-| Event store + read model | **Marten 9.12** on **PostgreSQL** (one store: events + the `GameState` snapshot) |
+| Backend API | .NET 10, **Wolverine.HTTP 6.28** (endpoints + message bus + Marten-backed outbox) |
+| Event store + read model | **Marten 9.23** on **PostgreSQL** (one store: events + the `GameState` snapshot) |
 | Identity DB | PostgreSQL + EF Core (ASP.NET Identity) — the only EF-managed schema |
 | Real-time | ASP.NET Core SignalR (`/hubs/game`) |
 | OpenAPI | Built-in `Microsoft.AspNetCore.OpenApi` (`/openapi/v1.json`) |
@@ -545,9 +545,10 @@ OpenAPI doc. There, `AddHotDiceCritterStack(lightweight: true)` → Wolverine me
 boots **without a live database**; codegen stays `Dynamic`. Don't break the `IsEnvironment("NSwag")` guards.
 
 ### Pinned / notable versions
-- **Marten** `9.12.0`, **Wolverine** `6.16.0` (+ `Wolverine.Http`, `Wolverine.Marten`) — the Critter Stack.
+- **Marten** `9.23.0`, **Wolverine** `6.28.2` (`WolverineFx.Marten`, `WolverineFx.Http`, `WolverineFx.RuntimeCompilation`, `WolverineFx.Http.FluentValidation` — keep the family on one version) — the Critter Stack.
 - **Kiota** `1.31.1` (pinned in `.config/dotnet-tools.json`) — the deliberately-pinned tool; needs the .NET 8 SDK.
-- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; `Microsoft.OpenApi` is pinned for a CVE).
+- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; the old `Microsoft.OpenApi` CVE pin is gone — `Microsoft.AspNetCore.OpenApi` 10.0.16 brings a patched one itself).
+- **ASP.NET packages** are kept on one servicing release (`10.0.16`) — bumped one at a time they fail restore with package-downgrade errors (NU1605). `Microsoft.Bcl.Cryptography` is pinned in `WebApp.csproj` for a CVE (transitive via JwtBearer → `Microsoft.IdentityModel`).
 
 ---
 

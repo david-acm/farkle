@@ -20,7 +20,10 @@ on:
 jobs:
   storyboard:
     name: Capture storyboard screenshots
-    runs-on: ubuntu-latest
+    # Pinned: Microsoft.Playwright 1.50.0 cannot install Chromium on Ubuntu 26.04 ("Playwright does
+    # not support chromium on ubuntu26.04-x64"), which ubuntu-latest now resolves to. Return to
+    # ubuntu-latest once Playwright is upgraded to a release that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -46,7 +49,14 @@ jobs:
         run: pwsh tests/HotDice.E2eTests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
 
       - name: Pull Postgres image for the storyboard backend
-        run: docker pull postgres:16-alpine
+        run: |
+          # Docker Hub pulls fail now and then; one failed pull must not fail the job.
+          for attempt in 1 2 3 4; do
+            docker pull postgres:16-alpine && exit 0
+            echo "::warning::docker pull failed (attempt $attempt); retrying in 10s"
+            sleep 10
+          done
+          echo "::error::could not pull postgres:16-alpine after 4 attempts"; exit 1
 
       - name: Run storyboard capture
         # The host boots the real Marten + Wolverine backend on a Postgres Testcontainer
