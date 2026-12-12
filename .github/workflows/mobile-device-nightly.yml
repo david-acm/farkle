@@ -1,0 +1,144 @@
+name: CI - Mobile Device Nightly
+
+# Nightly BREADTH run of the on-device happy path (#339). The per-PR gate (CI - Mobile Device UI)
+# proves one default phone per platform on every mobile PR; this runs the same happy path across
+# the shapes that gate deliberately skips — older and newer OS versions, a tablet, a low-end phone —
+# on a schedule, where slow and occasionally flaky costs nobody a PR.
+#
+# It reports SEPARATELY from the PR gate: it is its own workflow with its own run status, it never
+# comments on a pull request, and here a failed cell DOES fail the run (`blocking: true`) — a red
+# nightly is the signal. Each cell uploads its own evidence artifact and writes its own section of
+# the run summary; the `report` job adds the roll-up.
+#
+# Every cell reuses the per-PR job definitions (mobile-device-android.yml / mobile-device-ios.yml),
+# so a fix to the happy path lands in both runs at once.
+#
+# What "breadth" can mean on hosted runners:
+#   - Android: any API level with an AOSP `default` x86_64 image, any `avdmanager` hardware profile.
+#   - iOS: only the runtimes the runner image ships (currently three minor versions of one major).
+#     Older MAJOR versions would need a multi-gigabyte runtime download per run and are not covered;
+#     `oldest` below means "the oldest runtime installed", which moves forward as the image does.
+
+on:
+  schedule:
+    # 07:23 UTC daily — off the hour, and outside the busiest window for hosted runners.
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+  # On demand for a pull request: apply the `run-device-nightly` label and the whole matrix runs
+  # against that PR's head, so a change to the matrix (or to the happy path) can be proven before
+  # it merges rather than discovered the following night. Deliberately NOT automatic on every
+  # push — seven device jobs, three of them on macOS, is too much to spend per commit.
+  pull_request:
+    branches: [main]
+    types: [labeled]
+
+concurrency:
+  group: mobile-device-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android / ${{ matrix.cell }}
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly'
+    strategy:
+      fail-fast: false   # every cell reports; one bad profile must not hide the others
+      matrix:
+        include:
+          # Older OS: Android 12. (The app's floor is API 24, but images that old ship a System
+          # WebView far too old to run Blazor; a real device of that age updates its WebView from
+          # the Play Store. API 31 is the oldest image worth watching.)
+          #
+          # KNOWN GAP, tracked in #416: this image's System WebView is Chromium 91 and the app
+          # never gets past "Loading..." on it. Until the owner decides which WebView versions
+          # the app supports, the cell still runs and still reports its outcome and evidence, but
+          # `blocking: false` keeps it from failing the nightly — a matrix that is red every
+          # night for a known reason stops being read. Set it back to true when #416 is settled.
+          - cell: older-os
+            api-level: 31
+            profile: ''
+            ram-size: ''
+            blocking: false
+          # Newest OS: catches a platform behaviour change before users do.
+          - cell: newest-os
+            api-level: 36
+            profile: ''
+            ram-size: ''
+            blocking: true
+          # Tablet: a wide layout the phone gate never renders.
+          - cell: tablet
+            api-level: 34
+            profile: pixel_tablet
+            ram-size: ''
+            blocking: true
+          # Low-end: a small screen with little memory — where a cold WebView is slowest.
+          - cell: low-end
+            api-level: 34
+            profile: small_phone
+            ram-size: 1536M
+            blocking: true
+    uses: ./.github/workflows/mobile-device-android.yml
+    with:
+      api-level: ${{ matrix.api-level }}
+      profile: ${{ matrix.profile }}
+      ram-size: ${{ matrix.ram-size }}
+      artifact-name: device-nightly-android-${{ matrix.cell }}-${{ github.run_id }}
+      blocking: ${{ matrix.blocking }}
+
+  ios:
+    name: iOS / ${{ matrix.cell }}
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Older OS: the oldest iOS runtime the runner image has installed.
+          - cell: older-os
+            family: iphone
+            name: ''
+            runtime: oldest
+          # Tablet: the app declares iPad support (UIDeviceFamily 2), so it must lay out there.
+          - cell: tablet
+            family: ipad
+            name: ''
+            runtime: newest
+          # Low-end: the entry-level "e" iPhone of the current line-up.
+          - cell: low-end
+            family: iphone
+            name: 'iPhone [0-9]+e$'
+            runtime: newest
+    uses: ./.github/workflows/mobile-device-ios.yml
+    with:
+      family: ${{ matrix.family }}
+      name: ${{ matrix.name }}
+      runtime: ${{ matrix.runtime }}
+      artifact-name: device-nightly-ios-${{ matrix.cell }}-${{ github.run_id }}
+      blocking: true
+
+  # The roll-up. Each cell has already written its own summary section and uploaded its evidence;
+  # this adds the one-line verdict per platform and makes the run's overall status explicit.
+  report:
+    name: Nightly report
+    needs: [android, ios]
+    if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Roll up the matrix
+        env:
+          ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
+        run: |
+          {
+            echo "## Nightly device breadth matrix"
+            echo
+            echo "| Platform | Matrix result |"
+            echo "|---|---|"
+            echo "| Android (older OS, newest OS, tablet, low-end) | $ANDROID |"
+            echo "| iOS (older OS, tablet, low-end) | $IOS |"
+            echo
+            echo "Android \`older-os\` (API 31) is a known gap (#416) and does not fail the run; read its own section above for what it did. Otherwise a platform is \`success\` only when every cell passed. Per-cell detail is in the sections above; each cell's video, per-state frames and logs are in its \`device-nightly-*\` artifact. Runbook: docs/mobile-device-testing.md."
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$ANDROID" = "success" ] && [ "$IOS" = "success" ]

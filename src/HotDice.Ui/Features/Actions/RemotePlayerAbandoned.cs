@@ -18,6 +18,7 @@ public partial class GameState
 
       public override Task Handle(Action action, CancellationToken aCancellationToken)
       {
+        State.BroadcastsReceived++; // #417 — a resync in flight must not overwrite this
         var p = action.Payload;
 
         // Not (or no longer) seated in that game — e.g. the echo of this client's own departure

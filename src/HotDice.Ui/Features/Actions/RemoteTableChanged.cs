@@ -22,6 +22,7 @@ public partial class GameState
 
             public override Task Handle(Action action, CancellationToken aCancellationToken)
             {
+                State.BroadcastsReceived++; // #417 — a resync in flight must not overwrite this
                 // Never clobber the active player's local selection state — they are the source of
                 // truth for their own turn and already see their own rolls/keeps locally.
                 if (State.IsMyTurn) return Task.CompletedTask;
