@@ -1,0 +1,102 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Xunit;
+
+namespace HotDice.SpaTests.Architecture;
+
+// Issue #415 — on iOS the MAUI shell's WebView runs edge to edge (viewport-fit=cover), so the
+// status bar overlaps the top of the page. The fixed MudBlazor app bar sat at top:0 and was drawn
+// under the status bar. Every element positioned from the top of the viewport must therefore add
+// env(safe-area-inset-top).
+//
+// The web site must not change: its viewport meta has no viewport-fit=cover, so every
+// env(safe-area-inset-*) there resolves to 0 and the shared rules below compute exactly as before.
+// The MudBlazor overrides live in the shell's own app.css, which the web never loads.
+public class SafeAreaShould
+{
+  private const string InsetTop = @"env\(\s*safe-area-inset-top";
+
+  [Fact]
+  public void LetTheShellWebViewReportTheSafeAreaInsets() =>
+    ViewportMeta(ReadRepoFile("src/HotDice.Shell/wwwroot/index.html"))
+      .Should().Contain("viewport-fit=cover",
+        "without it WKWebView reports every env(safe-area-inset-*) as 0");
+
+  [Fact]
+  public void KeepTheWebViewportFreeOfSafeAreaInsets() =>
+    ViewportMeta(ReadRepoFile("src/WebApp/Components/App.razor"))
+      .Should().NotContain("viewport-fit",
+        "the shared env(safe-area-inset-*) offsets must stay 0 on the web site");
+
+  [Fact]
+  public void PadTheShellAppBarBelowTheStatusBar() =>
+    Rule(ShellCss(), @"\.mud-appbar\.mud-appbar-fixed-top")
+      .Should().MatchRegex(@"padding-top:\s*" + InsetTop);
+
+  [Fact]
+  public void PushTheShellMainContentBelowTheTallerAppBar() =>
+    // mt-16 is `margin-top: 4rem !important`, so the override needs !important too.
+    Rule(ShellCss(), @"\.mud-main-content")
+      .Should().MatchRegex(@"margin-top:\s*calc\(\s*4rem\s*\+\s*" + InsetTop + @"[^;]*!important");
+
+  [Fact]
+  public void DropTheClippedShellDrawerBelowTheTallerAppBar() =>
+    Rule(ShellCss(), @"\.mud-drawer-fixed\.mud-drawer-clipped-always")
+      .Should().MatchRegex(@"margin-top:\s*" + InsetTop);
+
+  [Fact]
+  public void NotReserveTheStatusBarInFlowInTheShell() =>
+    // The MAUI template's sticky spacer pushed the page content down a second time; the fixed
+    // app bar now carries the inset itself.
+    ReadRepoFile("src/HotDice.Shell/wwwroot/index.html")
+      .Should().NotContain("status-bar-safe-area");
+
+  [Theory]
+  [InlineData("src/HotDice.Ui/Pages/Game/Game.razor.css", @"\.play-area")]
+  [InlineData("src/HotDice.Ui/Pages/GameHistory.razor.css", @"\.history-page")]
+  public void FitViewportHighScreensUnderTheInsetAppBar(string file, string selector) =>
+    Rule(ReadRepoFile(file), selector)
+      .Should().MatchRegex(@"height:\s*calc\(\s*100dvh\s*-\s*6rem\s*-\s*" + InsetTop + @"\s*,\s*0px\s*\)\s*\)",
+        "the screen must still fit the viewport (no scroll) once the app bar grows by the inset");
+
+  [Fact]
+  public void KeepTheFeedbackIconInsideTheInsetAppBar()
+  {
+    var css = ReadRepoFile("src/HotDice.Ui/Layout/FeedbackWidget.razor.css");
+
+    Regex.Matches(css, @"\.feedback-widget\s*\{[^}]*\}")
+      .Select(m => m.Value)
+      .Where(rule => rule.Contains("top:"))
+      .Should().NotBeEmpty()
+      .And.OnlyContain(rule => Regex.IsMatch(rule, @"top:\s*calc\([^;]*" + InsetTop + @"\s*,\s*0px\s*\)"),
+        "the icon floats over the app bar, so it must move down with it");
+  }
+
+  private static string ShellCss() => ReadRepoFile("src/HotDice.Shell/wwwroot/app.css");
+
+  private static string ViewportMeta(string html)
+  {
+    var m = Regex.Match(html, @"<meta\s+name=""viewport""[^>]*>");
+    m.Success.Should().BeTrue("expected a viewport meta tag");
+    return m.Value;
+  }
+
+  private static string Rule(string css, string selectorPattern)
+  {
+    var m = Regex.Match(css, selectorPattern + @"\b[^{]*\{(?<body>[^}]*)\}");
+    m.Success.Should().BeTrue($"expected a rule for /{selectorPattern}/");
+    return m.Groups["body"].Value;
+  }
+
+  private static string ReadRepoFile(string relativePath)
+  {
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+    {
+      var candidate = Path.Join(dir.FullName, relativePath);
+      if (File.Exists(candidate)) return File.ReadAllText(candidate);
+    }
+
+    throw new FileNotFoundException($"Could not locate {relativePath} from {AppContext.BaseDirectory}");
+  }
+}
