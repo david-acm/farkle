@@ -47,6 +47,8 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
     public event Action<GameStateResponse, string?>? OnDiceRolled;
     public event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
 
+    public event Func<Task>? Reconnected;
+
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
     public async Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default)
@@ -88,6 +90,8 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
             {
                 await _connection.InvokeAsync("JoinGame", _gameId);
                 await SyncClockAsync(CancellationToken.None);
+                // Only now, back in the group: listeners re-fetch what was missed while down.
+                await AsyncEvent.InvokeAllAsync(Reconnected);
             }
         };
 
