@@ -15,15 +15,26 @@ namespace HotDice.Application;
 /// Structured properties (EventType, GameId, PlayerId, Position, and the destructured GameEvent)
 /// are used instead of string interpolation so they stay queryable in Azure Monitor. GameId and
 /// PlayerId are promoted to top-level dimensions (#219) so usage can be sliced by game and by
-/// player/seat without parsing the destructured event. Domain events never carry secrets, so
-/// attaching the whole event is safe.
+/// player/seat without parsing the destructured event. Domain events never carry secrets; the one
+/// piece of user-typed text they carry, a player's display name, is dropped before attaching (#242).
 /// </summary>
 internal static class GameTelemetry
 {
   public static void Log(ILogger logger, int gameId, object @event, ulong position) =>
     logger.LogInformation(
       "Game event {EventType} for game {GameId} player {PlayerId} at position {Position} {@GameEvent}",
-      @event.GetType().Name, gameId, PlayerIdOf(@event), position, @event);
+      @event.GetType().Name, gameId, PlayerIdOf(@event), position, WithoutNames(@event));
+
+  // #242 — a display name is free text the player typed, so it never leaves the server in telemetry.
+  // The two events that carry one are attached with the name dropped (seats and colours stay);
+  // every other event is attached as is.
+  private static object WithoutNames(object @event) => @event switch
+  {
+    V1.PlayerJoined e => new { e.Id },
+    V2.PlayerJoined e => new { e.Id, e.Color },
+    V1.TurnPassed e   => new { e.PlayerId, PlayerOrder = e.PlayerOrder.Select(p => p.Id).ToArray(), e.GameScore },
+    _                 => @event
+  };
 
   /// <summary>
   /// #242 — a command the decider rejected. Same message template and property names as
