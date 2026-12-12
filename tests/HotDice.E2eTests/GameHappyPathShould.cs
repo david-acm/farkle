@@ -183,15 +183,23 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
                         screenshotTaken = true;
                     }
 
+                    // #417 — wait for the keep to land, not a fixed sleep.
+                    var keepTask = currentPage.WaitForResponseAsync(r => r.Url.Contains("/keeps") && r.Status == 200);
                     await currentPage.ClickAsync("button:has-text('Keep')");
-                    await currentPage.WaitForTimeoutAsync(200);
+                    await keepTask;
                 }
 
+                var passTask = currentPage.WaitForResponseAsync(r => r.Url.Contains("/turns") && r.Status == 200);
                 await currentPage.ClickAsync("button:has-text('Pass Turn')");
-                await currentPage.WaitForTimeoutAsync(200);
+                await passTask;
 
-                if (await currentPage.Locator("[data-testid='scoreboard']").GetByText("wins!").IsVisibleAsync() ||
-                    await waitingPage.Locator("[data-testid='scoreboard']").GetByText("wins!").IsVisibleAsync())
+                // #417 — poll for the passing player's own view to settle (the hand-over, or the win)
+                // instead of sleeping a fixed time and then reading whatever is on screen.
+                var winBanner = currentPage.Locator("[data-testid='scoreboard']").GetByText("wins!");
+                await winBanner.Or(currentPage.Locator("[data-testid='waiting-indicator']"))
+                    .First.WaitForAsync(new() { Timeout = 10_000 });
+
+                if (await winBanner.IsVisibleAsync())
                 {
                     won = true;
                     break;
