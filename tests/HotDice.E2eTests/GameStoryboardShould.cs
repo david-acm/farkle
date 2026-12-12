@@ -90,7 +90,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             // 7. Feedback hint (#277) — a rage burst pulses the icon and shows the prompt. The
             // widget is position: fixed, so neither the icon nor the prompt may add any scroll
             // or land on a turn action.
-            await GameFlow.RageClickAsync(page);
+            await GameFlow.RageClickAsync(page, "[data-testid='scoreboard']");
             await page.WaitForSelectorAsync("[data-testid='feedback-hint']", new() { Timeout = 5_000 });
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "07-feedback-hint", viewport);
             (await GameFlow.IsFullyInViewportAsync(page, "[data-testid='feedback-hint']"))

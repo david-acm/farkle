@@ -72,7 +72,7 @@
   {
     for (var i = 0; i < count; i++)
     {
-      cut.Find(selector).Click(clientX: 200, clientY: 300);
+      cut.Find(selector).Click(new MouseEventArgs { ClientX = 200, ClientY = 300 });
       _time.AdvanceMs(gapMs);
     }
   }
@@ -150,7 +150,7 @@
     // Fiddling with the feedback form is not frustration with the game.
     var cut = RenderLayout();
 
-    for (var i = 0; i < 6; i++) cut.Find("[data-testid='feedback-button']").Click(clientX: 5, clientY: 5);
+    for (var i = 0; i < 6; i++) cut.Find("[data-testid='feedback-button']").Click(new MouseEventArgs { ClientX = 5, ClientY = 5 });
 
     VerifyRageClickRecorded(Times.Never());
   }

@@ -39,7 +39,7 @@ public class FeedbackShould(PlaywrightFixture fixture)
             {
                 if (request.Url.Contains("/api/feedback")) feedbackPosts++;
             };
-            await GameFlow.RageClickAsync(page);
+            await GameFlow.RageClickAsync(page, ".mud-main-content .mud-typography");
             await page.WaitForSelectorAsync("[data-testid='feedback-hint']", new() { Timeout = 5_000 });
             feedbackPosts.Should().Be(0, "a rage burst is client-side telemetry only");
 

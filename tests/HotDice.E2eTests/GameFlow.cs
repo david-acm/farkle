@@ -69,18 +69,17 @@ internal static class GameFlow
     public static Task TapDieAsync(IPage page, int index) =>
         page.Locator(".dice-tray-die").Nth(index).ClickAsync();
 
-    // #277 — a rage burst: five real pointer clicks on the same inert spot (the padding in the
-    // bottom-right corner of the page content — inside the layout, on no control). Real input, so
-    // it travels the same path a frustrated user's taps do; Playwright fires them milliseconds
-    // apart, well inside the 1000 ms window.
-    public static async Task RageClickAsync(IPage page)
+    // #277 — a rage burst: five real pointer clicks on the centre of one inert element (no click
+    // handler of its own). Real input, so it travels the same path a frustrated user's taps do;
+    // Playwright fires them milliseconds apart, well inside the 1000 ms window.
+    public static async Task RageClickAsync(IPage page, string inertSelector)
     {
-        var box = await page.Locator(".mud-main-content").BoundingBoxAsync()
-                  ?? throw new InvalidOperationException("page content not rendered");
-        var x = box.X + box.Width - 6;
-        var y = box.Y + box.Height - 6;
+        var box = await page.Locator(inertSelector).First.BoundingBoxAsync()
+                  ?? throw new InvalidOperationException($"'{inertSelector}' is not rendered");
+        var x = (float)(box.X + box.Width / 2);
+        var y = (float)(box.Y + box.Height / 2);
         for (var i = 0; i < 5; i++)
-            await page.Mouse.ClickAsync((float)x, (float)y);
+            await page.Mouse.ClickAsync(x, y);
     }
 
     // #277 — the floating feedback icon must never sit on top of a turn action. Returns the labels

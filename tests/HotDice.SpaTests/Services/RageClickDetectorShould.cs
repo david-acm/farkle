@@ -71,6 +71,17 @@ public class RageClickDetectorShould
   }
 
   [Fact]
+  public void ReportTheBurst_EvenRightAfterANormalClickElsewhere()
+  {
+    // Found by the storyboard run: Keep (over there), then hammering one dead spot. The earlier
+    // click is still inside the window but is not part of the burst and must not mask it.
+    _sut.RegisterClick(900, 700).Should().BeNull();
+    _time.AdvanceMs(100);
+
+    Click(count: 4, gapMs: 50).Should().Equal(null, null, null, 4);
+  }
+
+  [Fact]
   public void ReportOnlyOnce_HoweverLongTheFlurryGoesOn()
   {
     // 30 clicks, 100 ms apart = a 3 s flurry spanning several windows: still one burst.
