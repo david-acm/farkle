@@ -38,6 +38,28 @@ public class SliceOutcomeShould
     notification.LastVersion.Should().Be(0);
   }
 
+  // #422 — the response is mapped from the in-memory fold, so it must carry the version the stream
+  // reaches after the append (loaded + events), the same one the broadcast's re-read carries.
+  [Fact]
+  public void MapTheResponseFromTheStateAtItsPostAppendVersion()
+  {
+    var (result, _, _, _) = SliceOutcome.From(
+      Loaded, [new V1.DiceSetAside(1, 5), new V1.DiceReturned(1, 5)], s => s.Version,
+      new GameNotifications.TableChanged(42));
+
+    result.Result.Should().BeOfType<Ok<long>>().Which.Value.Should().Be(7);
+  }
+
+  [Fact]
+  public void MapTheResponseWithAnUnknownVersion_WhenTheSnapshotPredatesVersion()
+  {
+    var (result, _, _, _) = SliceOutcome.From(
+      Loaded with { Version = 0 }, [new V1.DiceSetAside(1, 5)], s => s.Version,
+      new GameNotifications.TableChanged(42));
+
+    result.Result.Should().BeOfType<Ok<long>>().Which.Value.Should().Be(0);
+  }
+
   [Fact]
   public void CascadeTheRejectedRuleInsteadOfTheNotification_WhenTheDeciderRejects()
   {
