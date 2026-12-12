@@ -235,7 +235,12 @@ player joins from outside the device) → roll → set a die aside → **keep** 
 banks). Die faces aren't in the DOM (a 3-D CSS cube) and Appium can't intercept the `/rolls` response
 the way Playwright does, so Keep needs a guaranteed scoring die: the gate boots the backend with
 **`Dice:Scripted=true`** (a config-gated host seam — every roll is six 1s, so slot 0 always scores;
-production never sets it). The same flag is what #345's post-deploy check reuses.
+production never sets it). To pick the dice to tap, the test reads the roll from the backend
+(`GET /api/games/{id}`, tray order) and chooses a single 1, else a single 5, else a three of a kind
+(`ScoringPick`, unit-tested in the gate's preflight). With scripted dice that is always slot 0.
+Against a **deployed** backend (#345, below) the dice are real. On the ~2% of rolls with none of those
+the run ends after the roll with a `keep-not-exercised.txt` breadcrumb and a ⚠️ line in the summary,
+and it does not fail.
 
 ## CI: the per-PR gate and the nightly matrix
 
@@ -268,3 +273,52 @@ been green on **both** platforms across a week of real PRs. When it has, make th
 commit: set `blocking: true` on the `android` and `ios` jobs in `mobile-device-uitest.yml`, then mark
 the two `… / Happy path` checks required in the branch protection for `main`. If it turns flaky
 afterwards, fix the flake or flip it back in an equally visible commit — never skip the test.
+
+## Validating a deployment: the post-deploy and released-app smokes (#345)
+
+Both reuse `mobile-device-android.yml` (the same job as the gate and the nightly). Android only,
+because they validate the *deployment* and not the device matrix. Both are **report-only**: a failure
+turns that run red and uploads the evidence, and nothing is rolled back.
+
+| | `CD - Mobile Post-Deploy Smoke` (`mobile-post-deploy.yml`) | `released-android-smoke` in `CD - Mobile Store Release` |
+|---|---|---|
+| Runs when | a backend roll finished: `CI - Image` → `app-release.yml` on main, or a dispatched `CD - App Release`. Chained with `workflow_run` so the ~30-minute emulator run stays out of the `workload-deploy` lock. | after an approved Google Play internal upload (see [`mobile-store-release.md`](mobile-store-release.md#release-channel-checks-345)) |
+| App | built from the merged source with the **deployed URL baked in** (`backend-url`) | the **released `.aab`**, converted by bundletool to the universal APK Play serves |
+| Backend | the URL the roll just deployed (the `deployed-url` artifact of that run) | production (`HOTDICE_PUBLIC_URL`, default `https://hotdice.davidacm.dev`) |
+| Before driving | polls `/health/ready` (`.github/scripts/wait-ready.sh`, the same gate as the web smoke) for 240 s; fails with *"Deployment not ready (…) after 240s"* if it never settles | same |
+| Evidence | artifact `post-deploy-device-android-<run_id>` + a run summary with the App Insights window link (`.github/scripts/appinsights-smoke-link.sh`, the web smoke's link) | artifact `released-device-android-<run_id>` + the *Release-channel checks* summary |
+| Skips | with a notice, when nothing was rolled (workload not provisioned / deploy disabled) | when the Play upload did not run |
+
+What it catches that the web smoke can't: the app origin's CORS, auth without a same-origin cookie, TLS
+from the device's network stack, and SignalR over the real network.
+
+**Run it by hand:** Actions → *CD - Mobile Post-Deploy Smoke* → *Run workflow* with `base_url` = the
+deployed app's URL (the `CD - App Release` summary prints it). It must be a backend that allows
+anonymous play (`Auth__RequireAuthorization=false`, as deployed).
+
+**Proven before merge, and not:** the scripts are tested in `CI - Mobile Scripts`. That covers the
+readiness gate, the window link, the URL resolution and the reusable-workflow wiring. `CI - Mobile
+Device (.aab path)` runs a source-built `.aab` through the same bundletool conversion on every PR
+that touches the reusable job. Driving a *deployed* backend and a *released* bundle only happens on
+main, after a roll or an approved upload.
+
+### Post-deploy smoke failed — what a human does
+
+1. **Open the run summary.** It says which of three things happened: the deployment never became
+   ready, the job failed in setup, or the happy path failed. Open the App Insights link (same query
+   as the web smoke, scoped to the smoke window) to see the server side of the failure.
+2. **Never became ready** (*"Deployment not ready … after 240s"*): the new revision is unhealthy. This
+   is a backend incident, not a mobile one. The web `post-deploy-e2e` in the same roll will likely be
+   red too. **Roll back the image:** dispatch *CD - App Release* with `image_tag` = the last good
+   commit SHA (`infra/OPERATIONS.md`). That roll re-triggers this smoke.
+3. **Happy path failed** (and the web smoke passed): download `post-deploy-device-android-<run_id>`.
+   Watch the video and read `dotnet-test.log`, the `failure` frame and page source, and the app log.
+   The step it stopped at points to the cause:
+   - no lobby after *Start* → the app cannot reach the API (CORS, TLS, or a wrong URL);
+   - roster never grows to 2 → SignalR from the device (WebSockets through the ingress, or the hub path);
+   - roll/keep → an API contract drift between the shell and the backend.
+   If the deployed backend is broken for the app, **roll back** as in step 2 and open an issue
+   with the run link. If the break is on the app side (a URL or a CORS origin the shell needs), fix
+   it forward.
+4. **Setup failed** (emulator boot, an npm or Appium hiccup): re-run the failed jobs. Don't roll back.
+

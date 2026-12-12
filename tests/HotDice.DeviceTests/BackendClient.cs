@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace HotDice.DeviceTests;
 
@@ -20,6 +21,18 @@ internal sealed class BackendClient(Uri backendUri) : IDisposable
             $"api/games/{gameId}/players",
             new { gameId, playerName });
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// The current roll, in tray order (<c>GameStateResponse.TableCenter</c>, die faces 1–6). Read
+    /// from the backend because die faces are not in the DOM — see <see cref="ScoringPick"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<int>> TableCenterAsync(int gameId)
+    {
+        using var doc = JsonDocument.Parse(await _http.GetStringAsync($"api/games/{gameId}"));
+        var table = doc.RootElement.EnumerateObject()
+            .First(p => p.Name.Equals("tableCenter", StringComparison.OrdinalIgnoreCase)).Value;
+        return table.EnumerateArray().Select(d => d.GetInt32()).ToArray();
     }
 
     public void Dispose() => _http.Dispose();
