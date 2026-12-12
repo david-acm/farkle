@@ -30,6 +30,7 @@ to check the result, and what depends on it.
 | [`mobile-practices-inventory.md`](mobile-practices-inventory.md) | You want to know which practice was ported from the reference app, and where |
 | [`mobile-device-testing.md`](mobile-device-testing.md) | Running or debugging the on-device UI happy path |
 | [`mobile-signing-secrets.md`](mobile-signing-secrets.md) | Creating or rotating the Android keystore and iOS certificate secrets |
+| [`mobile-store-release.md`](mobile-store-release.md) | Releasing to TestFlight and the Play internal track; the owner checklist that turns the release pipeline on |
 
 ## Store publishing (issue #341)
 

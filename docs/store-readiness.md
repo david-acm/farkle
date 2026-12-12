@@ -89,16 +89,17 @@ Google Play publishing is **keyless**, so it has variables but no secret.
 |---|---|---|---|
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Repository secrets | `mobile-signing-secrets.md` | `mobile-android-build.yml` (exists) |
 | `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64` | Repository secrets | `mobile-signing-secrets.md` | `mobile-ios-build.yml` (exists) |
-| `ASC_API_KEY_P8` | **Environment secret** on `testflight` | `app-store-connect-api-key.md` | Issue #340's release workflow |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID` | Repository variables | `app-store-connect-api-key.md` | Issue #340's release workflow |
-| `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT_EMAIL`, `PLAY_PACKAGE_NAME` | Repository variables | `play-publisher-service-account.md` | Issue #340's release workflow |
-| `testflight`, `google-play-internal` | GitHub environments with required reviewers — **create these before any name above them in this table** | the two runbooks above | Issue #340's release workflow (the approval gates; it will not release without the reviewers rule) |
+| `ASC_API_KEY_P8` | **Environment secret** on `testflight` | `app-store-connect-api-key.md` | `mobile-release.yml` |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | Repository variables | `app-store-connect-api-key.md` | `mobile-release.yml` |
+| `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT_EMAIL`, optional `PLAY_PACKAGE_NAME` and `PLAY_RELEASE_STATUS` | Repository variables | `play-publisher-service-account.md` | `mobile-release.yml` |
+| `testflight`, `google-play-internal` | GitHub environments with required reviewers — **create these before any name above them in this table** | the two runbooks above | `mobile-release.yml` (the approval gates; it will not release without the reviewers rule) |
 
-The names in the last four rows are the ones agreed with issue #340 (branch
-`feature/340-store-release-cd`); that workflow is not merged yet, so re-check them against its
-release runbook when it lands. If Google Play rejects the keyless identity on the first approved run,
-the fallback adds one environment secret on `google-play-internal`
-(`play-publisher-service-account.md`, "Fallback").
+The names in the last four rows are exactly those in the table "Configuration the workflows
+expect" in [`mobile-store-release.md`](mobile-store-release.md), which is the source of truth for
+them (it also defines the optional `PLAY_RELEASE_STATUS` variable). That runbook's owner checklist
+holds the setup steps for the release pipeline; the two credential runbooks here add the
+prerequisites, order and reasoning around it. If Google Play rejects the keyless identity on the
+first approved run, the fallback there adds one environment secret on `google-play-internal`.
 
 ## Owner sign-off record
 

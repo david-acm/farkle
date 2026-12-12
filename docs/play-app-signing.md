@@ -34,7 +34,7 @@ key is lost or leaked it can be replaced without re-publishing the app — which
    - the package name `com.davidacm.hotdice` is bound to this app for good.
 
    It is also required before automation can work: the Play Developer API "can only … make changes to
-   an existing app (that has at least one APK uploaded)". Issue #340's workflow takes over from the
+   an existing app (that has at least one APK uploaded)". `CD - Mobile Store Release` (`mobile-store-release.md`) takes over from the
    second upload onwards.
 5. Save the release as a draft or roll it out to internal testing
    ([`store-testing-tracks.md`](store-testing-tracks.md)).

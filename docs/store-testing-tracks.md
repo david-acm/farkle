@@ -122,9 +122,10 @@ mandatory** at that point — or iPad support is removed from the shell first (�
 3. **TestFlight → Test Information**: fill in **Beta App Description** (required) and **Feedback
    Email**. Suggested description: *"Real-time multiplayer dice game. Start a game, share the code,
    roll. Please report anything that looks wrong on your device with the feedback button."*
-4. Upload the first build — by hand with **Transporter** on a Mac until issue #340's workflow exists.
-   If asked the export-compliance question (it is answered in the app once issue #340's `Info.plist`
-   change is merged), the answer is that the app uses only the system's HTTPS; see
+4. Upload the first build — with an approved `CD - Mobile Store Release` run
+   ([`mobile-store-release.md`](mobile-store-release.md)), or by hand with **Transporter** on a Mac.
+   The export-compliance question is answered in the app's `Info.plist` (the app uses only the
+   system's HTTPS); see
    [`app-store-privacy-and-age-rating.md`](app-store-privacy-and-age-rating.md), section 3).
 5. Builds stay testable for **90 days**.
 
