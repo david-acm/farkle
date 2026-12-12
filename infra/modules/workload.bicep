@@ -151,6 +151,8 @@ module postgres 'br/public:avm/res/db-for-postgre-sql/flexible-server:0.15.4' = 
     // setting under the name 'PostgreSQL-advancedThreatProtection', which ARM now
     // rejects (ResourceNotFound) — the only valid name is 'Default' (fixed upstream
     // in AVM 0.15.5). Turning the module's copy off is NOT turning protection off.
+    // Clean fix: bump this module to 0.15.5+, then delete this line and the explicit
+    // postgresServer / postgresThreatProtection resources below.
     enableAdvancedThreatProtection: false
   }
 }
@@ -161,6 +163,7 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' e
 
 // Microsoft Defender for open-source relational databases on this server — the
 // same 'Enabled' state the AVM module applied by default, under the name ARM accepts.
+// Workaround for AVM 0.15.4 only — remove once the module is on 0.15.5+ (see above).
 resource postgresThreatProtection 'Microsoft.DBforPostgreSQL/flexibleServers/advancedThreatProtectionSettings@2025-08-01' = {
   name: 'Default'
   parent: postgresServer
