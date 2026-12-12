@@ -30,7 +30,7 @@
   {
     var contact = RenderPage().Find("[data-testid='support-contact']");
 
-    if (OwnerDetails.ContactEmail is null)
+    if (string.IsNullOrWhiteSpace(OwnerDetails.ContactEmail))
       contact.QuerySelector("[data-testid='owner-placeholder']").Should().NotBeNull();
     else
       contact.QuerySelector($"a[href='mailto:{OwnerDetails.ContactEmail}']").Should().NotBeNull();

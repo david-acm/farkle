@@ -43,7 +43,25 @@
     storage.Should().Contain("farkle:feedbackSessionId")
       .And.Contain("farkle:game:")
       .And.Contain("ai_user")
-      .And.Contain("ai_session");
+      .And.Contain("ai_session")
+      .And.Contain("ai_authUser")
+      .And.Contain("AI_buffer");
+  }
+
+  [Fact]
+  public void DiscloseThatFailedSignInAttemptsLogTheEmailToo()
+  {
+    var accounts = RenderPage().Find("[data-testid='privacy-accounts']").TextContent;
+
+    accounts.Should().Contain("whether or not");
+  }
+
+  [Fact]
+  public void ListEveryFieldStoredWithFeedback()
+  {
+    var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
+
+    feedback.Should().Contain("player number").And.Contain("stage").And.Contain("time");
   }
 
   [Fact]
