@@ -89,4 +89,15 @@
     // The shell raises the signal from an async void event handler, where a throw would crash the app.
     await background.Should().NotThrowAsync();
   }
+
+  [Fact]
+  public void EndTheSession_WhenThePageMovesToAnotherGame()
+  {
+    var cut = JoinedGame();
+
+    cut.Render(p => p.Add(g => g.ParameterGameId, 43));
+
+    HubService.Disconnects.Should().Be(1, "the previous game's session ends before the next one starts");
+    HubService.IsConnected.Should().BeFalse();
+  }
 }
