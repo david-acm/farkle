@@ -37,6 +37,9 @@ public static class GameTelemetryHandler
   public static Task Handle(GameNotifications.TurnChanged msg, IQuerySession query, ILogger<GameTelemetryMarker> logger, CancellationToken ct)
     => LogCommittedAsync(msg, query, logger, ct);
 
+  public static Task Handle(GameNotifications.PlayerAbandoned msg, IQuerySession query, ILogger<GameTelemetryMarker> logger, CancellationToken ct)
+    => LogCommittedAsync(msg, query, logger, ct);
+
   public static void Handle(GameNotifications.CommandRejected msg, ILogger<GameTelemetryMarker> logger)
     => GameTelemetry.LogRejected(logger, msg);
 

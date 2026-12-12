@@ -9,7 +9,8 @@ customEvents
 // match the rule names themselves (every IErrorEvent the deciders return).
 | where name in ("HotDice.PlayedOutOfTurn", "HotDice.RolledTwice", "HotDice.PassedWithoutRolling",
                  "HotDice.DieNotAvailableToSetAside", "HotDice.DieNotSetAside",
-                 "HotDice.OnlyHostCanStartGame", "HotDice.NotEnoughPlayers", "HotDice.GameAlreadyInPlay")
+                 "HotDice.OnlyHostCanStartGame", "HotDice.NotEnoughPlayers", "HotDice.GameAlreadyInPlay",
+                 "HotDice.PlayerNotInGame", "HotDice.GameNotInPlay")
 | summarize Rejections = count(),
             Games = dcount(tostring(customDimensions.GameId)),
             Players = dcount(strcat(tostring(customDimensions.GameId), "-", tostring(customDimensions.PlayerId)))

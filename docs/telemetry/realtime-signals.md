@@ -17,8 +17,8 @@ under [`queries/`](queries/) next to the issue #224 set and follow the same form
 
 | Custom event | When | Properties | Source |
 |---|---|---|---|
-| `HotDice.<EventType>`: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon` | Once per event a command **committed**, after the commit. | `EventType`, `GameId`, `PlayerId` (absent for `GameStarted`), `Position` (the event's global sequence), `GameEvent` (the destructured event, with player display names dropped). | `src/HotDice/Application/GameTelemetryHandler.cs`, `GameTelemetry.cs`, `src/WebApp/Telemetry/DomainEventLogProcessor.cs` |
-| `HotDice.<Rule>`: `PlayedOutOfTurn`, `RolledTwice`, `PassedWithoutRolling`, `DieNotAvailableToSetAside`, `DieNotSetAside`, `OnlyHostCanStartGame`, `NotEnoughPlayers`, `GameAlreadyInPlay` | Once per command the rules **rejected** (the 400). | Same names; `Position` is null, `GameEvent` is `{GameId, PlayerId, Rule}`. | `src/HotDice/Features/SliceOutcome.cs`, `GameTelemetry.LogRejected` |
+| `HotDice.<EventType>`: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon`, `PlayerAbandoned` | Once per event a command **committed**, after the commit. | `EventType`, `GameId`, `PlayerId` (absent for `GameStarted`), `Position` (the event's global sequence), `GameEvent` (the destructured event, with player display names dropped). | `src/HotDice/Application/GameTelemetryHandler.cs`, `GameTelemetry.cs`, `src/WebApp/Telemetry/DomainEventLogProcessor.cs` |
+| `HotDice.<Rule>`: `PlayedOutOfTurn`, `RolledTwice`, `PassedWithoutRolling`, `DieNotAvailableToSetAside`, `DieNotSetAside`, `OnlyHostCanStartGame`, `NotEnoughPlayers`, `GameAlreadyInPlay`, `PlayerNotInGame`, `GameNotInPlay` | Once per command the rules **rejected** (the 400). | Same names; `Position` is null, `GameEvent` is `{GameId, PlayerId, Rule}`. | `src/HotDice/Features/SliceOutcome.cs`, `GameTelemetry.LogRejected` |
 
 This is exactly the contract `docs/telemetry/README.md` (issue #224) lists; its former dormant
 queries are now live as `usage-10` and `usage-11`.
@@ -98,6 +98,7 @@ Each is also catalogued in [`README.md`](README.md) and shown in the *HotDice te
 - **An automatic reconnect does not resync.** `GameHubService` re-joins the group on `Reconnected`
   but does not re-fetch the snapshot, so a broadcast missed during a short outage is neither healed
   nor counted. Only the connect/rejoin path (#236) is measured.
-- **Abandonment is partly inferred.** Until a `PlayerAbandoned` event exists, an abandoned game is a
-  game in play with no event for 30 minutes; `Realtime.Disconnected` with a non-`clean` detail shows
-  who dropped.
+- **Abandonment is partly inferred.** A player who leaves with the abandon command (#392) is recorded
+  as `HotDice.PlayerAbandoned`; one who just closes the app is not, so the funnel also counts a game in
+  play with no event for 30 minutes as abandoned (idle). `Realtime.Disconnected` with a non-`clean`
+  detail shows who dropped.

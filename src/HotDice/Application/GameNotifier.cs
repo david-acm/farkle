@@ -35,7 +35,7 @@ public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub, 
   private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
   public Task PlayerAbandonedAsync(int gameId, int playerId, CancellationToken ct) =>
-    WithState(gameId, ct, s => Send(gameId, "PlayerAbandoned", AbandonGameMapper.ToPlayerAbandonedResponse(s, playerId), ct));
+    WithState(gameId, ct, s => Send(gameId, "PlayerAbandoned", new TimedPlayerAbandoned(AbandonGameMapper.ToPlayerAbandonedResponse(s, playerId), Now), ct));
 
   private Task Send(int gameId, string message, object payload, CancellationToken ct) =>
     hub.Clients.Group($"game-{gameId}").SendAsync(message, payload, OriginatingTraceId(), ct);
@@ -74,5 +74,11 @@ internal sealed record TimedGameState : GameStateResponse
 internal sealed record TimedPassTurn : PassTurnResponse
 {
   public TimedPassTurn(PassTurnResponse payload, long sentAtMs) : base(payload) => SentAtMs = sentAtMs;
+  public long SentAtMs { get; }
+}
+
+internal sealed record TimedPlayerAbandoned : PlayerAbandonedResponse
+{
+  public TimedPlayerAbandoned(PlayerAbandonedResponse payload, long sentAtMs) : base(payload) => SentAtMs = sentAtMs;
   public long SentAtMs { get; }
 }

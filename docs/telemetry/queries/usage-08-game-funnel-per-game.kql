@@ -1,6 +1,6 @@
 // Usage — the funnel of each game (#242): created → players joined → began → completed, or
-// abandoned. Built from the committed domain events. "abandoned" is a recorded PlayerAbandoned
-// (when the abandon-a-game feature emits it); "abandoned (idle)" is a game in play with no event
+// abandoned. Built from the committed domain events. "abandoned" is a recorded PlayerAbandoned (a
+// player left with the abandon command, #392); "abandoned (idle)" is a game in play with no event
 // for IdleAfter — players dropped mid-game and never came back.
 // Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
 // Source: src/HotDice/Application/GameTelemetryHandler.cs (one event per committed domain event)
