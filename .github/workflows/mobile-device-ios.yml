@@ -164,7 +164,9 @@ jobs:
         # NON-BLOCKING for the per-PR gate until it is proven stable; the flip to required is the
         # caller passing `blocking: true` (#339).
         continue-on-error: ${{ !inputs.blocking }}
-        timeout-minutes: 25
+        # Creating the first XCUITest session alone takes about ten minutes on a cold runner
+        # (it compiles WebDriverAgent), so the step needs far longer than the test itself.
+        timeout-minutes: 35
         env:
           UITEST_PLATFORM: ios
           UITEST_APP_PATH: ${{ steps.build.outputs.app }}

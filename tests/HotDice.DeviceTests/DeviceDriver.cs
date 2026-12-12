@@ -22,7 +22,9 @@ internal static class DeviceDriver
     public static readonly TimeSpan HydrationTimeout = TimeSpan.FromSeconds(120);
 
     // Creating an iOS session includes building WebDriverAgent on a cold runner (see Create).
-    private static readonly TimeSpan IosSessionTimeout = TimeSpan.FromMinutes(10);
+    // Measured on the hosted runner: 601.7 s from request to session, of which 324 s was the agent
+    // build — a 10-minute limit lost by under two seconds. Twenty leaves real headroom.
+    private static readonly TimeSpan IosSessionTimeout = TimeSpan.FromMinutes(20);
 
     public static AppiumDriver Create(UITestConfig config)
     {

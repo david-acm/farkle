@@ -239,7 +239,8 @@ log "Artifacts in $DIAG_DIR:"; ls -1 "$DIAG_DIR" || true
 # and a job log is often all a reviewer (or an agent without artifact access) can read.
 if [ "$STATUS" -ne 0 ]; then
   log "Appium log (last lines, xcodebuild chatter removed):"
-  grep -v '\[Xcode\]' "$DIAG_DIR/appium.log" 2>/dev/null | tail -n 120 | cut -c1-400 || true
+  grep -v -e '\[Xcode\]' -e 'ECONNREFUSED' -e "to command name 'getStatus'" -e 'Proxying \[GET /status\]' \
+    "$DIAG_DIR/appium.log" 2>/dev/null | tail -n 150 | cut -c1-400 || true
   for app_log in "$DIAG_DIR/ios-app.log" "$DIAG_DIR/android-logcat.txt"; do
     [ -f "$app_log" ] || continue
     log "App log (last lines of $(basename "$app_log")):"
