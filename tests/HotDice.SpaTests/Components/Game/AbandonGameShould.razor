@@ -136,6 +136,23 @@
   }
 
   [Fact]
+  public async Task KeepThePageAlive_WhenAnnouncingTheDepartureFails()
+  {
+    // The hub callback is fire-and-forget: a failure inside it must be contained (and logged), not
+    // take the game page down. The table update itself has already been applied by then.
+    var snackbar = new Mock<ISnackbar>();
+    snackbar.Setup(s => s.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()))
+      .Throws(new InvalidOperationException("no snackbar provider"));
+    Services.AddScoped<ISnackbar>(_ => snackbar.Object);
+    var cut = RenderInPlay(me: 1);
+
+    await cut.InvokeAsync(() => HubService.RaisePlayerAbandoned(Left(playerId: 2, currentPlayerId: 1)));
+
+    cut.Find("[data-testid='scoreboard']").TextContent.Should().NotContain("Bob");
+    cut.FindComponents<RollDiceButton>().Should().ContainSingle("the page is still rendering the game");
+  }
+
+  [Fact]
   public async Task GiveMeTheTurn_WhenTheInTurnPlayerAbandons()
   {
     // Alice (1) is in turn; I am Bob (2), next in rotation.
