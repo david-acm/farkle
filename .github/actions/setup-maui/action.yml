@@ -2,14 +2,24 @@ name: Setup MAUI toolchain
 description: >
   Shared toolchain setup for the HotDice device builds (#338) — the GitHub analogue of the reference
   app's setup.yml ADO template. Pins the .NET SDK from global.json, installs the MAUI workload(s) the
-  target frameworks need, and (on macOS) optionally pins Xcode rather than trusting the runner default.
+  target frameworks need, and (on macOS) selects the Xcode that the installed iOS workload requires
+  rather than trusting the runner default.
 
 inputs:
   workload:
     description: 'MAUI workload to install: android or ios.'
     required: true
   xcode-version:
-    description: 'Xcode version to select on macOS runners (e.g. 16.2). Ignored on non-macOS.'
+    description: >
+      Xcode version to force on macOS runners (e.g. 27.1). Leave empty (the default) to select the
+      Xcode that the installed .NET iOS workload requires — the robust choice. Ignored on non-macOS.
+    required: false
+    default: ''
+  extra-workloads:
+    description: >
+      Additional workloads to install in the SAME command (e.g. wasm-tools, needed to build the
+      backend's Blazor WASM client). One install, not two: a second `dotnet workload install` on a
+      macOS runner spent ten minutes garbage-collecting packs after the download had finished.
     required: false
     default: ''
 
@@ -49,7 +59,20 @@ runs:
       shell: bash
       run: |
         if [ "${{ runner.os }}" = "macOS" ]; then
-          dotnet workload install maui-android maui-ios
+          dotnet workload install maui-android maui-ios ${{ inputs.extra-workloads }}
         else
-          dotnet workload install "maui-${{ inputs.workload }}"
+          dotnet workload install "maui-${{ inputs.workload }}" ${{ inputs.extra-workloads }}
         fi
+
+    # The .NET iOS SDK only builds with the Xcode whose major.minor matches its own, and neither the
+    # floating workload nor the runner's default Xcode stays put — so after the install, read the
+    # requirement from the SDK pack and select that Xcode (.github/scripts/select-xcode.sh, tested by
+    # tests/scripts/select-xcode.test.sh). Fails here, with the installed versions listed, when the
+    # runner has no matching Xcode — clearer and earlier than the build error. Skipped when a
+    # version was forced via the xcode-version input.
+    - name: Select the Xcode the iOS workload requires (macOS only)
+      if: runner.os == 'macOS' && inputs.xcode-version == ''
+      shell: bash
+      run: |
+        bash "$GITHUB_WORKSPACE/.github/scripts/select-xcode.sh"
+        xcodebuild -version
