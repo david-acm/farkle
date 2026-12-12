@@ -10,7 +10,11 @@ public static class HttpResponses
     int CurrentPlayerId,
     int HostPlayerId = 0,
     string Stage = "",
-    IReadOnlyList<LobbyPlayer>? Roster = null);
+    IReadOnlyList<LobbyPlayer>? Roster = null,
+    // #422 — the game stream's version this payload was built from (GameState.Version, stamped by
+    // Marten): the client applies a snapshot only if it is newer than the one it already shows, so
+    // arrival order no longer matters. 0 means unknown (a server built before #422).
+    long Version = 0);
 
   public record LobbyPlayer(int PlayerId, string Name, string Color = "");
 
@@ -21,20 +25,25 @@ public static class HttpResponses
     int HostPlayerId,
     int CurrentPlayerId,
     // #244 — server-assigned turn ordinal (0 in the lobby, 1 once play begins); telemetry entity key.
-    int TurnNumber = 0);
+    int TurnNumber = 0,
+    // #422 — the game stream's version this payload was built from (GameState.Version, stamped by
+    // Marten): the client applies a snapshot only if it is newer than the one it already shows, so
+    // arrival order no longer matters. 0 means unknown (a server built before #422).
+    long Version = 0);
 
   public record PlayerScore(int PlayerId, string Name, int Score, string Color = "");
   
-  public record KeepDiceResponse(int Id, int TurnScore);
+  public record KeepDiceResponse(int Id, int TurnScore, long Version = 0); // #422
 
   // #159 — the in-turn player's current transient set-aside selection after the change.
-  public record SetAsideResponse(int Id, IReadOnlyList<int> DiceSetAside);
+  public record SetAsideResponse(int Id, IReadOnlyList<int> DiceSetAside, long Version = 0); // #422
   
-  public record RollDiceResponse(int Id, int[] DiceValues);
+  public record RollDiceResponse(int Id, int[] DiceValues, long Version = 0); // #422
   
-  public record StartGameResponse(int Id);
+  public record StartGameResponse(int Id, long Version = 0); // #422
 
-  public record PassTurnResponse(int GameId, int PlayerId, int NewScore, WinnerResponse? Winner, int CurrentPlayerId = 0, IReadOnlyList<PlayerScore>? Scoreboard = null, int TurnNumber = 0);
+  public record PassTurnResponse(int GameId, int PlayerId, int NewScore, WinnerResponse? Winner, int CurrentPlayerId = 0, IReadOnlyList<PlayerScore>? Scoreboard = null, int TurnNumber = 0,
+    long Version = 0); // #422 — see GameStateResponse.Version
 
   public record WinnerResponse(int PlayerId, string Name, int Score);
 
@@ -50,7 +59,8 @@ public static class HttpResponses
     int CurrentPlayerId,
     IReadOnlyList<PlayerScore> Scoreboard,
     WinnerResponse? Winner,
-    int TurnNumber = 0);
+    int TurnNumber = 0,
+    long Version = 0); // #422 — see GameStateResponse.Version
 
   // #391 — one finished game in the history list: players are ordered highest score first, so
   // TopScore is Players[0].Score. WinnerPlayerId points into Players and is null for a game that
@@ -83,5 +93,9 @@ public static class HttpResponses
     // so spectators can render the live keep selection and a refresh restores it.
     IReadOnlyList<int> DiceSetAside,
     // #244 — server-assigned turn ordinal; telemetry entity key carried to spectators on broadcasts.
-    int TurnNumber = 0);
+    int TurnNumber = 0,
+    // #422 — the game stream's version this payload was built from (GameState.Version, stamped by
+    // Marten): the client applies a snapshot only if it is newer than the one it already shows, so
+    // arrival order no longer matters. 0 means unknown (a server built before #422).
+    long Version = 0);
 }
