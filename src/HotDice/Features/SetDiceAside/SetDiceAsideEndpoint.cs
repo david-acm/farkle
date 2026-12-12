@@ -22,6 +22,6 @@ public static class SetDiceAsideEndpoint
       state,
       SetDiceAsideDecider.Decide(
         new SetDiceAsideCommand(gameId, playerId, DieValue.FromValue(body.DieValue)), state),
-      s => new SetAsideResponse(s.Code, s.DiceSetAside.Select(d => d.Value).ToArray()),
+      s => new SetAsideResponse(s.Code, s.DiceSetAside.Select(d => d.Value).ToArray(), s.Version),
       new GameNotifications.TableChanged(gameId));
 }

@@ -38,6 +38,8 @@ namespace HotDice.ApiClient.Models
 #endif
         /// <summary>The turnNumber property</summary>
         public int? TurnNumber { get; set; }
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.LobbyStateResponse"/> and sets the default values.
         /// </summary>
@@ -69,6 +71,7 @@ namespace HotDice.ApiClient.Models
                 { "roster", n => { Roster = n.GetCollectionOfObjectValues<global::HotDice.ApiClient.Models.LobbyPlayer>(global::HotDice.ApiClient.Models.LobbyPlayer.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "stage", n => { Stage = n.GetStringValue(); } },
                 { "turnNumber", n => { TurnNumber = n.GetIntValue(); } },
+                { "version", n => { Version = n.GetLongValue(); } },
             };
         }
         /// <summary>
@@ -84,6 +87,7 @@ namespace HotDice.ApiClient.Models
             writer.WriteCollectionOfObjectValues<global::HotDice.ApiClient.Models.LobbyPlayer>("roster", Roster);
             writer.WriteStringValue("stage", Stage);
             writer.WriteIntValue("turnNumber", TurnNumber);
+            writer.WriteLongValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

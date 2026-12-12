@@ -22,6 +22,6 @@ public static class ReturnDiceEndpoint
       state,
       ReturnDiceDecider.Decide(
         new ReturnDiceCommand(gameId, playerId, DieValue.FromValue(body.DieValue)), state),
-      s => new SetAsideResponse(s.Code, s.DiceSetAside.Select(d => d.Value).ToArray()),
+      s => new SetAsideResponse(s.Code, s.DiceSetAside.Select(d => d.Value).ToArray(), s.Version),
       new GameNotifications.TableChanged(gameId));
 }

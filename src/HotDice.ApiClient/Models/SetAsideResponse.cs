@@ -24,6 +24,8 @@ namespace HotDice.ApiClient.Models
 #endif
         /// <summary>The id property</summary>
         public int? Id { get; set; }
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.SetAsideResponse"/> and sets the default values.
         /// </summary>
@@ -51,6 +53,7 @@ namespace HotDice.ApiClient.Models
             {
                 { "diceSetAside", n => { DiceSetAside = n.GetCollectionOfPrimitiveValues<int?>()?.AsList(); } },
                 { "id", n => { Id = n.GetIntValue(); } },
+                { "version", n => { Version = n.GetLongValue(); } },
             };
         }
         /// <summary>
@@ -62,6 +65,7 @@ namespace HotDice.ApiClient.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteCollectionOfPrimitiveValues<int?>("diceSetAside", DiceSetAside);
             writer.WriteIntValue("id", Id);
+            writer.WriteLongValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

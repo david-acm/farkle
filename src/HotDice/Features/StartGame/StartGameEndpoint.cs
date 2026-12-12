@@ -17,7 +17,7 @@ public static class StartGameEndpoint
   public static async Task<(Ok<StartGameResponse>, GameNotifications.GameCreated)> Post(IGameCreator creator, CancellationToken ct)
   {
     var id = await creator.CreateGameAsync(ct);
-    return (TypedResults.Ok(new StartGameResponse(id)),
+    return (TypedResults.Ok(new StartGameResponse(id, Version: 1)),
       new GameNotifications.GameCreated(id) { FirstVersion = 1, LastVersion = 1 });
   }
 }

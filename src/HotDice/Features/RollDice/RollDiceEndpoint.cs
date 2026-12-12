@@ -28,7 +28,7 @@ public static class RollDiceEndpoint
     return SliceOutcome.From(
       state,
       RollDiceDecider.Decide(new RollDiceCommand(gameId, playerId), state, roll),
-      s => new RollDiceResponse(s.Code, s.TableCenter.Select(d => d.Value).ToArray()),
+      s => new RollDiceResponse(s.Code, s.TableCenter.Select(d => d.Value).ToArray(), s.Version),
       new GameNotifications.DiceRolled(gameId));
   }
 }

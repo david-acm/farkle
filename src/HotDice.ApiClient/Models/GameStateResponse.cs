@@ -64,6 +64,8 @@ namespace HotDice.ApiClient.Models
         public int? TurnNumber { get; set; }
         /// <summary>The turnScore property</summary>
         public int? TurnScore { get; set; }
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>The winner property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -107,6 +109,7 @@ namespace HotDice.ApiClient.Models
                 { "tableCenter", n => { TableCenter = n.GetCollectionOfPrimitiveValues<int?>()?.AsList(); } },
                 { "turnNumber", n => { TurnNumber = n.GetIntValue(); } },
                 { "turnScore", n => { TurnScore = n.GetIntValue(); } },
+                { "version", n => { Version = n.GetLongValue(); } },
                 { "winner", n => { Winner = n.GetObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>(global::HotDice.ApiClient.Models.WinnerResponse.CreateFromDiscriminatorValue); } },
             };
         }
@@ -127,6 +130,7 @@ namespace HotDice.ApiClient.Models
             writer.WriteCollectionOfPrimitiveValues<int?>("tableCenter", TableCenter);
             writer.WriteIntValue("turnNumber", TurnNumber);
             writer.WriteIntValue("turnScore", TurnScore);
+            writer.WriteLongValue("version", Version);
             writer.WriteObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>("winner", Winner);
             writer.WriteAdditionalData(AdditionalData);
         }

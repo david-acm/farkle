@@ -36,7 +36,8 @@ public class GameService : IGameService
       response?.CurrentPlayerId ?? 0,
       response?.HostPlayerId ?? 0,
       response?.Stage ?? "",
-      ToRoster(response?.Roster));
+      ToRoster(response?.Roster),
+      response?.Version ?? 0); // #422
   }
 
   public async Task<LobbyStateResponse> BeginGameAsync(int gameId, int playerId)
@@ -50,7 +51,8 @@ public class GameService : IGameService
       ToRoster(response?.Roster) ?? [],
       response?.HostPlayerId ?? 0,
       response?.CurrentPlayerId ?? 0,
-      response?.TurnNumber ?? 0);
+      response?.TurnNumber ?? 0,
+      response?.Version ?? 0); // #422
   }
 
   private static IReadOnlyList<LobbyPlayer>? ToRoster(
@@ -62,7 +64,7 @@ public class GameService : IGameService
     var response = await _client.Api.Games[gameId].Players[playerId].Keeps.PostAsync(
       new KiotaModels.KeepDiceRequest { DiceValues = diceToKeep.Select(v => (int?)v).ToList() });
     _logger.LogInformation("KeepDice response: {TurnScore}", response?.TurnScore);
-    return new KeepDiceResponse(response?.Id ?? 0, response?.TurnScore ?? 0);
+    return new KeepDiceResponse(response?.Id ?? 0, response?.TurnScore ?? 0, response?.Version ?? 0);
   }
 
   public async Task SetDiceAsideAsync(int gameId, int playerId, int dieValue)
@@ -143,7 +145,8 @@ public class GameService : IGameService
       TableCenter: (r.TableCenter ?? []).Select(v => v ?? 0).ToArray(),
       DiceKept: (r.DiceKept ?? []).Select(v => v ?? 0).ToArray(),
       DiceSetAside: (r.DiceSetAside ?? []).Select(v => v ?? 0).ToArray(),
-      TurnNumber: r.TurnNumber ?? 0);
+      TurnNumber: r.TurnNumber ?? 0,
+      Version: r.Version ?? 0); // #422
   }
 
   public async Task<GameHistoryResponse> GetGameHistoryAsync(int page, int pageSize, string? player = null)
@@ -181,6 +184,6 @@ public class GameService : IGameService
       : new WinnerResponse(w.PlayerId ?? 0, w.Name ?? "", w.Score ?? 0);
     return new PassTurnResponse(
       r?.GameId ?? 0, r?.PlayerId ?? 0, r?.NewScore ?? 0,
-      winner, r?.CurrentPlayerId ?? 0, scoreboard, r?.TurnNumber ?? 0);
+      winner, r?.CurrentPlayerId ?? 0, scoreboard, r?.TurnNumber ?? 0, r?.Version ?? 0);
   }
 }
