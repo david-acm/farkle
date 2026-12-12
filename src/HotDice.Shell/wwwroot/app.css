@@ -92,8 +92,9 @@ h1:focus {
     padding-right: env(safe-area-inset-right);
 }
 
-/* MainLayout's mt-16 is `margin-top: 4rem !important`; add the inset on top of it. */
-.mud-main-content {
+/* MainLayout's mt-16 is MudBlazor's `.mt-16 { margin-top: 4rem !important }`, loaded after this
+   file, so the override needs !important and a second class to win the cascade. */
+.mud-main-content.mt-16 {
     margin-top: calc(4rem + env(safe-area-inset-top)) !important;
 }
 
