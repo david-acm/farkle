@@ -82,14 +82,16 @@
     <MudText Typo="Typo.body2">
       To keep the game working we use Microsoft Application Insights. Our server records the requests
       it handles (including the kind of browser or app and operating system that sent them), how long
-      they took, errors, and its own logs. These are tagged with the game code and
+      they took, errors, and its own logs, including a record of
+      each game move (with the dice, but without player names). These are tagged with the game code and
       a player number within that game (for example "g123456-p2") — not with your name.
     </MudText>
     <MudText Typo="Typo.body2" Class="mt-2">
       On the website only (not in the mobile apps), the Application Insights browser script also
       records the pages you view, how long you stay, the requests your browser makes to our server,
-      script errors, and a few in-game actions such as rolling or keeping dice and bursts of rapid
-      clicking that suggest something is stuck. Once you join a game, this data is tagged with the
+      script errors, a few in-game actions such as rolling or keeping dice, bursts of rapid
+      clicking that suggest something is stuck, and how quickly live game updates reach you and how
+      long your connection stays up. Once you join a game, this data is tagged with the
       game code and your player number in it, not your name. Microsoft receives your IP address when this data is
       sent and uses it to estimate a rough location (city and country); by default it does not keep the
       address itself.
