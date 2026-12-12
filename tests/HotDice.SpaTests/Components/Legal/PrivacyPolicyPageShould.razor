@@ -79,6 +79,16 @@
   }
 
   [Fact]
+  public void DescribeRejectedMovesAndCatchUpsInDiagnostics()
+  {
+    // #242: a move the rules refuse is logged by the rule's name, and the website records whether
+    // rejoining a game had to catch up on updates it missed.
+    var telemetry = RenderPage().Find("[data-testid='privacy-telemetry']").TextContent;
+
+    telemetry.Should().Contain("moves the rules refuse").And.Contain("catch up");
+  }
+
+  [Fact]
   public void SayFeedbackCanBeLinkedToTheDisplayNameInThatGame()
   {
     // Game code + player number identify the seat, and the game history holds that seat's name.
