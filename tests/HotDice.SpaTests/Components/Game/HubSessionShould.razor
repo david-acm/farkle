@@ -1,0 +1,30 @@
+@inherits GameBunitContext
+@using HotDice.Ui.Pages.Game
+
+@code {
+  // Characterizes how the game page drives its realtime session: it connects the hub once for the
+  // joined player, and leaving the page disconnects it.
+
+  [Fact]
+  public void ConnectTheHubOnce_ForTheJoinedPlayer()
+  {
+    var cut = Render(@<Game ParameterGameId="42"></Game>);
+
+    JoinLobby(cut, "Bob", assignedPlayerId: 2, hostPlayerId: 1);
+
+    cut.WaitForAssertion(() => HubService.Connects.Should().ContainSingle().Which.Should().Be((42, 2)));
+  }
+
+  [Fact]
+  public async Task DisconnectTheHub_WhenThePageIsDisposed()
+  {
+    var cut = Render(@<Game ParameterGameId="42"></Game>);
+    JoinLobby(cut, "Bob", assignedPlayerId: 2, hostPlayerId: 1);
+    cut.WaitForAssertion(() => HubService.IsConnected.Should().BeTrue());
+
+    await DisposeComponentsAsync();
+
+    HubService.IsConnected.Should().BeFalse();
+    HubService.Disconnects.Should().BeGreaterThan(0);
+  }
+}

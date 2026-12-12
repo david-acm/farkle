@@ -78,15 +78,19 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     public event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
     public event Func<Task>? Reconnected;
     public bool IsConnected { get; private set; }
+    public List<(int GameId, int PlayerId)> Connects { get; } = [];
+    public int Disconnects { get; private set; }
 
     public Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default)
     {
+      Connects.Add((gameId, playerId));
       IsConnected = true;
       return Task.CompletedTask;
     }
 
     public Task DisconnectAsync(CancellationToken ct = default)
     {
+      Disconnects++;
       IsConnected = false;
       return Task.CompletedTask;
     }
