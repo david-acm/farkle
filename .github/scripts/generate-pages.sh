@@ -13,9 +13,12 @@
 #                     writes runs/{id}/storyboard.html (frames grouped by viewport)
 #   MODE=device                 copies the on-device *.mp4 recording + *.png frames into
 #                     runs/{id}/device/ and writes runs/{id}/device.html (inline <video>
-#                     + per-state frames). This is why the device video finally plays: the
-#                     mp4 lived only inside the CI artifact zip (which previews images, not
-#                     video); an inline <video> on Pages plays it in the browser.
+#                     + per-state frames, one section per platform). This is why the device
+#                     video finally plays: the mp4 lived only inside the CI artifact zip (which
+#                     previews images, not video); an inline <video> on Pages plays it in the
+#                     browser. Files are grouped by their platform prefix (android-*, ios-*),
+#                     which the device wrapper puts on every file it writes — so both platforms'
+#                     artifacts can be copied flat into one directory without colliding.
 #
 # Every mode:
 #   - merges metadata.json (preserving the other modes' artifact lists + the videos run's
@@ -31,6 +34,9 @@
 #   VIDEOS_DIR      (optional) directory containing the downloaded *.webm files (videos mode)
 #   SCREENSHOTS_DIR (optional) directory containing the downloaded *.png files (screenshots mode)
 #   DEVICE_DIR      (optional) directory containing the downloaded *.mp4 + *.png files (device mode)
+#   DEVICE_PLATFORM_STATUS (optional) per-platform outcomes for the device page, e.g.
+#                   "android=success,ios=failure". A platform named here gets a section (and
+#                   its own badge) even when it produced no files.
 #   RUN_ID          (required) GitHub Actions run id
 #   PR_NUMBER       (optional) pull-request number
 #   BRANCH          (optional) head branch name
@@ -40,6 +46,8 @@
 #   TIMESTAMP       (optional) ISO-8601 UTC; defaults to now
 #   MAX_RUNS        (optional) run-count cap (default: 50)
 #   MAX_AGE_DAYS    (optional) age cap in days (default: 90)
+#   NOW             (optional) ISO-8601 UTC "current time" used for age-based pruning; defaults
+#                   to the wall clock. The injected-clock seam that keeps the tests deterministic.
 #
 set -euo pipefail
 
@@ -48,6 +56,7 @@ MODE="${MODE:-videos}"
 VIDEOS_DIR="${VIDEOS_DIR:-}"
 SCREENSHOTS_DIR="${SCREENSHOTS_DIR:-}"
 DEVICE_DIR="${DEVICE_DIR:-}"
+DEVICE_PLATFORM_STATUS="${DEVICE_PLATFORM_STATUS:-}"
 RUN_ID="${RUN_ID:?RUN_ID is required}"
 PR_NUMBER="${PR_NUMBER:-}"
 BRANCH="${BRANCH:-}"
@@ -57,6 +66,7 @@ REPO="${REPO:-}"
 TIMESTAMP="${TIMESTAMP:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 MAX_RUNS="${MAX_RUNS:-50}"
 MAX_AGE_DAYS="${MAX_AGE_DAYS:-90}"
+NOW="${NOW:-}"
 
 RUN_DIR="$PAGES_DIR/runs/$RUN_ID"
 META="$RUN_DIR/metadata.json"
@@ -101,6 +111,35 @@ extract_scalar() { # <key> <metafile>
   [ -f "$meta" ] || return 0
   grep -o "\"$key\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$meta" \
     | head -1 | sed 's/.*:[[:space:]]*"//; s/"$//'
+}
+
+# --- Device-page helpers ------------------------------------------------------
+# Look up one platform's outcome in DEVICE_PLATFORM_STATUS ("android=success,ios=failure").
+device_platform_status() { # <platform>
+  local pair
+  for pair in ${DEVICE_PLATFORM_STATUS//,/ }; do
+    case "$pair" in "$1"=*) printf '%s' "${pair#*=}"; return 0 ;; esac
+  done
+}
+
+# Emit the recording(s) then the per-state frames for the given device files.
+print_device_media() { # <file>...
+  local f seen=0
+  printf '<h3>Recording</h3>\n'
+  for f in "$@"; do
+    case "$f" in
+      *.mp4) printf '<video controls preload="metadata" src="device/%s"></video>\n' "$(esc "$f")"; seen=1 ;;
+    esac
+  done
+  [ "$seen" -eq 1 ] || printf '<p class="empty">No screen recording for this run.</p>\n'
+  seen=0
+  printf '<h3>Per-state frames</h3>\n'
+  for f in "$@"; do
+    case "$f" in
+      *.png) printf '<img class="frame" loading="lazy" src="device/%s" alt="%s">\n' "$(esc "$f")" "$(esc "$f")"; seen=1 ;;
+    esac
+  done
+  [ "$seen" -eq 1 ] || printf '<p class="empty">No per-state frames for this run.</p>\n'
 }
 
 # --- 1. Collect artifacts for this mode; preserve the other modes' lists ------
@@ -259,33 +298,41 @@ elif [ "$MODE" = "device" ]; then
     printf '<p><a href="../../">← All runs</a></p>\n'
     printf '<h1>Device run %s</h1>\n' "$(esc "$RUN_ID")"
     printf '<p><strong>%s</strong></p>\n' "$(status_badge "$M_STATUS")"
-    printf '<p class="sub">On-device (Android emulator) UI happy path — Appium against the WebView (#339).</p>\n'
+    printf '<p class="sub">On-device UI happy path (Android emulator / iOS simulator) — Appium against the WebView (#339).</p>\n'
     print_meta_block
-    if [ -z "$(printf '%s' "$DEVICE_JSON" | tr -d ' ')" ]; then
+    mapfile -t DFILES < <(printf '%s' "$DEVICE_JSON" | grep -o '"[^"]*"' | sed 's/^"//; s/"$//')
+    # One section per platform. A platform gets a section when it has files OR when the caller
+    # reported an outcome for it (so a platform that died before capturing anything is still
+    # named on the page instead of silently missing).
+    sections=0
+    for platform in android ios; do
+      pstatus="$(device_platform_status "$platform")"
+      pfiles=()
+      for f in "${DFILES[@]}"; do
+        case "$f" in "$platform"-*) pfiles+=("$f") ;; esac
+      done
+      [ "${#pfiles[@]}" -gt 0 ] || [ -n "$pstatus" ] || continue
+      sections=$((sections + 1))
+      case "$platform" in android) label="Android" ;; *) label="iOS" ;; esac
+      badge=""
+      [ -z "$pstatus" ] || badge=" $(status_badge "$pstatus")"
+      printf '<h2>%s%s</h2>\n' "$label" "$badge"
+      if [ "${#pfiles[@]}" -eq 0 ]; then
+        printf '<p class="empty">No evidence was captured for %s in this run.</p>\n' "$label"
+        continue
+      fi
+      print_device_media "${pfiles[@]}"
+    done
+    # Files without a platform prefix (runs published before the prefix existed).
+    other=()
+    for f in "${DFILES[@]}"; do
+      case "$f" in android-*|ios-*) ;; *) other+=("$f") ;; esac
+    done
+    if [ "${#other[@]}" -gt 0 ]; then
+      [ "$sections" -eq 0 ] || printf '<h2>Other</h2>\n'
+      print_device_media "${other[@]}"
+    elif [ "$sections" -eq 0 ]; then
       printf '<p class="empty">No device evidence was captured for this run.</p>\n'
-    else
-      # Split the merged device artifact list into the recording(s) and the per-state frames.
-      mapfile -t DFILES < <(printf '%s' "$DEVICE_JSON" | grep -o '"[^"]*"' | sed 's/^"//; s/"$//')
-      printf '<h2>Recording</h2>\n'
-      dv=0
-      for f in "${DFILES[@]}"; do
-        case "$f" in
-          *.mp4)
-            printf '<video controls preload="metadata" src="device/%s"></video>\n' "$(esc "$f")"
-            dv=1 ;;
-        esac
-      done
-      [ "$dv" -eq 1 ] || printf '<p class="empty">No screen recording for this run.</p>\n'
-      printf '<h2>Per-state frames</h2>\n'
-      df=0
-      for f in "${DFILES[@]}"; do
-        case "$f" in
-          *.png)
-            printf '<img class="frame" loading="lazy" src="device/%s" alt="%s">\n' "$(esc "$f")" "$(esc "$f")"
-            df=1 ;;
-        esac
-      done
-      [ "$df" -eq 1 ] || printf '<p class="empty">No per-state frames for this run.</p>\n'
     fi
     printf '</body>\n</html>\n'
   } > "$RUN_DIR/device.html"
@@ -326,7 +373,11 @@ else
 fi
 
 # --- 4. Prune -----------------------------------------------------------------
-NOW_EPOCH="$(date -u +%s)"
+if [ -n "$NOW" ]; then
+  NOW_EPOCH="$(date -u -d "$NOW" +%s)"
+else
+  NOW_EPOCH="$(date -u +%s)"
+fi
 AGE_LIMIT=$(( MAX_AGE_DAYS * 86400 ))
 
 # 4a. Age-based prune.
