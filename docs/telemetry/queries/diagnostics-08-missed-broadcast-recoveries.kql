@@ -1,0 +1,16 @@
+// Diagnostics — missed-broadcast recovery (#242, #236). After (re)joining the hub, a client
+// reconciles against the server snapshot. "Recovered" means the snapshot had moved on: the client
+// had missed a one-shot broadcast and the resync healed it. A rising RecoveredPercent is an early
+// warning that the real-time path is dropping messages; Drift says what was stale.
+// Source: src/HotDice.Ui/Features/Actions/RestoreGameState.cs (Realtime.Resynced; recovered, drift, GameId, PlayerId)
+// Source: src/HotDice.Ui/Pages/Game/Game.razor.cs (ConnectHubAsync dispatches the resync)
+customEvents
+| where name == "Realtime.Resynced"
+| extend Recovered = tostring(customDimensions.recovered) == "true",
+         Drift = tostring(customDimensions.drift)
+| summarize Resyncs = count(),
+            Recovered = countif(Recovered),
+            Games = dcount(tostring(customDimensions.GameId))
+        by bin(timestamp, 1h)
+| extend RecoveredPercent = round(100.0 * Recovered / Resyncs, 1)
+| order by timestamp asc

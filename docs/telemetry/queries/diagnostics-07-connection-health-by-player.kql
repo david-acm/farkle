@@ -1,0 +1,24 @@
+// Diagnostics — SignalR connection health per player (#242), keyed on game + seat because the
+// SignalR connection id changes on every reconnect. Outage is how long a player was cut off
+// (Reconnecting → Reconnected); ConnectionLifetime is how long a connection lasted before it closed.
+// A player with drops but no recoveries, or many reconnects, is on a flaky network.
+// Source: src/HotDice.Ui/Services/GameHubService.cs (Realtime.Connected / Reconnecting / Reconnected / Disconnected; GameId, PlayerId, detail, durationMs)
+customEvents
+| where name in ("Realtime.Connected", "Realtime.Reconnecting", "Realtime.Reconnected", "Realtime.Disconnected")
+| extend GameId = tostring(customDimensions.GameId),
+         PlayerId = tostring(customDimensions.PlayerId),
+         Detail = tostring(customDimensions.detail),
+         DurationMs = tolong(customDimensions.durationMs)
+// percentile() skips nulls, so each duration column holds only its own event's values.
+| extend OutageMs = iff(name == "Realtime.Reconnected", DurationMs, long(null)),
+         LifetimeMs = iff(name == "Realtime.Disconnected", DurationMs, long(null))
+| summarize Connects = countif(name == "Realtime.Connected"),
+            Drops = countif(name == "Realtime.Reconnecting"),
+            Recoveries = countif(name == "Realtime.Reconnected"),
+            UnrecoveredCloses = countif(name == "Realtime.Disconnected" and Detail != "clean"),
+            P95OutageMs = percentile(OutageMs, 95),
+            MaxOutageMs = max(OutageMs),
+            P50ConnectionLifetimeMs = percentile(LifetimeMs, 50),
+            LastSeen = max(timestamp)
+        by GameId, PlayerId
+| order by Drops desc, UnrecoveredCloses desc

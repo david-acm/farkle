@@ -13,7 +13,7 @@ public class GameHubServiceShould
   {
     // Port 1 on loopback: nothing listens there, so the negotiate request is refused at once.
     using var http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1/") };
-    await using var sut = new GameHubService(http, Mock.Of<IUiTelemetry>());
+    await using var sut = new GameHubService(http, Mock.Of<IUiTelemetry>(), TimeProvider.System);
     sut.OnPlayerAbandoned += (_, _) => { };
 
     var act = () => sut.ConnectAsync(gameId: 7, playerId: 2);
