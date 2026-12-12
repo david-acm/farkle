@@ -26,6 +26,10 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <!-- Export compliance (#340): the app only uses the OS's own HTTPS/TLS, which is exempt, so App Store
+         Connect doesn't hold each TestFlight upload for the encryption question. Revisit if custom crypto is added (docs/mobile-store-release.md). -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>XSAppIconAssets</key>
     <string>Assets.xcassets/appicon.appiconset</string>
 </dict>

@@ -83,6 +83,11 @@ Only the repository owner can do these. They need the store accounts from #341.
    Download the `.p8` (only possible once). Store a copy in your password manager.
 6. Set repository variables `ASC_KEY_ID` + `ASC_ISSUER_ID`, and the `testflight` secret
    `ASC_API_KEY_P8` = the `.p8` file's text. Delete the local download.
+   *Export compliance* is answered in the app itself: `Platforms/iOS/Info.plist` sets
+   `ITSAppUsesNonExemptEncryption = false`, because HotDice only uses the OS's own HTTPS/TLS (exempt,
+   per Apple's *Complying with encryption export regulations*). Without it, App Store Connect holds
+   every upload until someone answers the question by hand. If the app ever ships its own
+   cryptography, change the key and answer truthfully. A guard test fails if the key goes missing.
 7. Make sure the iOS signing secrets exist (`mobile-signing-secrets.md`). Without them there is no
    `.ipa` and TestFlight stays skipped.
 
