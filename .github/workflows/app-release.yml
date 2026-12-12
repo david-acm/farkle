@@ -126,6 +126,19 @@ jobs:
           echo "### WebApp rolled: https://${fqdn} → image tag \`${IMAGE_TAG}\` (revision \`${suffix}\`)" >> "$GITHUB_STEP_SUMMARY"
           # Hand the deployed URL to the post-deploy smoke job (#231).
           echo "fqdn=https://${fqdn}" >> "$GITHUB_OUTPUT"
+          # …and to the mobile post-deploy smoke (#345), a separate workflow chained on this one.
+          echo "https://${fqdn}" > "$RUNNER_TEMP/deployed-url.txt"
+
+      # #345 — CD - Mobile Post-Deploy Smoke (mobile-post-deploy.yml) runs when this workflow
+      # completes and drives the Android happy path against this URL. Only a real roll uploads it, so
+      # a skipped roll (workload not provisioned) makes the mobile smoke skip too.
+      - name: Publish the deployed URL for the mobile smoke
+        if: steps.roll.outputs.fqdn != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployed-url
+          path: ${{ runner.temp }}/deployed-url.txt
+          retention-days: 7
 
   # #231 — after the roll, run the Playwright happy-path against the *deployed* app as a
   # post-deployment smoke test (no Testcontainers — E2E_BASE_URL points Playwright at the live
@@ -166,23 +179,12 @@ jobs:
         run: pwsh tests/HotDice.E2eTests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
 
       - name: Wait for the deployment to be ready
-        # #235 — the roll just bumped the revision; its EventStore dependency can still be
-        # reconnecting (a real run saw "Connection refused (esdb:2113)" seconds post-deploy).
-        # /health/ready includes the EventStoreHealthCheck (tagged "ready"), so it goes 200 only
-        # once web AND ESDB are live. Poll it before driving the smoke so we don't test a
-        # half-ready app. Fail fast (with a clear message) if it never settles.
-        run: |
-          set -uo pipefail
-          deadline=$(( $(date -u +%s) + 240 ))
-          until curl -fsS -o /dev/null "${BASE_URL}/health/ready"; do
-            if [ "$(date -u +%s)" -ge "$deadline" ]; then
-              echo "::error::Deployment not ready (${BASE_URL}/health/ready) after 240s — aborting smoke."
-              exit 1
-            fi
-            echo "Not ready yet; retrying in 5s..."
-            sleep 5
-          done
-          echo "Deployment is ready."
+        # #235 — the roll just bumped the revision; its dependencies can still be reconnecting (a real
+        # run saw "Connection refused" seconds post-deploy). /health/ready includes the dependency
+        # checks tagged "ready", so it goes 200 only once web AND its database are live. Poll it
+        # before driving the smoke so we don't test a half-ready app; fail fast (with a clear message)
+        # if it never settles. Shared with the mobile smoke (#345): .github/scripts/wait-ready.sh.
+        run: bash .github/scripts/wait-ready.sh
 
       - name: Record smoke window start
         id: t0
@@ -223,62 +225,8 @@ jobs:
           TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           START_EPOCH: ${{ steps.t0.outputs.epoch }}
           END_EPOCH: ${{ steps.t1.outputs.epoch }}
-        run: |
-          set -uo pipefail
-          # Pad the window for ingestion latency (telemetry lands minutes after the action).
-          start=$(date -u -d "@$((START_EPOCH-120))" +%Y-%m-%dT%H:%M:%S.000Z)
-          stop=$(date -u -d "@$((END_EPOCH+300))" +%Y-%m-%dT%H:%M:%S.000Z)
-
-          # #235 — resolve the App Insights component via `az monitor app-insights` (which the
-          # deploy identity CAN read), NOT `az resource list` (the generic resource-list returns
-          # empty under this least-privilege RBAC, so the old call silently produced no deep link).
-          az extension add -n application-insights -y >/dev/null 2>&1 || true
-          ai_id=$(az monitor app-insights component show -g "$AZURE_RESOURCE_GROUP" \
-            --query "[0].id" -o tsv 2>/dev/null || true)
-
-          KQL=$'union requests, pageViews, customEvents, exceptions, dependencies\n| order by timestamp desc\n| project timestamp, itemType, name, operation_Id, client_Type, cloud_RoleName'
-
-          {
-            echo "## Post-deploy telemetry (App Insights)"
-            echo ""
-            echo "- Deployed app: ${BASE_URL}"
-            echo "- Window (UTC, padded for ingestion): \`${start}\` → \`${stop}\`"
-            echo ""
-            echo '```kusto'
-            echo "$KQL"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ -n "$ai_id" ]; then
-            enc_id=$(printf '%s' "$ai_id" | jq -sRr @uri)
-            enc_q=$(printf '%s' "$KQL" | gzip -c | base64 -w0 | jq -sRr @uri)
-            link="https://portal.azure.com#@${TENANT_ID}/blade/Microsoft_Azure_Monitoring_Logs/LogsBlade/resourceId/${enc_id}/source/LogsBlade.AnalyticsShareLinkToQuery/q/${enc_q}/timespan/${start}%2F${stop}"
-            {
-              echo ""
-              echo "▶️ **[Open this run's telemetry in App Insights Logs](${link})**"
-            } >> "$GITHUB_STEP_SUMMARY"
-
-            # Best-effort live counts — needs Monitoring Reader; never fails the job.
-            app_id=$(az monitor app-insights component show --ids "$ai_id" --query appId -o tsv 2>/dev/null || true)
-            if [ -n "$app_id" ]; then
-              {
-                echo ""
-                echo "### Live counts (best-effort)"
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-              # Use -o tsv: `-o table` silently drops single-result rows from the AI query API.
-              az monitor app-insights query --apps "$app_id" \
-                --analytics-query "union requests, pageViews, customEvents, exceptions | where timestamp between (datetime(${start}) .. datetime(${stop})) | summarize count() by itemType" \
-                -o tsv >> "$GITHUB_STEP_SUMMARY" 2>&1 \
-                || echo "(query unavailable — identity likely lacks Monitoring Reader)" >> "$GITHUB_STEP_SUMMARY"
-              echo '```' >> "$GITHUB_STEP_SUMMARY"
-            fi
-          else
-            {
-              echo ""
-              echo "_App Insights resource not resolvable with the deploy identity — paste the query above into the Logs blade and set the time range manually._"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+        # Shared with the mobile smoke (#345) so both land in the same telemetry view.
+        run: bash .github/scripts/appinsights-smoke-link.sh
 
       # #231 — the post-deploy smoke publishes NO video (it runs at delay 0, so a recording would
       # be a useless blur; failures are diagnosed from the TRX + the App Insights telemetry link

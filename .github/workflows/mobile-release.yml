@@ -7,7 +7,11 @@ name: CD - Mobile Store Release
 #
 #   plan (ungated, Linux)        resolve the build run → download the .aab → per-store release/skip
 #    ├─ testflight   (macOS)     environment: testflight            — waits for a required reviewer
+#    │                           then waits for App Store Connect processing (#345)
 #    └─ google-play  (Linux)     environment: google-play-internal  — waits for a required reviewer
+#        │                       then reads the track back: the versionCode is on it (#345)
+#        └─ released-android-smoke (Linux, emulator) happy path on the released .aab (#345)
+#   released-report              one summary table of the release-channel checks (report-only)
 #
 # Additive to the web CD (app-release.yml / infra-deploy.yml): separate trigger, separate
 # environments, separate concurrency group — it never touches Azure.
@@ -109,7 +113,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.ios_ready == 'true'
     runs-on: macos-latest           # altool ships with Xcode
-    timeout-minutes: 45
+    timeout-minutes: 75             # upload + up to 30 min of App Store Connect processing
     environment: testflight         # required reviewer → the approval gate
     permissions:
       contents: read
@@ -140,6 +144,20 @@ jobs:
             echo "Uploaded \`${{ needs.plan.outputs.ios_artifact }}\` (commit \`${{ needs.plan.outputs.head_sha }}\`)."
             echo "It appears in TestFlight once App Store Connect finishes processing."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # #345 — upload != available: wait until App Store Connect has processed the build and TestFlight
+      # can hand it to testers. Polls on this (macOS) job because the API key is an environment
+      # secret released only after this job's approval; bounded by ASC_PROCESSING_TIMEOUT_SECONDS.
+      - name: Verify the build reached TestFlight
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.davidacm.hotdice' }}
+          BUILD_VERSION: ${{ needs.plan.outputs.build_version }}
+          WAIT_SECONDS: ${{ vars.ASC_PROCESSING_TIMEOUT_SECONDS || '1800' }}
+        # CFBundleVersion is the build's version_code: the last segment of build_version (mobile-version.sh).
+        run: BUILD_NUMBER="${BUILD_VERSION##*.}" bash .github/scripts/asc-build-check.sh
 
   google-play:
     name: Upload to Google Play (internal)
@@ -176,6 +194,7 @@ jobs:
           create_credentials_file: false
 
       - name: Upload to the internal track
+        id: upload
         env:
           ACCESS_TOKEN: ${{ steps.gauth.outputs.access_token }}
           PACKAGE_NAME: ${{ vars.PLAY_PACKAGE_NAME || 'com.davidacm.hotdice' }}
@@ -188,3 +207,77 @@ jobs:
             echo "### Google Play"
             echo "Uploaded \`${{ needs.plan.outputs.android_artifact }}\` (commit \`${{ needs.plan.outputs.head_sha }}\`) to the **internal** track."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # #345 — upload != available: read the track back and confirm this versionCode is on it with the
+      # expected status (read-only edit, discarded).
+      - name: Verify the build is on the internal track
+        env:
+          ACCESS_TOKEN: ${{ steps.gauth.outputs.access_token }}
+          PACKAGE_NAME: ${{ vars.PLAY_PACKAGE_NAME || 'com.davidacm.hotdice' }}
+          TRACK: internal
+          VERSION_CODE: ${{ steps.upload.outputs.version_code }}
+          EXPECTED_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+        run: bash .github/scripts/play-track-check.sh
+
+  # #345 — run the on-device happy path against the RELEASED artifact: the very .aab that went to the
+  # internal track (converted to a universal APK with bundletool, as Play does for testers), talking
+  # to the production backend it is built for. Android only (an .ipa built for devices cannot run on
+  # a simulator — see docs/mobile-store-release.md). REPORT-ONLY: a store build cannot be unshipped;
+  # halting the rollout is a human decision (runbook: "Release-channel check failed").
+  released-android-smoke:
+    name: Happy path on the released .aab
+    needs: [plan, google-play]
+    if: needs.google-play.result == 'success'
+    permissions:
+      contents: read
+      actions: read        # download the .aab from the build run
+    uses: ./.github/workflows/mobile-device-android.yml
+    with:
+      aab-artifact: ${{ needs.plan.outputs.android_artifact }}
+      aab-run-id: ${{ needs.plan.outputs.run_id }}
+      # The URL the store build talks to (MauiProgram.DefaultBackendUrl — store builds bake no other).
+      backend-url: ${{ vars.HOTDICE_PUBLIC_URL || 'https://hotdice.davidacm.dev' }}
+      artifact-name: released-device-android-${{ github.run_id }}
+      blocking: true
+
+  released-report:
+    name: Report the release-channel checks
+    needs: [plan, testflight, google-play, released-android-smoke]
+    if: always() && (needs.plan.outputs.ios_ready == 'true' || needs.plan.outputs.android_ready == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Summary
+        env:
+          TESTFLIGHT: ${{ needs.testflight.result }}
+          PLAY: ${{ needs.google-play.result }}
+          READY: ${{ needs.released-android-smoke.outputs.ready }}
+          SMOKE: ${{ needs.released-android-smoke.outputs.happypath }}
+        run: |
+          verdict() { case "$1" in success) echo "✅ $2" ;; skipped|"") echo "⏭️ not run" ;; *) echo "❌ $2 ($1)" ;; esac; }
+          {
+            echo "## Release-channel checks"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| TestFlight: uploaded + processed + ready for testers | $(verdict "$TESTFLIGHT" "available") |"
+            echo "| Play internal: uploaded + on the track | $(verdict "$PLAY" "available") |"
+            echo "| Production backend ready (/health/ready) | $(verdict "$READY" "ready") |"
+            echo "| Happy path on the released .aab | $(verdict "$SMOKE" "passed") |"
+            echo ""
+            echo "Report-only: nothing is rolled back. On ❌ follow docs/mobile-store-release.md → \"Release-channel check failed\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Same telemetry view as the deployment smokes. No Azure login here (this workflow never touches
+      # Azure), so it prints the window + KQL to paste into the Logs blade.
+      - name: App Insights window for the released-app smoke
+        if: needs.released-android-smoke.outputs.started != ''
+        continue-on-error: true
+        env:
+          BASE_URL: ${{ vars.HOTDICE_PUBLIC_URL || 'https://hotdice.davidacm.dev' }}
+          START_EPOCH: ${{ needs.released-android-smoke.outputs.started }}
+          END_EPOCH: ${{ needs.released-android-smoke.outputs.ended }}
+          SMOKE_LABEL: Released-app smoke
+        run: bash .github/scripts/appinsights-smoke-link.sh

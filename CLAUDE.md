@@ -421,6 +421,8 @@ Deploys to Azure run on push to `main` (full runbook in [`infra/OPERATIONS.md`](
 
 Both share a `concurrency: workload-deploy` lock so they never run at once. Since `:<sha>` and `:latest` are pushed together and full deploys use `:latest`, the two never diverge. **Gotcha:** if a run in that shared lock is *cancelled while queued*, the group can wedge and stop dispatching — cancel the wedged run to clear it. **Budget gotcha:** the Azure consumption budget's `startDate` is pinned in `workload.bicep` (Azure forbids changing it on redeploy); keep it first-of-month.
 
+**Post-deploy smokes (report-only, never roll back).** The roll's `post-deploy-e2e` (web, Playwright) and **`CD - Mobile Post-Deploy Smoke`** (`mobile-post-deploy.yml`, #345: the Android device happy path against the deployed URL, chained with `workflow_run` on `CI - Image`/`CD - App Release` so it stays out of the `workload-deploy` lock) share `.github/scripts/wait-ready.sh` (the `/health/ready` gate) and `appinsights-smoke-link.sh` (the telemetry window link). After an approved store upload, `mobile-release.yml` checks the channel: App Store Connect processing (`asc-build-check.sh`), the Play track (`play-track-check.sh`), and the happy path on the released `.aab` via bundletool. The steps a human takes on failure are in `docs/mobile-device-testing.md` and `docs/mobile-store-release.md`.
+
 ### Diagnosing E2E Failures
 The `e2e` job uploads `e2e-trx-<run_id>` (TRX + stack traces), `e2e-logs-<run_id>`, `e2e-videos-<run_id>` (`.webm`), `e2e-screenshots-<run_id>` (PNGs). **Check the upserted PR comment first** (failing test names + messages + the inline-video Pages link) before downloading artifacts.
 
