@@ -24,8 +24,11 @@ HotDice is a free multiplayer dice game for iPhone, iPad, Android and the web, p
 
 **Display name.** When you start or join a game you type a name. It is sent to our server, shown to
 everyone in that game, and stored with the game's history so the scoreboard works. A game is not
-private: anyone who has its game code can see the names in it. Please do not use your full real name
-or anything else you would not want other people to see.
+private: anyone who has its game code can see the names in it. Once a game finishes, it is also
+listed in the public game history, which anyone can open and search by name; it shows each player's
+display name and score, the winner, and when the game started and finished. If you don't want your
+real name listed publicly, play under a nickname, and don't use anything else you would not want
+other people to see.
 
 **Game activity.** Your rolls, the dice you keep, your scores and the game code are sent to our
 server and stored as the game's history. This is what makes the game work across everyone's devices.
@@ -67,6 +70,8 @@ information, health information, or advertising identifiers through the mobile a
 
 - **Other players in your game — and anyone else who has the game code —** can see your display name,
   your dice and your scores.
+- **Anyone at all** can see a finished game's display names, scores and winner in the public game
+  history, and can search it by name.
 - **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf.
 - **Google Fonts** serves fonts to the website (not the mobile app).
 
