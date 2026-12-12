@@ -91,7 +91,7 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
                 await _connection.InvokeAsync("JoinGame", _gameId);
                 await SyncClockAsync(CancellationToken.None);
                 // Only now, back in the group: listeners re-fetch what was missed while down.
-                await RaiseReconnectedAsync();
+                await AsyncEvent.InvokeAllAsync(Reconnected);
             }
         };
 
@@ -131,14 +131,6 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
     // every (re)connect. Best effort: it never fails the connect.
     private Task SyncClockAsync(CancellationToken ct) =>
         _broadcastClock.SyncAsync(() => _connection!.InvokeAsync<long>("ServerTime", ct), () => NowMs, ClockSamples);
-
-    // Each listener awaited in turn: a multicast Func<Task> would otherwise await only the last one.
-    private async Task RaiseReconnectedAsync()
-    {
-        if (Reconnected is null) return;
-        foreach (var listener in Reconnected.GetInvocationList().Cast<Func<Task>>())
-            await listener();
-    }
 
     public async Task DisconnectAsync(CancellationToken ct = default)
     {
