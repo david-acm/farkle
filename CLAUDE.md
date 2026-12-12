@@ -37,8 +37,8 @@ The codebase prioritizes architectural patterns and test-driven development:
 
 | Layer | Stack |
 |-------|-------|
-| Backend API | .NET 10, **Wolverine.HTTP 6.16** (endpoints + message bus + Marten-backed outbox) |
-| Event store + read model | **Marten 9.12** on **PostgreSQL** (one store: events + the `GameState` snapshot) |
+| Backend API | .NET 10, **Wolverine.HTTP 6.28** (endpoints + message bus + Marten-backed outbox) |
+| Event store + read model | **Marten 9.23** on **PostgreSQL** (one store: events + the `GameState` snapshot) |
 | Identity DB | PostgreSQL + EF Core (ASP.NET Identity) — the only EF-managed schema |
 | Real-time | ASP.NET Core SignalR (`/hubs/game`) |
 | OpenAPI | Built-in `Microsoft.AspNetCore.OpenApi` (`/openapi/v1.json`) |
@@ -66,7 +66,7 @@ src/
 │   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged)
 │   ├── Domain/GameAggregate/      # SHARED KERNEL: GameState (Marten snapshot), GameEvents (V1/V2),
 │   │                              #   Command, GameValidator, value objects (DieValue, GameId, Score, Player)
-│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetryHandler, feedback
+│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetry (log shape only), feedback
 │   ├── Realtime/                  # GameHub — the SignalR hub lives in the core; GameNotifier broadcasts to it directly (ADR 0005)
 │   ├── CritterStackServiceExtensions.cs   # AddHotDiceCritterStack (AddMarten + IntegrateWithWolverine + AddWolverine)
 │   └── HotDiceModuleServiceExtensions.cs   # domain/application DI (IGameCreator, IRandom, GameNotifier, …)
@@ -87,7 +87,8 @@ src/
 └── Blazor.Dice/                   # Reusable CSS-3D dice component (RCL)
 
 infra/                             # Azure Bicep IaC (AVM) — main.bicep + modules + env/*.bicepparam
-└── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+├── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+└── modules/telemetry-workbook.bicep  # Azure Monitor Workbook over the saved KQL in docs/telemetry/queries (#224)
 
 tests/
 ├── HotDice.Tests/                  # Domain unit + pure decider tests (Features/<Command>/*DeciderShould)
@@ -375,7 +376,8 @@ Builds + lints the Bicep + PSRule, credential-free. This is the gate for infra c
 
 ### Mobile shell (HotDice) — compile gate + signed device builds
 - **`CI - Mobile Shell` (`mobile-shell.yml`)** — PR compile gate. Builds `HotDice.Shell` for the Android head on Linux (installs `maui-android`), **no signing, no device**. The shell is deliberately not in `HotDice.sln`, so it's built on its own here.
-- **`CD - Mobile Device Builds` (`mobile-build.yml`, #338)** — on merge to `main`, produces signed store-ready **`.aab`** (Android/Linux) and **`.ipa`** (iOS/macOS) via the reusable `mobile-android-build.yml` / `mobile-ios-build.yml` (`workflow_call`) + the `setup-maui` composite action. Version is Play-safe monotonic from `.github/scripts/mobile-version.sh` (`version_code = github.run_number`, guarded against the 2.1e9 ceiling; tested by `tests/scripts/mobile-version.test.sh`). Signing material is base64 **repository secrets** decoded at build time (never in the repo) — encode/rotate runbook: [`docs/mobile-signing-secrets.md`](docs/mobile-signing-secrets.md). Until those secrets exist each job builds **unsigned** with a warning, so the gate is provable from day one. Store upload is #340.
+- **`CD - Mobile Device Builds` (`mobile-build.yml`, #338)** — on merge to `main`, produces signed store-ready **`.aab`** (Android/Linux) and **`.ipa`** (iOS/macOS) via the reusable `mobile-android-build.yml` / `mobile-ios-build.yml` (`workflow_call`) + the `setup-maui` composite action. Version is Play-safe monotonic from `.github/scripts/mobile-version.sh` (`version_code = github.run_number`, guarded against the 2.1e9 ceiling; tested by `tests/scripts/mobile-version.test.sh`). Signing material is base64 **repository secrets** decoded at build time (never in the repo) — encode/rotate runbook: [`docs/mobile-signing-secrets.md`](docs/mobile-signing-secrets.md). Until those secrets exist each job builds **unsigned** with a warning, so the gate is provable from day one. Store upload is `CD - Mobile Store Release` (below).
+- **`CD - Mobile Store Release` (`mobile-release.yml`, #340)** — on a green `CD - Mobile Device Builds` run of `main` (or dispatched with a build run id), uploads the signed `.ipa` to **TestFlight** (`xcrun altool` + App Store Connect API key) and the `.aab` to the **Google Play internal track** (Android Publisher API via keyless Workload Identity Federation), each job behind its own **required-reviewer environment** (`testflight`, `google-play-internal`). With no store variables set, or an unsigned / debug-signed build, each store **skips with a notice** and uploads nothing. Logic in `.github/scripts/mobile-release-*.sh`, `play-upload.sh`, `testflight-upload.sh`, tested store-free by `tests/scripts/mobile-release.test.sh` (`CI - Mobile Scripts`). Runbook, configuration names and the owner's checklist: [`docs/mobile-store-release.md`](docs/mobile-store-release.md).
 - **`CI - Mobile Device UI` (`mobile-device-uitest.yml`, #339)** — per-PR on-device UI happy path. A fast device-free preflight (`HotDice.Client.Tests`) gates a KVM-accelerated Android emulator (`reactivecircus/android-emulator-runner`, AVD snapshot cached) that installs the built APK, starts Appium, runs `HotDice.DeviceTests` via `tests/scripts/device-happy-path.sh`, and upserts a PR comment (marker `<!-- device-uitest-report -->`) with screenshots + video. **Non-blocking** (`continue-on-error`) in this first increment; the iOS gate, the nightly breadth matrix, and the flip to required are follow-ups (#339). Driver decision: [ADR 0011](docs/decisions/0011-mobile-ui-test-driver.md); runbook: [`docs/mobile-device-testing.md`](docs/mobile-device-testing.md).
 
 ### Deployment (CD) — two paths
@@ -489,10 +491,12 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge \
 ### Observability / Telemetry (#33, #216, #305)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
-2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. Domain-event logs (from `GameTelemetryHandler`, tagged `EventType`) are promoted to AI **`customEvents`** by `DomainEventLogProcessor`.
+2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. `DomainEventLogProcessor` promotes any log record tagged `EventType` to an AI **`customEvents`** row named `HotDice.<EventType>` — but **nothing emits those records today**: the Eventuous `GameTelemetryHandler` was removed and not re-wired (ADR 0004, "Domain-event telemetry deferred").
 3. **Browser/UI** — the AI JavaScript SDK is rendered into `src/WebApp/Components/App.razor` when the connection string is present.
 
-`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications; the pure `GameTelemetry.Log` shape is unit-tested. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+The pure `GameTelemetry.Log` shape (`src/HotDice/Application/`) is kept and unit-tested for that re-wiring. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+
+**Reading it (#224):** the saved usage / diagnostics / performance KQL lives in [`docs/telemetry/`](docs/telemetry/README.md) and is provisioned as the *HotDice telemetry* Azure Monitor Workbook by `infra/modules/telemetry-workbook.bicep`, which loads those same `.kql` files. The catalogue lists every emitted signal with its source file and the known gaps. `tests/scripts/telemetry-queries.test.sh` keeps queries, catalogue and workbook in step.
 
 ### Critter Stack registration (`AddHotDiceCritterStack`)
 `src/HotDice/CritterStackServiceExtensions.cs` wires the stack:
@@ -537,9 +541,10 @@ OpenAPI doc. There, `AddHotDiceCritterStack(lightweight: true)` → Wolverine me
 boots **without a live database**; codegen stays `Dynamic`. Don't break the `IsEnvironment("NSwag")` guards.
 
 ### Pinned / notable versions
-- **Marten** `9.12.0`, **Wolverine** `6.16.0` (+ `Wolverine.Http`, `Wolverine.Marten`) — the Critter Stack.
+- **Marten** `9.23.0`, **Wolverine** `6.28.2` (`WolverineFx.Marten`, `WolverineFx.Http`, `WolverineFx.RuntimeCompilation`, `WolverineFx.Http.FluentValidation` — keep the family on one version) — the Critter Stack.
 - **Kiota** `1.31.1` (pinned in `.config/dotnet-tools.json`) — the deliberately-pinned tool; needs the .NET 8 SDK.
-- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; `Microsoft.OpenApi` is pinned for a CVE).
+- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; the old `Microsoft.OpenApi` CVE pin is gone — `Microsoft.AspNetCore.OpenApi` 10.0.16 brings a patched one itself).
+- **ASP.NET packages** are kept on one servicing release (`10.0.16`) — bumped one at a time they fail restore with package-downgrade errors (NU1605). `Microsoft.Bcl.Cryptography` is pinned in `WebApp.csproj` for a CVE (transitive via JwtBearer → `Microsoft.IdentityModel`).
 
 ---
 

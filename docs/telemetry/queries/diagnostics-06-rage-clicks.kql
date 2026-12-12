@@ -1,0 +1,12 @@
+// Diagnostics — rage-click bursts (several rapid clicks on roughly the same spot), by page. The
+// game route is collapsed to /games/{id}. A burst is a hint that something looked clickable and
+// did not respond.
+// Source: src/HotDice.Ui/Layout/FeedbackWidget.razor.cs (UI.RageClick; clickCount, route, GameId)
+// Source: src/WebApp/Components/App.razor (window.farkleRageClick, the burst detector)
+customEvents
+| where name == "UI.RageClick"
+| extend Route = replace_regex(tostring(customDimensions.route), @"^/games/\d+", "/games/{id}"),
+         GameId = tostring(customDimensions.GameId),
+         Clicks = toint(customDimensions.clickCount)
+| summarize Bursts = count(), Games = dcount(GameId), AvgClicks = round(avg(Clicks), 1), LastSeen = max(timestamp) by Route
+| order by Bursts desc

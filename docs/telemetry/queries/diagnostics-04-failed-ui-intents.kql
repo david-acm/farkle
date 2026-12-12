@@ -1,0 +1,11 @@
+// Diagnostics — UI actions whose handler threw (Failed == "true"), per action. These are client
+// faults (network error, unexpected response), not domain rejections.
+// Source: src/HotDice.Ui/Telemetry/UiTelemetryBehavior.cs (the Failed property, set in the finally block)
+customEvents
+| where name startswith "UI."
+| extend Failed = tostring(customDimensions.Failed) == "true",
+         GameId = tostring(customDimensions.GameId)
+| summarize Intents = count(), FailedIntents = countif(Failed), GamesAffected = dcountif(GameId, Failed) by Intent = name
+| where FailedIntents > 0
+| extend FailedPercent = round(100.0 * FailedIntents / Intents, 1)
+| order by FailedIntents desc
