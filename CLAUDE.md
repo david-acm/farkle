@@ -69,16 +69,16 @@ src/
 │   │   ├── StartGame/  JoinPlayer/  BeginGame/  RollDice/  KeepDice/
 │   │   ├── SetDiceAside/  ReturnDice/  PassTurn/  AbandonGame/  GetGame/  GetGameHistory/  Feedback/
 │   │   │                          #   each: <Command>Decider.cs (pure) + <Command>Endpoint.cs (Wolverine.HTTP)
-│   │   ├── Responses/             # GameState→DTO mappers (GameStateMapper/LobbyMapper/PassTurnMapper)
+│   │   ├── Responses/             # GameState→DTO mappers (GameStateMapper/LobbyMapper/PassTurnMapper/AbandonGameMapper)
 │   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged, PlayerAbandoned)
 │   ├── Domain/GameAggregate/      # SHARED KERNEL: GameState (Marten snapshot), GameEvents (V1/V2),
-│   │                              #   Command, GameValidator, value objects (DieValue, GameId, Score, Player)
+│   │                              #   GameValidator, value objects (DieValue, Dice, PlayerId, …), IRandom
 │   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetry (log shape only), feedback
 │   ├── Realtime/                  # GameHub — the SignalR hub lives in the core; GameNotifier broadcasts to it directly (ADR 0005)
 │   ├── CritterStackServiceExtensions.cs   # AddHotDiceCritterStack (AddMarten + IntegrateWithWolverine + AddWolverine)
 │   └── HotDiceModuleServiceExtensions.cs   # domain/application DI (IGameCreator, IRandom, GameNotifier, …)
 ├── HotDice.Shared/                 # Merged dependency-free leaf shared with the WASM client (ADR 0006):
-│   │                              #   Contracts/ (HTTP + SignalR DTOs) + Turns/ + Scoring/ (ScoreCalculator, TurnActionPolicy, GameStage)
+│   │                              #   Contracts/ (HTTP + SignalR DTOs) + Turns/ (TurnActionPolicy, GameStage) + Scoring/ (ScoreCalculator)
 ├── HotDice.Infrastructure/         # Auth/Identity infrastructure only (realtime moved to the core in #323)
 │   ├── Identity/                  # AppUser, AppDbContext, Entra data source (AddHotDiceIdentity)
 │   └── Migrations/                # EF Core Identity migrations (PostgreSQL)
@@ -87,11 +87,14 @@ src/
 │   ├── Internal/Generated/        # GENERATED Wolverine handler/endpoint code (static prod codegen — do not hand-edit)
 │   ├── Auth/                      # Register/login minimal-API endpoints + JWT
 │   └── Program.cs                 # Composition root (Critter Stack + Wolverine.HTTP + WASM)
-├── WebApp.Client/                 # Blazor WASM client
+├── WebApp.Client/                 # Blazor WASM entry point only (Program.cs + swagger.json); contributes no types
+├── HotDice.Ui/                     # Razor Class Library: the game UI shared by the WASM site and the MAUI shell
 │   ├── Features/                  # BlazorState GameState + Actions/ (Redux-like reducers)
 │   ├── Pages/Game/Components/     # Dice tray (tap-to-select), Scoreboard, buttons
-│   └── Services/                  # IGameService, IGameHubService, RotationCalculator
-└── Blazor.Dice/                   # Reusable CSS-3D dice component (RCL)
+│   └── Services/                  # IGameService, IGameHubService, GameService/GameHubService, share/feedback
+├── HotDice.Client/                 # UI-framework-free client core: API-client factory, realtime lifecycle (ADR 0010)
+├── HotDice.Shell/                  # MAUI Blazor Hybrid host (not in HotDice.sln; own CI workflow)
+└── Blazor.Dice/                   # Reusable CSS-3D dice component (RCL) + RotationCalculator
 
 infra/                             # Azure Bicep IaC (AVM) — main.bicep + modules + env/*.bicepparam
 ├── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
@@ -102,6 +105,8 @@ tests/
 ├── HotDice.WebTests/               # Integration (Alba + TrackedSession, Postgres via Testcontainers) — Slices/ per feature
 ├── HotDice.E2eTests/               # Playwright two-player happy path (+ Storyboard capture)
 ├── HotDice.SpaTests/               # bUnit component + BlazorState handler tests
+├── HotDice.Client.Tests/           # Client core (lifecycle, API-client factory) — fakes only
+├── HotDice.DeviceTests/            # Appium device happy path (not in HotDice.sln)
 ├── Blazor.Dice.Tests/             # Dice component rendering tests
 └── HotDice.ArchitectureTests/      # ArchUnitNET guardrails (decider purity, slices inward-only)
 ```
@@ -178,7 +183,7 @@ The client (`GameHubService`) listens and dispatches a BlazorState action so oth
 one slice's write-side input, not shared kernel. Value objects the commands are built from (`GameId`,
 `PlayerId`, `DieValue`) stay in `Domain/GameAggregate/`.
 
-### Game stages (`HotDice.SharedKernel/Turns/GameStage.cs`)
+### Game stages (`src/HotDice.Shared/Turns/GameStage.cs`)
 ```csharp
 public enum GameStage { None, Rolling, Keeping, Finished, WaitingForPlayers }
 ```
@@ -195,7 +200,7 @@ members at the end — never reorder or renumber.**
 7. `AbandonGame` (any seated player, only while the game is in play — #392) → `PlayerAbandoned`: the player leaves the rotation and the scoreboard (they stay on record in `GameState.AbandonedPlayers`, and their banked points stay in `ScoreTable`). If it was their turn, the unfinished turn is discarded and the next player starts a fresh one. In a two-player game the decider follows it with `GameWon` for the opponent; a solo player leaving closes the game with no winner. Rejected in the lobby and after the game is finished (`GameNotInPlay`) and for anyone not seated (`PlayerNotInGame`)
 
 ### Scoring
-Scoring lives in the pure **`HotDice.SharedKernel/Scoring/ScoreCalculator.cs`** (shared by the server
+Scoring lives in the pure **`src/HotDice.Shared/Scoring/ScoreCalculator.cs`** (shared by the server
 decider *and* the WASM client's live turn-score preview — one source of truth, no duplicated rules).
 Tricks include a straight, three-of-a-kind (face × 100), ones/fives, and a full run; the exact
 pattern semantics + any combo multipliers live in `ScoreCalculator.cs`. `TurnActionPolicy`
@@ -235,7 +240,7 @@ hosted via `app.MapWolverineEndpoints(...)`. Mutating endpoints take
 | Feedback | `/api/feedback` | `SubmitFeedbackResponse` (append-only; no decider) |
 
 `PassTurnResponse` carries the full scoreboard (`PlayerScore[]`) + optional winner. All DTOs live in
-`src/HotDice.Contracts/HttpRequests.cs` / `HttpResponses.cs`.
+`src/HotDice.Shared/Contracts/HttpRequests.cs` / `HttpResponses.cs`.
 
 **Auth endpoints** (`src/WebApp/Auth/`, **minimal APIs**, anonymous — Identity's `UserManager` isn't
 Wolverine-codegen-resolvable, so they're not slices):
@@ -251,17 +256,23 @@ Auth is **off by default**; game endpoints are anonymous unless `Auth:RequireAut
 
 ### State Management (BlazorState)
 
-WASM uses **BlazorState** (a Redux/MediatR-like pattern). `GameState` (`src/WebApp.Client/Features/GameState.cs`) holds game/player IDs, turn score, `CurrentPlayerId` (+ `IsMyTurn`), the live `Scoreboard`, `WinnerName` (+ `IsGameOver`), dice in play, and error/modal UI flags. Mutations happen through **Actions** (each is a nested `Action` record + `Handler`):
+The game UI (`HotDice.Ui`, in the WASM site and the MAUI shell) uses **BlazorState** (a Redux/MediatR-like pattern). `GameState` (`src/HotDice.Ui/Features/GameState.cs`) holds game/player IDs, turn score, `CurrentPlayerId` (+ `IsMyTurn`), the live `Scoreboard`, `WinnerName` (+ `IsGameOver`), dice in play, and error/modal UI flags. Mutations happen through **Actions** (each is a nested `Action` record + `Handler`):
 
 | Action | Purpose |
 |--------|---------|
-| `StartGame` | Calls the API to start a game, stores the game id |
+| `CreateGame` | Calls the API to start a game, stores the game id |
+| `SetGameId` | Stores the game id from the route |
 | `JoinPlayer` | Joins the current game, seeds player id/name + scoreboard |
+| `BeginGame` | The host begins the game from the lobby (API call) |
 | `RollDiceAction` | Rolls dice; on failure sets error state |
-| `SetDiceAside` | Local-only — a tap toggles a die between rolled and set-aside (selected) in the tray |
+| `SetDiceAside` | A tap toggles a die between rolled and set-aside (selected) in the tray, and tells the API (`setasides` / `putbacks`) so spectators see the selection |
+| `ConsumeRollAnimation` | Clears the one-shot roll-animation flag once a die has finished spinning |
 | `KeepDice` | Sends set-aside dice to the API, updates turn score |
 | `PassTurn` | Passes the turn locally (API call), updates scoreboard/winner |
+| `RemotePlayerJoined` / `RemoteGameBegan` | Apply lobby broadcasts received via SignalR |
+| `RemoteTableChanged` | Applies a live table snapshot (roll / set-aside / keep) received via SignalR |
 | `RemoteTurnChanged` | Applies a turn change received via SignalR `OnTurnChanged` |
+| `RestoreGameState` | Rebuilds the view from `GET /api/games/{id}` after a refresh or reconnect |
 | `LeaveGame` | Resets game state |
 | `AbandonGame` | Tells the API the player abandons the game, then resets game state (a failed call leaves the store as it was — BlazorState rolls back and does not rethrow) |
 | `RemotePlayerAbandoned` | Applies a departure received via SignalR `OnPlayerAbandoned` (scoreboard, turn, winner) |
@@ -269,12 +280,12 @@ WASM uses **BlazorState** (a Redux/MediatR-like pattern). `GameState` (`src/WebA
 
 Registered via `services.AddBlazorState(...)` in `ClientServiceExtensions.RegisterClientServices`.
 
-### Services (`src/WebApp.Client/Services/`)
+### Services (`src/HotDice.Ui/Services/`)
 - **`IGameService` / `GameService`** — adapter over the Kiota `HotDiceApiClient`; one method per game command. Returns Ardalis `Result<>` where a call can fail. *(This is the **client** service — unrelated to the removed server-side Eventuous `GameService`.)*
 - **`IGameHubService` / `GameHubService`** — SignalR client connection (connect/disconnect, `OnTurnChanged`).
-- **`IRotationCalculator` / `RotationCalculator`** — maps a `DieValue` to CSS 3D rotation angles `(x, y, z)` for rendering a die face (optional random spin). Registered as a singleton.
+- **`IRotationCalculator` / `RotationCalculator`** (in `src/Blazor.Dice/`) — maps a `DieValue` to CSS 3D rotation angles `(x, y, z)` for rendering a die face (optional random spin). Registered as a singleton.
 
-### Components (`src/WebApp.Client/Pages/Game/Components/`)
+### Components (`src/HotDice.Ui/Pages/Game/Components/`)
 `Game.razor` (route `/games/{gameId:int}`) composes: **Scoreboard** (compact MudSimpleTable, leader highlight, winner banner), **GameDiceTray** — a thin state binding over the reusable **`Blazor.Dice.DiceTray`** (a *tap-to-select* grid: tapping a die toggles it between rolled and set-aside; the library owns the selected visual), each die a **Die** (CSS 3D die using `IRotationCalculator`), **SelectionScore** (live score of the current set-aside selection), **TurnStatus**, **RollDiceButton**, **KeepButton**, **PassTurnButton**, **AbandonGameButton** (inline two-step confirmation, #392), **TurnScore**, **GameTitle**, and the reusable **AppButton**. `Features/Actions/Components/ErrorModal.razor` renders domain errors.
 
 ### Game-screen UI conventions & gotchas
@@ -582,7 +593,7 @@ boots **without a live database**; codegen stays `Dynamic`. Don't break the `IsE
 - `src/HotDice.ApiClient/**` — generated by Kiota from `swagger.json` (single shared client used by both `WebApp.Client` and `HotDice.WebTests`)
 - `src/WebApp/Internal/Generated/**` — JasperFx/Wolverine pre-generated handler + HTTP-endpoint code (#305). Production loads it via `TypeLoadMode.Static` for a fast cold start; dev/tests/NSwag regenerate in-memory (`Dynamic`).
 
-After any API-contract change (edit a DTO in `src/HotDice.Contracts/` or a route), **regenerate `swagger.json` + the Kiota client and commit** — CI's `verify-generated` fails on drift. Commands: [`docs/api-client-generation.md`](docs/api-client-generation.md).
+After any API-contract change (edit a DTO in `src/HotDice.Shared/Contracts/` or a route), **regenerate `swagger.json` + the Kiota client and commit** — CI's `verify-generated` fails on drift. Commands: [`docs/api-client-generation.md`](docs/api-client-generation.md).
 
 After changing a Wolverine handler or endpoint (adding/removing a slice, changing a signature), **regenerate the codegen and commit**: `dotnet run --project src/WebApp --no-launch-profile -- codegen write` (runs in the NSwag env — no database). CI's `verify-codegen` fails if `src/WebApp/Internal/Generated` drifts.
 
@@ -597,7 +608,7 @@ See the end-to-end walkthrough in
 2. Add the event(s) to `GameEvents.cs` + a `Handle`/`Apply`/`Fold` case in `GameState.cs`.
 3. **Decider test first** (`tests/HotDice.Tests/Features/<Command>/`), then the pure `Decide`.
 4. `<Command>Endpoint.cs` — `[WolverinePost]` + `[WriteAggregate(FromMethod = nameof(StreamId))]`, error→400, tuple return.
-5. Response DTO in `HotDice.Contracts` + a mapper under `Features/Responses/`.
+5. Response DTO in `HotDice.Shared/Contracts` + a mapper under `Features/Responses/`.
 6. Integration test in `tests/HotDice.WebTests/Slices/` (use `TrackAsync` if it broadcasts).
 7. Regenerate: `codegen write`; and if the contract changed, `swagger.json` + the Kiota client.
 

@@ -96,12 +96,4 @@ internal static class ArchitectureModel
   /// </summary>
   public static bool IsDecider(IType t) =>
     IsFeatureSlice(t) && t.Name.EndsWith("Decider", System.StringComparison.Ordinal);
-
-  /// <summary>Concrete (instantiable) types in the model that implement the named interface.</summary>
-  public static IReadOnlyList<IType> ConcreteImplementationsOf(string interfaceFullName) =>
-    Model.Types
-      .OfType<Class>()
-      .Where(c => c.IsAbstract != true && c.ImplementedInterfaces.Any(i => i.FullName == interfaceFullName))
-      .Cast<IType>()
-      .ToList();
 }
