@@ -47,6 +47,38 @@ public class GameTelemetryShould
     entry.Properties.Should().Contain(p => p.Key == "PlayerId" && p.Value == null);
   }
 
+  [Fact]
+  public void LogARejectedCommandInTheSameShapeUnderItsRuleName()
+  {
+    var logger = new CapturingLogger();
+
+    GameTelemetry.LogRejected(logger, new HotDice.Features.GameNotifications.CommandRejected(42, 2, "RolledTwice"));
+
+    var entry = logger.Entries.Should().ContainSingle().Subject;
+    entry.Level.Should().Be(LogLevel.Information);
+    entry.Properties.Should().Contain(p => p.Key == "EventType" && Equals(p.Value, "RolledTwice"));
+    entry.Properties.Should().Contain(p => p.Key == "GameId" && Equals(p.Value, 42));
+    entry.Properties.Should().Contain(p => p.Key == "PlayerId" && Equals(p.Value, 2));
+    // Nothing was appended, so there is no position; the rejection itself is the attached event.
+    entry.Properties.Should().Contain(p => p.Key == "Position" && p.Value == null);
+    entry.Properties.Should().Contain(p => p.Key == "@GameEvent");
+  }
+
+  [Theory]
+  [MemberData(nameof(RejectionsWithAPlayer))]
+  public void NameTheSeatThatTriedForEveryRejectionThatHasOne(object rejection, int expected) =>
+    GameTelemetry.PlayerIdOf(rejection).Should().Be(expected);
+
+  public static TheoryData<object, int> RejectionsWithAPlayer() => new()
+  {
+    { new GameEvents.V1.PlayedOutOfTurn(3, 1), 3 },
+    { new GameEvents.V1.RolledTwice(3), 3 },
+    { new GameEvents.V1.PassedWithoutRolling(3), 3 },
+    { new GameEvents.V1.DieNotAvailableToSetAside(3, 5), 3 },
+    { new GameEvents.V1.DieNotSetAside(3, 5), 3 },
+    { new GameEvents.V1.OnlyHostCanStartGame(3, 1), 3 },
+  };
+
   private sealed class CapturingLogger : ILogger
   {
     public List<(LogLevel Level, IReadOnlyList<KeyValuePair<string, object?>> Properties)> Entries { get; } = [];
