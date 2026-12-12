@@ -47,7 +47,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
         {
             // 1. Landing — before starting a new game.
             await GameFlow.GotoLandingAndWaitForWasmAsync(page);
-            await CaptureAsync(page, "01-landing", viewport);
+            await CaptureAsync(page, "01-landing", viewport, width, height);
 
             // Host starts a new game and auto-joins via the ?name= query param.
             var gameId = await GameFlow.StartNewGameAsync(page, "Alice");
@@ -56,30 +56,30 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             // 2. Lobby — add a second player so the host can begin, then capture before starting.
             await AddSecondPlayerAsync(gameId, "Bob");
             await WaitForStartEnabledAsync(page);
-            await CaptureAsync(page, "02-lobby", viewport);
+            await CaptureAsync(page, "02-lobby", viewport, width, height);
 
             // Begin the game; the host (Alice) is in turn.
             await page.ClickAsync("[data-testid='start-game-button']");
             await page.WaitForSelectorAsync("[data-testid='my-turn-indicator']", new() { Timeout = 15_000 });
 
             // 3. Roll — before rolling the dice.
-            await CaptureAsync(page, "03-roll", viewport);
+            await CaptureAsync(page, "03-roll", viewport, width, height);
             await page.ClickAsync("button:has-text('Roll')");
             await page.WaitForSelectorAsync(".die-container", new() { Timeout = 15_000 });
 
             // 4. Select — before tapping a scoring die to select it.
-            await CaptureAsync(page, "04-select", viewport);
+            await CaptureAsync(page, "04-select", viewport, width, height);
             await GameFlow.TapDieAsync(page, 0);
             await page.Locator(".dice-tray-die.selected").First
                 .WaitForAsync(new() { Timeout = 10_000 });
 
             // 5. Keep — before committing the selected dice.
-            await CaptureAsync(page, "05-keep", viewport);
+            await CaptureAsync(page, "05-keep", viewport, width, height);
             await page.ClickAsync("button:has-text('Keep')");
             await page.WaitForTimeoutAsync(300);
 
             // 6. Pass — before passing the turn.
-            await CaptureAsync(page, "06-pass", viewport);
+            await CaptureAsync(page, "06-pass", viewport, width, height);
         }
         finally
         {
@@ -91,12 +91,24 @@ public class GameStoryboardShould(StoryboardFixture fixture)
                 .Should().BeTrue($"frame {step}-{viewport}.png should have been captured");
     }
 
-    private static Task CaptureAsync(IPage page, string step, string viewport) =>
-        page.ScreenshotAsync(new()
+    // Captures a full-page frame and enforces the no-scroll rule (CLAUDE.md): a full-page capture
+    // is exactly the viewport only when the page fits; anything larger means the screen scrolls.
+    private static async Task CaptureAsync(IPage page, string step, string viewport, int width, int height)
+    {
+        var png = await page.ScreenshotAsync(new()
         {
             Path     = Path.Join(StoryboardDir, $"{step}-{viewport}.png"),
             FullPage = true,
         });
+
+        PngSize(png).Should().Be((width, height),
+            $"frame {step}-{viewport} must fit the {width}x{height} viewport without scrolling");
+    }
+
+    // Width and height from the PNG's IHDR chunk (big-endian, bytes 16-23).
+    private static (int Width, int Height) PngSize(byte[] png) =>
+        (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)),
+         System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)));
 
     private async Task AddSecondPlayerAsync(int gameId, string name)
     {
