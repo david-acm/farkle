@@ -225,6 +225,9 @@ run_one() {
 # Per-project verdicts: pass | broken (compile) | red (tests) | env (restore/SDK — not the change).
 ENV_RE=': error (NU[0-9]+|NETSDK[0-9]+|MSB4236)|compatible \.NET SDK was not found|global\.json file:'
 COMPILE_RE=': error (CS|RZ|BL|MSB)[0-9]+'
+# A VSTest failure ends in its duration ("  Failed Ns.Test(x: 1) [12 ms]"); NuGet's
+# "  Failed to restore … (in 70 ms)." does not, and must not read as a red test.
+TESTFAIL_RE='^[[:space:]]*Failed .*\[[0-9][^]]*\][[:space:]]*$'
 broken=""; red=""; env_errors=""; timed_out=false; i=0
 for p in "${PROJECTS[@]}"; do
   i=$((i + 1)); plog="$STATE_DIR/project-$i.log"
@@ -234,8 +237,8 @@ for p in "${PROJECTS[@]}"; do
   [ $rc -eq 0 ] && continue
   compile="$(grep -E "$COMPILE_RE" "$plog" | grep -Ev "$ENV_RE" || true)"
   if [ -n "$compile" ]; then broken="$broken$compile"$'\n'
-  elif grep -Eq '^[[:space:]]*Failed [^!]|^Failed! +- ' "$plog"; then red="$red$plog"$'\n'
-  elif grep -Eq "$ENV_RE" "$plog"; then env_errors="$env_errors$(grep -E "$ENV_RE" "$plog")"$'\n'
+  elif grep -Eq "$TESTFAIL_RE|^Failed! +- " "$plog"; then red="$red$plog"$'\n'
+  elif grep -Eq "$ENV_RE" "$plog"; then env_errors="$env_errors=== $p"$'\n'"$(grep -E "$ENV_RE" "$plog")"$'\n'
   else red="$red$plog"$'\n'
   fi
 done
@@ -244,12 +247,13 @@ if [ -z "$broken$red" ]; then
   echo "$TREE" > "$STATE_DIR/last-tree"
   $timed_out && warn "fast tests timed out after ${TIMEOUT_S}s ($names) — not blocking; run them yourself. Log: $LOG"
   if [ -n "$env_errors" ]; then
-    first="$(printf '%s' "$env_errors" | head -n1 | sed -E 's/ \[[^]]*\]$//; s/^.*: error ([A-Z]+[0-9]+): /\1 /' | cut -c1-160)"
+    first="$(printf '%s' "$env_errors" | grep -v '^=== ' | head -n1 | sed -E 's/ \[[^]]*\]$//; s/^.*: error ([A-Z]+[0-9]+): /\1 /' | cut -c1-160)"
     case "$env_errors" in
       *": error NU"*) hint="set HOTDICE_TEST_ON_EDIT_ARGS=-p:NuGetAudit=false to test locally" ;;
       *) hint="install the SDK global.json asks for (docs/remote-sessions.md)" ;;
     esac
-    warn "not run — the environment failed before any test ran (e.g. $first). That is not your change; $hint. Log: $LOG"
+    env_projects="$(printf '%s' "$env_errors" | grep -c '^=== ' || true)"
+    warn "not fully run — $env_projects of ${#PROJECTS[@]} project(s) failed in the environment before testing ($names; e.g. $first); the rest passed. That is not your change; $hint. Log: $LOG"
   fi
   rm -f "$STATE_DIR/blocks" "$STATE_DIR/last-failure"
   warn "fast tests green for your uncommitted changes ($names)."
@@ -264,8 +268,8 @@ else
   while IFS= read -r plog; do
     [ -n "$plog" ] || continue
     # VSTest console: "  Failed <Name> [12 ms]" then "  Error Message:" and its lines up to the stack.
-    part="$(awk '
-      /^[[:space:]]*Failed [^!]/ { print; grab=1; n=0; next }
+    part="$(awk -v re="$TESTFAIL_RE" '
+      $0 ~ re { print; grab=1; n=0; next }
       grab && /Stack Trace:/ { grab=0; next }
       grab && n < 6 { print; n++ }
       /^(Failed!|Passed!) +- / { print }
