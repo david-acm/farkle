@@ -114,10 +114,12 @@ module telemetryWorkbook 'telemetry-workbook.bicep' = {
 // ---------------------------------------------------------------------------
 // Data: PostgreSQL Flexible Server (managed)
 // ---------------------------------------------------------------------------
+var postgresServerName = '${resourceAbbreviations.postgreSql}-${namePrefix}-${environmentName}-${suffix}'
+
 module postgres 'br/public:avm/res/db-for-postgre-sql/flexible-server:0.15.4' = {
   name: 'postgres'
   params: {
-    name: '${resourceAbbreviations.postgreSql}-${namePrefix}-${environmentName}-${suffix}'
+    name: postgresServerName
     location: location
     skuName: 'Standard_B1ms'
     tier: 'Burstable'
@@ -145,7 +147,32 @@ module postgres 'br/public:avm/res/db-for-postgre-sql/flexible-server:0.15.4' = 
       // the WebApp Container App's egress.
       { name: 'AllowAllAzureInternalIPs', startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
     ]
+    // Advanced Threat Protection is declared below instead: module 0.15.4 writes the
+    // setting under the name 'PostgreSQL-advancedThreatProtection', which ARM now
+    // rejects (ResourceNotFound) — the only valid name is 'Default' (fixed upstream
+    // in AVM 0.15.5). Turning the module's copy off is NOT turning protection off.
+    // Clean fix: bump this module to 0.15.5+, then delete this line and the explicit
+    // postgresServer / postgresThreatProtection resources below.
+    enableAdvancedThreatProtection: false
   }
+}
+
+resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' existing = {
+  name: postgresServerName
+}
+
+// Microsoft Defender for open-source relational databases on this server — the
+// same 'Enabled' state the AVM module applied by default, under the name ARM accepts.
+// Workaround for AVM 0.15.4 only — remove once the module is on 0.15.5+ (see above).
+resource postgresThreatProtection 'Microsoft.DBforPostgreSQL/flexibleServers/advancedThreatProtectionSettings@2025-08-01' = {
+  name: 'Default'
+  parent: postgresServer
+  properties: {
+    state: 'Enabled'
+  }
+  dependsOn: [
+    postgres
+  ]
 }
 
 // The Postgres connection string is assembled as a Container App value secret
