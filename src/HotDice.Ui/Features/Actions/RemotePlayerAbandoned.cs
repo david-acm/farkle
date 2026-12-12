@@ -43,6 +43,7 @@ public partial class GameState
           State.TurnScore        = new(0);
           State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
           State.HasActedThisTurn = false;
+          State.DiceKeptThisTurn = 0;
         }
 
         return Task.CompletedTask;
