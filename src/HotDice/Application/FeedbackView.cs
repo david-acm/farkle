@@ -46,7 +46,7 @@ public sealed class FeedbackViewProjection : EventProjection
 
   internal static FeedbackView ToView(IEvent<FeedbackEvents.V1.FeedbackSubmitted> e) => new(
     e.Id,
-    SessionIdOf(e.StreamKey),
+    SessionIdOf(e.StreamKey!),
     e.Data.GameId,
     e.Data.PlayerId,
     e.Data.Stage,
@@ -55,9 +55,7 @@ public sealed class FeedbackViewProjection : EventProjection
     e.Data.Route,
     e.Data.At);
 
-  // "feedback-{sessionId}" → "{sessionId}" (FeedbackWriter owns the prefix).
-  internal static string SessionIdOf(string? streamKey) =>
-    streamKey is not null && streamKey.StartsWith(FeedbackWriter.StreamPrefix, StringComparison.Ordinal)
-      ? streamKey[FeedbackWriter.StreamPrefix.Length..]
-      : streamKey ?? string.Empty;
+  // "feedback-{sessionId}" → "{sessionId}". FeedbackWriter is the only writer of this event type
+  // and owns the prefix, so the key always carries it.
+  internal static string SessionIdOf(string streamKey) => streamKey[FeedbackWriter.StreamPrefix.Length..];
 }
