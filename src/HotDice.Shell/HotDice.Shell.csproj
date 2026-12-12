@@ -58,6 +58,23 @@
         <AssemblyMetadata Include="HotDiceBackendUrl" Value="$(HotDiceBackendUrl)" />
     </ItemGroup>
 
+    <!-- Device-test build switch (#339): -p:HotDiceDeviceTest=true marks a build that the on-device
+         UI gate drives. It does two things a store build must NOT do, so both are off unless the
+         switch is passed:
+           1. MauiProgram enables the BlazorWebView developer tools in a Release build, which is
+              what makes the iOS WKWebView inspectable — Appium can only attach to (and drive) a
+              web view that is inspectable (iOS 16.4+).
+           2. On iOS, a partial Info.plist allows cleartext http to LOCAL addresses only
+              (NSAllowsLocalNetworking), so the simulator app can reach the CI-local backend. It is
+              the iOS counterpart of Android's network_security_config.xml, except that it is not
+              even present in a normal build. -->
+    <ItemGroup Condition="'$(HotDiceDeviceTest)' == 'true'">
+        <AssemblyMetadata Include="HotDiceDeviceTest" Value="true" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(HotDiceDeviceTest)' == 'true' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+        <PartialAppManifest Include="DeviceTest\ios-local-networking.plist" />
+    </ItemGroup>
+
     <ItemGroup>
         <!-- App Icon -->
         <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
