@@ -55,7 +55,7 @@ case "$method $url" in
   "GET "*"/edits/edit-7/tracks/"*)     echo "${STUB_TRACK}" ;;
   "DELETE "*"/edits/edit-7")           echo '' ;;
   # ── App Store Connect ──
-  "GET "*"/v1/apps?"*)                 echo "${STUB_APPS:-{\"data\":[{\"id\":\"app-1\",\"type\":\"apps\"}]}}" ;;
+  "GET "*"/v1/apps?"*)                 apps='{"data":[{"id":"app-1","type":"apps"}]}'; echo "${STUB_APPS:-$apps}" ;;
   "GET "*"/v1/builds?"*)
     n=$(( $(cat "$STUB_DIR/count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STUB_DIR/count"
     IFS=, read -ra states <<<"$STUB_STATES"
