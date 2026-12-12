@@ -115,6 +115,17 @@ public class SafeAreaShould
       .Should().MatchRegex(@"AppearanceLightStatusBars\s*=\s*false");
   }
 
+  [Fact]
+  public void PaintTheAndroidStatusBarTheAppBarColour()
+  {
+    // Below Android 15 the status bar is opaque and drawn in the theme's colour (the MAUI template's
+    // purple), so the page colour never shows behind it (#427's first device run). Paint it the
+    // app bar's colour (HotDiceTheme.AppbarBackground).
+    var activity = ReadRepoFile("src/HotDice.Shell/Platforms/Android/MainActivity.cs");
+    activity.Should().MatchRegex(@"SetStatusBarColor\(\s*AppBarColour\s*\)");
+    activity.Should().MatchRegex(@"AppBarColour\s*=\s*Android\.Graphics\.Color\.ParseColor\(""#050510""\)");
+  }
+
   private static string ShellCss() => ReadRepoFile("src/HotDice.Shell/wwwroot/app.css");
 
   private static string ViewportMeta(string html)
