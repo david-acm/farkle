@@ -29,14 +29,21 @@ public static class TurnActionPolicy
     /// Whether the currently staged dice selection scores (the shared <c>ScoreCalculator.CanKeep</c>).
     /// Gates Keep.
     /// </param>
-    public static ActionAvailability Evaluate(GameStage stage, bool hasActedThisTurn, bool selectionScores) =>
+    /// <param name="diceKeptThisTurn">
+    /// How many dice the player has kept so far this turn (#409). With <paramref name="hasActedThisTurn"/>
+    /// it tells whether leftover dice of the current roll can still be kept while awaiting a roll —
+    /// see <see cref="CanSelectDice"/>. Defaults to 0 (nothing kept), which keeps Keep off in Rolling.
+    /// </param>
+    public static ActionAvailability Evaluate(
+        GameStage stage, bool hasActedThisTurn, bool selectionScores, int diceKeptThisTurn = 0) =>
         stage switch
         {
             // Awaiting a roll (turn start, or after a keep) — you can roll, and you can pass only
-            // once you've acted this turn.
+            // once you've acted this turn. After a keep you may also keep more scoring dice left
+            // over from the same roll (#409) until you roll again.
             GameStage.Rolling => new ActionAvailability(
                 CanRoll: true,
-                CanKeep: false,
+                CanKeep: selectionScores && CanSelectDice(stage, hasActedThisTurn, diceKeptThisTurn),
                 CanPass: hasActedThisTurn),
 
             // Dice are on the table — no second roll before a keep; keep only if the selection
@@ -48,5 +55,25 @@ public static class TurnActionPolicy
 
             // None / Finished / WaitingForPlayers — no in-turn action is valid.
             _ => new ActionAvailability(false, false, false)
+        };
+
+    /// <summary>
+    /// Whether the dice on the table are the unkept dice of the in-turn player's latest roll, so they
+    /// may be set aside and kept (#409). True while keeping a fresh roll, and after a keep until the
+    /// next roll — unless that keep used every remaining die (hot dice: the table only echoes the
+    /// kept dice). False at turn start, where the table still shows the previous player's dice.
+    /// </summary>
+    /// <param name="stage">The game stage.</param>
+    /// <param name="hasActedThisTurn">Whether the player has rolled or kept this turn.</param>
+    /// <param name="diceKeptThisTurn">
+    /// How many dice the player has kept so far this turn. A multiple of six means the last keep used
+    /// every die of its roll (each roll throws six minus the dice kept since the last hot dice).
+    /// </param>
+    public static bool CanSelectDice(GameStage stage, bool hasActedThisTurn, int diceKeptThisTurn) =>
+        stage switch
+        {
+            GameStage.Keeping => true,
+            GameStage.Rolling => hasActedThisTurn && diceKeptThisTurn % 6 != 0,
+            _ => false
         };
 }

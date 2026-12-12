@@ -16,7 +16,7 @@ public partial class GameDiceTray : GameStateComponent
   // spectators. The presentational tray already ignores taps when ReadOnly; this guards too.
   private async Task ToggleAsync(DiceInfo die)
   {
-    if (!GameState.IsMyTurn) return;
+    if (!GameState.CanSelectDice) return;
 
     var selected = !die.IsSelected;
     await Mediator.Send(new GameState.SetDiceAside.Action(die, selected));

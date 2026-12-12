@@ -116,6 +116,22 @@ public class HandleShould : HandlerTestContext
     State.CanPass.Should().BeFalse();
   }
 
+  // #409 — the fresh turn also forgets the dice kept so far, so a later keep is not mistaken for
+  // hot dice by the shared keepability rule.
+  [Fact]
+  public async Task RemotePlayerAbandoned_ForgetsTheDiceKeptThisTurn_WhenTheInTurnPlayerLeft()
+  {
+    await JoinAsync(me: 3, currentPlayerId: 2);
+    State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
+    State.HasActedThisTurn = true;
+    State.DiceKeptThisTurn = 2;
+
+    await Sender.Send(new GameState.RemotePlayerAbandoned.Action(BobLeft(currentPlayerId: 3)));
+
+    State.DiceKeptThisTurn.Should().Be(0);
+    State.CanSelectDice.Should().BeFalse("nothing has been rolled in the fresh turn");
+  }
+
   [Fact]
   public async Task RemotePlayerAbandoned_SurfacesTheWinner_WhenTheLastOpponentLeft()
   {
