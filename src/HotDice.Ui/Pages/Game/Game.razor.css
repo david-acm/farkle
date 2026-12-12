@@ -20,7 +20,8 @@
        Use `height` (not `max-height`) so the column always fills the viewport: that gives the
        dice area (flex:1) real slack to absorb, so the dice spread into the middle of the
        screen instead of piling at the top with empty space below. */
-    height: calc(100dvh - 6rem);
+    /* #415 — minus the iOS shell's status-bar inset, which the app bar grows by (0 on the web). */
+    height: calc(100dvh - 6rem - env(safe-area-inset-top, 0px));
     overflow: hidden;
     overscroll-behavior: none;
 }
