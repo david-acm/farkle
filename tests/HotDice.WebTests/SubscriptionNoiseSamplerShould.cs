@@ -30,6 +30,13 @@ public class SubscriptionNoiseSamplerShould
   [InlineData("eventstore.append/Game-1")]
   [InlineData("POST /api/games/{gameId}/players/{playerId}/keeps")]
   [InlineData("postgresql")]
+  // #295 — characterization: the span names the Critter Stack (Marten + Wolverine) actually emits
+  // match none of the drop prefixes, so the filter is dead on the current stack.
+  [InlineData("marten.connection")]
+  [InlineData("marten.event.append")]
+  [InlineData("wolverine.outbox.flushing")]
+  [InlineData("receive")]
+  [InlineData("send")]
   public void KeepEverythingElse(string name) =>
     Sample(name).Decision.Should().Be(SamplingDecision.RecordAndSample);
 }
