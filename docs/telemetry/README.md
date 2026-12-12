@@ -114,6 +114,26 @@ Dormant queries — **excluded from the workbook, return no rows today**:
 | [`dormant-01-domain-events-by-name.kql`](queries/dormant-01-domain-events-by-name.kql) | Gap 1 is closed. |
 | [`dormant-02-completion-rate.kql`](queries/dormant-02-completion-rate.kql) | Gap 1 is closed. |
 
+### The contract the dormant queries depend on
+
+Whoever re-wires domain-event telemetry: the dormant queries (and any dashboard built on them)
+rely on exactly these names. They are what the existing code already produces once something
+calls `GameTelemetry.Log`, so honouring the contract means calling it unchanged.
+
+| What | Value | Defined in |
+|---|---|---|
+| `customEvents.name` | `HotDice.<EventType>`, where `<EventType>` is the event record's type name without its version: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon` | `src/WebApp/Telemetry/DomainEventLogProcessor.cs`, `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
+| `customDimensions.EventType` | the same type name | `src/HotDice/Application/GameTelemetry.cs` |
+| `customDimensions.GameId` | the integer game code | `GameTelemetry.cs` |
+| `customDimensions.PlayerId` | the acting seat; absent for events with no player (`GameStarted`) | `GameTelemetry.cs` (`PlayerIdOf`) |
+| `customDimensions.Position` | the event's position | `GameTelemetry.cs` |
+| `customDimensions.GameEvent` | the destructured event | `GameTelemetry.cs` |
+
+The dormant queries read only `name`, `GameId` and `PlayerId`, and `dormant-02` needs
+`HotDice.GameStarted`, `HotDice.GamePlayStarted` and `HotDice.GameWon` specifically. Rejected
+commands (`PlayedOutOfTurn`, `RolledTwice`, `PassedWithoutRolling`, …) would use the same shape if
+the endpoints log them, but no query depends on them yet.
+
 When a dormant query starts returning rows, rename it to its job prefix, add it to the workbook
 module and move its row up — the guard test enforces the rest.
 
