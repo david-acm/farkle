@@ -131,4 +131,18 @@
 
     cut.Find("[data-testid='history-code']").TextContent.Should().Contain("22");
   }
+
+  [Fact]
+  public void ShowProgressWhileTheHistoryLoads()
+  {
+    var pending = new TaskCompletionSource<GameHistoryResponse>();
+    Mock.Get(GameService)
+      .Setup(s => s.GetGameHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>()))
+      .Returns(pending.Task);
+
+    var cut = Render<GameHistory>();
+
+    cut.FindAll(".mud-progress-linear").Should().ContainSingle();
+    cut.FindAll("[data-testid='history-entry']").Should().BeEmpty();
+  }
 }
