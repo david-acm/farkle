@@ -1,0 +1,134 @@
+@page "/history"
+@using static HotDice.Contracts.HttpResponses
+@using HotDice.Ui.Services
+@inject IGameService Games
+
+<PageTitle>HotDice game history</PageTitle>
+
+@* #391 — finished games, newest first. The page fits the viewport (no-scroll rule); the list of
+   games is the one part that scrolls, inside its own container. *@
+<div class="history-page">
+  <div class="history-header">
+    <MudText Typo="Typo.h4">Game history</MudText>
+    <form class="history-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+      <MudTextField T="string" @bind-Value="_player" Placeholder="Player name"
+                    Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
+                    Immediate="true" data-testid="history-player-filter"
+                    OnClearButtonClick="SearchAsync" />
+      <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                 data-testid="history-search">Search</MudButton>
+    </form>
+  </div>
+
+  <div class="history-list" data-testid="history-list">
+    @if (_error)
+    {
+      <MudAlert Severity="Severity.Error" data-testid="history-error">
+        Sorry, we couldn't load the game history. Please try again.
+      </MudAlert>
+    }
+    else if (_history is null)
+    {
+      <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_history.Games.Count == 0)
+    {
+      <MudText Typo="Typo.body1" Class="mt-2" data-testid="history-empty">
+        No finished games @(string.IsNullOrWhiteSpace(_searched) ? "yet" : $"for {_searched}"). Games appear here once someone wins.
+      </MudText>
+    }
+    else
+    {
+      @foreach (var game in _history.Games)
+      {
+        var winner = game.Players.FirstOrDefault(p => p.PlayerId == game.WinnerPlayerId);
+        <MudPaper Class="history-entry" Outlined="true" Elevation="0" data-testid="history-entry">
+          <div class="history-entry-head">
+            <MudText Typo="Typo.subtitle1" data-testid="history-code"><strong>Game @game.GameId</strong></MudText>
+            <MudText Typo="Typo.caption" data-testid="history-date">@FormatDate(game.FinishedAt)</MudText>
+          </div>
+          <div class="history-entry-result">
+            <MudText Typo="Typo.body2" data-testid="history-winner">
+              @if (winner is null)
+              {
+                <span>No winner</span>
+              }
+              else
+              {
+                <span>🏆 <span style="color: @winner.Color">@winner.Name</span> won</span>
+              }
+            </MudText>
+            <MudText Typo="Typo.body2" Color="Color.Primary" data-testid="history-top-score">
+              Top score <strong>@game.TopScore.ToString("N0", Culture)</strong>
+            </MudText>
+          </div>
+          <div class="history-players">
+            @foreach (var player in game.Players)
+            {
+              <span class="history-player" data-testid="history-player">
+                <span class="history-swatch" style="background-color: @player.Color"></span>
+                @player.Name <strong>@player.Score.ToString("N0", Culture)</strong>
+              </span>
+            }
+          </div>
+        </MudPaper>
+      }
+    }
+  </div>
+
+  @if (PageCount > 1)
+  {
+    <div class="history-pager">
+      <MudPagination Count="PageCount" Selected="_page" SelectedChanged="GoToPageAsync"
+                     Size="Size.Small" data-testid="history-pager" />
+    </div>
+  }
+</div>
+
+@code {
+  public const int PageSize = 10;
+
+  private static readonly System.Globalization.CultureInfo Culture =
+    System.Globalization.CultureInfo.GetCultureInfo("en-US");
+
+  private GameHistoryResponse? _history;
+  private bool _error;
+  private int _page = 1;
+  private string? _player;
+  private string? _searched;
+
+  private int PageCount =>
+    _history is null ? 0 : (int)Math.Ceiling(_history.TotalCount / (double)PageSize);
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private Task SearchAsync()
+  {
+    _page = 1;
+    _searched = _player?.Trim();
+    return LoadAsync();
+  }
+
+  private Task GoToPageAsync(int page)
+  {
+    _page = page;
+    return LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    _error = false;
+    try
+    {
+      _history = await Games.GetGameHistoryAsync(_page, PageSize, _searched);
+    }
+    catch (Exception)
+    {
+      _error = true;
+    }
+  }
+
+  // Shown in the player's own time zone, e.g. "Dec 1, 2026 · 6:20 PM".
+  private static string FormatDate(DateTimeOffset finishedAt) =>
+    finishedAt.ToLocalTime().ToString("MMM d, yyyy · h:mm tt", Culture);
+}

@@ -72,7 +72,7 @@
     var cut = Render<GameHistory>();
     cut.WaitForElement("[data-testid='history-empty']");
 
-    cut.Find("[data-testid='history-player-filter'] input").Input("Alice");
+    cut.Find("input[placeholder='Player name']").Input("Alice");
     cut.Find("[data-testid='history-search']").Click();
 
     cut.WaitForAssertion(() => cut.FindAll("[data-testid='history-entry']").Should().ContainSingle());
