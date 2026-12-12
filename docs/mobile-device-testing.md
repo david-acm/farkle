@@ -244,7 +244,7 @@ production never sets it). The same flag is what #345's post-deploy check reuses
 | Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR when the `run-device-nightly` label is applied |
 | Android | API 34, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
 | iOS | an iPhone on the newest installed runtime | an iPhone on the **oldest** installed runtime, an iPad, the entry-level "e" iPhone |
-| A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`) |
+| A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`), except the one known-gap cell (Android API 31, #416) |
 | Reports to | one upserted PR comment (a row per platform) + a Pages page with both recordings | its own run status + the run summary (a section per cell and a roll-up); never a PR |
 | Evidence | Pages `runs/{run_id}/device.html`, artifacts `device-<platform>-<run_id>` | artifacts `device-nightly-<platform>-<cell>-<run_id>` |
 
@@ -254,6 +254,10 @@ app log. A cell that fails every night for a platform reason (for example a Syst
 run Blazor) is a finding about what the app supports — record it and change the matrix, don't leave
 it red. GitHub disables scheduled workflows in a repository with no activity for 60 days; re-enable
 it from the Actions tab if the nightly has gone quiet.
+
+**The Android API 31 cell is a known gap (#416).** Its image ships System WebView Chromium 91, on
+which the app never gets past "Loading…". The cell still runs and reports, but is `blocking: false`
+until the owner sets the oldest WebView the app supports; flip it back when that is settled.
 
 **iOS breadth is limited to what the runner image installs** — currently three minor versions of one
 major iOS release. Covering an older *major* would mean downloading a multi-gigabyte simulator
