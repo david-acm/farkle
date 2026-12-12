@@ -1,0 +1,21 @@
+// Performance — store and read-model latency. PostgreSQL is the only store (Marten's events and
+// the GameState snapshot), so its dependency spans are the whole storage cost of a request.
+// Grouped by the request that issued them: calls per request shows chattiness, the percentiles
+// show per-statement latency (ms). The issue also names the old event store's spans —
+// there is no separate event store any more.
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (.AddSource("Npgsql"))
+// Source: src/HotDice/CritterStackServiceExtensions.cs (Marten on PostgreSQL, Inline GameState snapshot)
+dependencies
+| where type =~ "postgresql"
+| summarize Calls = count(),
+            Operations = dcount(operation_Id),
+            Failures = countif(tobool(success) == false),
+            percentiles(duration, 50, 95, 99)
+        by Request = operation_Name
+| project Request, Calls,
+          CallsPerOperation = round(1.0 * Calls / Operations, 1),
+          Failures,
+          P50Ms = round(percentile_duration_50, 1),
+          P95Ms = round(percentile_duration_95, 1),
+          P99Ms = round(percentile_duration_99, 1)
+| order by P95Ms desc

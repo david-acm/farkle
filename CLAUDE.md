@@ -66,7 +66,7 @@ src/
 │   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged)
 │   ├── Domain/GameAggregate/      # SHARED KERNEL: GameState (Marten snapshot), GameEvents (V1/V2),
 │   │                              #   Command, GameValidator, value objects (DieValue, GameId, Score, Player)
-│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetryHandler, feedback
+│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetry (log shape only), feedback
 │   ├── Realtime/                  # GameHub — the SignalR hub lives in the core; GameNotifier broadcasts to it directly (ADR 0005)
 │   ├── CritterStackServiceExtensions.cs   # AddHotDiceCritterStack (AddMarten + IntegrateWithWolverine + AddWolverine)
 │   └── HotDiceModuleServiceExtensions.cs   # domain/application DI (IGameCreator, IRandom, GameNotifier, …)
@@ -87,7 +87,8 @@ src/
 └── Blazor.Dice/                   # Reusable CSS-3D dice component (RCL)
 
 infra/                             # Azure Bicep IaC (AVM) — main.bicep + modules + env/*.bicepparam
-└── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+├── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+└── modules/telemetry-workbook.bicep  # Azure Monitor Workbook over the saved KQL in docs/telemetry/queries (#224)
 
 tests/
 ├── HotDice.Tests/                  # Domain unit + pure decider tests (Features/<Command>/*DeciderShould)
@@ -489,10 +490,12 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge \
 ### Observability / Telemetry (#33, #216, #305)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
-2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. Domain-event logs (from `GameTelemetryHandler`, tagged `EventType`) are promoted to AI **`customEvents`** by `DomainEventLogProcessor`.
+2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. `DomainEventLogProcessor` promotes any log record tagged `EventType` to an AI **`customEvents`** row named `HotDice.<EventType>` — but **nothing emits those records today**: the Eventuous `GameTelemetryHandler` was removed and not re-wired (ADR 0004, "Domain-event telemetry deferred").
 3. **Browser/UI** — the AI JavaScript SDK is rendered into `src/WebApp/Components/App.razor` when the connection string is present.
 
-`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications; the pure `GameTelemetry.Log` shape is unit-tested. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+The pure `GameTelemetry.Log` shape (`src/HotDice/Application/`) is kept and unit-tested for that re-wiring. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+
+**Reading it (#224):** the saved usage / diagnostics / performance KQL lives in [`docs/telemetry/`](docs/telemetry/README.md) and is provisioned as the *HotDice telemetry* Azure Monitor Workbook by `infra/modules/telemetry-workbook.bicep`, which loads those same `.kql` files. The catalogue lists every emitted signal with its source file and the known gaps. `tests/scripts/telemetry-queries.test.sh` keeps queries, catalogue and workbook in step.
 
 ### Critter Stack registration (`AddHotDiceCritterStack`)
 `src/HotDice/CritterStackServiceExtensions.cs` wires the stack:

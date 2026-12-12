@@ -1,0 +1,36 @@
+// Usage — the game funnel, measured on the server from the command endpoints.
+// One row per command: how many succeeded and how many distinct games reached that step.
+// StartGame carries no game id in its URL (the id is in the response body), so each successful
+// StartGame counts as one game. A finished game (GameWon) is NOT visible here — see the
+// "Known gaps" section of docs/telemetry/README.md and dormant-02.
+// Source: src/HotDice/Features/*/*Endpoint.cs (the [WolverinePost]/[WolverineGet] routes)
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (UseAzureMonitor collects the requests)
+let GameRequests = requests
+    | where client_Type != "Browser"
+    | extend Path = tostring(parse_url(url).Path), Method = tostring(split(name, " ")[0])
+    | where Path startswith "/api/games"
+    | extend GameId = extract(@"^/api/games/(\d+)", 1, Path),
+             Seat = extract(@"^/api/games/\d+/players/(\d+)/", 1, Path)
+    | extend Command = case(
+        Method == "POST" and Path matches regex @"^/api/games/?$", "StartGame",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/players/?$", "JoinPlayer",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/start/?$", "BeginGame",
+        Method == "POST" and Path endswith "/rolls", "RollDice",
+        Method == "POST" and Path endswith "/setasides", "SetDiceAside",
+        Method == "POST" and Path endswith "/putbacks", "ReturnDice",
+        Method == "POST" and Path endswith "/keeps", "KeepDice",
+        Method == "POST" and Path endswith "/turns", "PassTurn",
+        Method == "GET" and Path matches regex @"^/api/games/\d+/?$", "GetGame",
+        "Other");
+let Steps = datatable(Command: string, Step: int) [
+    "StartGame", 1, "JoinPlayer", 2, "BeginGame", 3, "RollDice", 4,
+    "SetDiceAside", 5, "KeepDice", 6, "PassTurn", 7];
+let Succeeded = GameRequests | where toint(resultCode) between (200 .. 299);
+let Started = toscalar(Succeeded | where Command == "StartGame" | count);
+Succeeded
+| summarize Requests = count(), GamesWithId = dcountif(GameId, isnotempty(GameId)) by Command
+| join kind=inner Steps on Command
+| extend Games = iff(Command == "StartGame", Requests, GamesWithId)
+| extend PercentOfStarted = iff(Started > 0, round(100.0 * Games / Started, 1), real(null))
+| project Step, Command, Requests, Games, PercentOfStarted
+| order by Step asc
