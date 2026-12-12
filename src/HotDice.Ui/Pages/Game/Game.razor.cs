@@ -136,7 +136,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     // subsequent broadcast keeps us current.
     if (HasJoined)
       await Mediator.Send(new GameState.RestoreGameState.Action(
-        GameState.PlayerId.Value, GameState.PlayerName.Value));
+        GameState.PlayerId.Value, GameState.PlayerName.Value, IsResync: true));
 
     // #216 — by now PlayerId is set (via join or restore); tag browser telemetry with the player/game.
     await SetTelemetryUserAsync();

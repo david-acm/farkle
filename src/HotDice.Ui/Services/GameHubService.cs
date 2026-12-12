@@ -1,25 +1,43 @@
 using HotDice.Client.Realtime;
+using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using static HotDice.Contracts.HttpResponses;
 
 namespace HotDice.Ui.Services;
 
-public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry) : IGameHubService
+public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, TimeProvider clock) : IGameHubService
 {
-    private HubConnection? _connection;
-    private int            _gameId;
-    private int            _playerId;
+    // How many ServerTime round trips to take per (re)connect; the tightest one wins (BroadcastClock).
+    private const int ClockSamples = 3;
+
+    private HubConnection?          _connection;
+    private int                     _gameId;
+    private int                     _playerId;
+    private readonly BroadcastClock _broadcastClock = new();
+    private long                    _connectedAtMs;
+    private long?                   _reconnectingSinceMs;
+
+    // Test seam only: lets an integration test route the connection through an in-memory server.
+    internal Action<HttpConnectionOptions>? ConfigureConnection { get; init; }
+
+    private long NowMs => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
     // #242 — real-time connection health. Emit Realtime.* events so reconnect storms / drops are
     // queryable, keyed on playerId (the SignalR connectionId is ephemeral — new on every reconnect).
-    private Task TrackConnectionAsync(string @event, string? detail = null) =>
-        telemetry.TrackIntentAsync(@event, new Dictionary<string, string?>
+    private Task TrackConnectionAsync(string @event, string? detail = null, long? durationMs = null) =>
+        TrackAsync(@event, new Dictionary<string, string?>
         {
-            ["GameId"]   = _gameId.ToString(),
-            ["PlayerId"] = _playerId.ToString(),
-            ["detail"]   = detail,
+            ["detail"]     = detail,
+            ["durationMs"] = durationMs?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
+
+    private Task TrackAsync(string @event, Dictionary<string, string?> properties)
+    {
+        properties["GameId"]   = _gameId.ToString();
+        properties["PlayerId"] = _playerId.ToString();
+        return telemetry.TrackIntentAsync(@event, properties);
+    }
 
     public event Action<PassTurnResponse, string?>? OnTurnChanged;
     public event Action<LobbyStateResponse, string?>? OnPlayerJoined;
@@ -35,24 +53,24 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry) : IG
         _playerId = playerId;
         var hubUrl = $"{http.BaseAddress!.ToString().TrimEnd('/')}/hubs/game";
         _connection = new HubConnectionBuilder()
-            .WithUrl(hubUrl)
+            .WithUrl(hubUrl, options => ConfigureConnection?.Invoke(options))
             .WithAutomaticReconnect()
             .Build();
 
-        // #221 — each broadcast carries the originating command's trace id as a second arg.
-        _connection.On<PassTurnResponse, string?>("TurnChanged",
-            (payload, traceId) => OnTurnChanged?.Invoke(payload, traceId));
-        _connection.On<LobbyStateResponse, string?>("PlayerJoined",
-            (payload, traceId) => OnPlayerJoined?.Invoke(payload, traceId));
-        _connection.On<LobbyStateResponse, string?>("GameBegan",
-            (payload, traceId) => OnGameBegan?.Invoke(payload, traceId));
-        _connection.On<GameStateResponse, string?>("TableChanged",
-            (payload, traceId) => OnTableChanged?.Invoke(payload, traceId));
-        _connection.On<GameStateResponse, string?>("DiceRolled",
-            (payload, traceId) => OnDiceRolled?.Invoke(payload, traceId));
+        // #221 — each broadcast carries the originating command's trace id as a second arg;
+        // #242 — and the server's send time (Unix ms) as a third, for broadcast→receive latency.
+        Listen<PassTurnResponse>("TurnChanged", (p, t) => OnTurnChanged?.Invoke(p, t));
+        Listen<LobbyStateResponse>("PlayerJoined", (p, t) => OnPlayerJoined?.Invoke(p, t));
+        Listen<LobbyStateResponse>("GameBegan", (p, t) => OnGameBegan?.Invoke(p, t));
+        Listen<GameStateResponse>("TableChanged", (p, t) => OnTableChanged?.Invoke(p, t));
+        Listen<GameStateResponse>("DiceRolled", (p, t) => OnDiceRolled?.Invoke(p, t));
 
         // #242 — connection dropped, auto-reconnect retrying (flaky network / server restart).
-        _connection.Reconnecting += error => TrackConnectionAsync("Realtime.Reconnecting", error?.GetType().Name);
+        _connection.Reconnecting += error =>
+        {
+            _reconnectingSinceMs = NowMs;
+            return TrackConnectionAsync("Realtime.Reconnecting", error?.GetType().Name);
+        };
 
         // After an automatic reconnect the connection has a *new* connection id, so
         // the server-side group membership (game-{gameId}) is lost. Re-join the game
@@ -60,18 +78,56 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry) : IG
         // broadcasts until they reload the page.
         _connection.Reconnected += async _ =>
         {
-            await TrackConnectionAsync("Realtime.Reconnected"); // #242
+            // #242 — durationMs is how long the player was cut off (Reconnecting → Reconnected).
+            await TrackConnectionAsync("Realtime.Reconnected", durationMs: NowMs - _reconnectingSinceMs);
+            _reconnectingSinceMs = null;
             if (_connection is not null)
+            {
                 await _connection.InvokeAsync("JoinGame", _gameId);
+                await SyncClockAsync(CancellationToken.None);
+            }
         };
 
         // #242 — connection fully closed. error == null is a clean stop (LeaveGame/navigate);
         // non-null is an unexpected drop that auto-reconnect couldn't recover (feeds abandonment).
-        _connection.Closed += error => TrackConnectionAsync("Realtime.Disconnected", error is null ? "clean" : error.GetType().Name);
+        // durationMs is how long this connection lasted.
+        _connection.Closed += error => TrackConnectionAsync(
+            "Realtime.Disconnected", error is null ? "clean" : error.GetType().Name, NowMs - _connectedAtMs);
 
         await _connection.StartAsync(ct);
         await _connection.InvokeAsync("JoinGame", gameId, ct);
+        _connectedAtMs = NowMs;
+        await SyncClockAsync(ct);
         await TrackConnectionAsync("Realtime.Connected"); // #242
+    }
+
+    // #242 — every broadcast is counted on arrival as Realtime.BroadcastReceived with its skew-corrected
+    // transit time, then handed to the page. Telemetry is fire-and-forget: it never delays the update.
+    private void Listen<TPayload>(string message, Action<TPayload, string?> deliver) =>
+        _connection!.On<TPayload, string?, long?>(message, (payload, traceId, sentAtMs) =>
+        {
+            _ = TrackAsync("Realtime.BroadcastReceived",
+                _broadcastClock.Describe(message, traceId, sentAtMs, NowMs));
+            deliver(payload, traceId);
+        });
+
+    // NTP-style offset between this client's clock and the server's (BroadcastClock). Best effort:
+    // without it the latency samples are still counted, just without a transit time.
+    private async Task SyncClockAsync(CancellationToken ct)
+    {
+        try
+        {
+            for (var i = 0; i < ClockSamples; i++)
+            {
+                var sent = NowMs;
+                var server = await _connection!.InvokeAsync<long>("ServerTime", ct);
+                _broadcastClock.Record(sent, server, NowMs);
+            }
+        }
+        catch (HubException)
+        {
+            // A server without ServerTime — leave the clock unsynced.
+        }
     }
 
     public async Task DisconnectAsync(CancellationToken ct = default)

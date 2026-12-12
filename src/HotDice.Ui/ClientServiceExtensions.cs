@@ -1,6 +1,7 @@
 using BlazorState;
 using Blazor.Dice;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using MudBlazor.Services;
@@ -29,6 +30,8 @@ public static class ClientServiceExtensions
     });
     services.AddScoped<IGameService, GameService>();
     services.AddScoped<IGameHubService, GameHubService>();
+    // #242 — the client clock the hub service measures latency and connection durations with.
+    services.TryAddSingleton(TimeProvider.System);
     services.AddScoped<IShareService, ShareService>();
     services.AddScoped<IUiTelemetry, UiTelemetry>();
     services.AddScoped<IFeedbackService, FeedbackService>();

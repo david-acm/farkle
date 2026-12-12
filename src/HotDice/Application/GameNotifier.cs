@@ -13,7 +13,7 @@ namespace HotDice.Application;
 // Wolverine.HTTP endpoints via the Marten outbox — so it runs only after the event append commits
 // ("never broadcast a rolled-back write"). ADR 0005: the core embraces SignalR directly, the same way
 // it already embraces Marten/Wolverine — the port was ceremony with a single implementation.
-public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub)
+public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub, TimeProvider clock)
 {
   public Task LobbyChangedAsync(int gameId, CancellationToken ct) =>
     WithState(gameId, ct, s => Send(gameId, "PlayerJoined", LobbyMapper.ToLobbyState(s), ct));
@@ -30,8 +30,12 @@ public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub)
   public Task TurnChangedAsync(int gameId, int playerId, CancellationToken ct) =>
     WithState(gameId, ct, s => Send(gameId, "TurnChanged", PassTurnMapper.ToPassTurnResponse(s, playerId), ct));
 
+  // #242 — the third argument is the server's send time (Unix ms, server clock). The client turns it
+  // into broadcast→receive latency after correcting for the clock offset it measures with the hub's
+  // ServerTime method; see HotDice.Client.Realtime.BroadcastClock.
   private Task Send(int gameId, string message, object payload, CancellationToken ct) =>
-    hub.Clients.Group($"game-{gameId}").SendAsync(message, payload, OriginatingTraceId(), ct);
+    hub.Clients.Group($"game-{gameId}").SendAsync(
+      message, payload, OriginatingTraceId(), clock.GetUtcNow().ToUnixTimeMilliseconds(), ct);
 
   // #221 — the originating command's trace id (the App Insights operation_Id). At broadcast time
   // Activity.Current is the consumer.GameBroadcasts span, which shares the command's trace (#241), so

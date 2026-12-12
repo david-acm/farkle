@@ -2,6 +2,7 @@
 #pragma warning disable
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using System;
 using Wolverine.Marten.Publishing;
 
 namespace Internal.Generated.WolverineHandlers
@@ -12,12 +13,14 @@ namespace Internal.Generated.WolverineHandlers
     {
         private readonly Microsoft.AspNetCore.SignalR.IHubContext<HotDice.Realtime.GameHub> _hubContextOfGameHub;
         private readonly Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker> _loggerOfGameTelemetryMarker;
+        private readonly System.TimeProvider _timeProvider;
         private readonly Wolverine.Marten.Publishing.OutboxedSessionFactory _outboxedSessionFactory;
 
-        public TableChangedHandler2068001959(Microsoft.AspNetCore.SignalR.IHubContext<HotDice.Realtime.GameHub> hubContextOfGameHub, Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker> loggerOfGameTelemetryMarker, Wolverine.Marten.Publishing.OutboxedSessionFactory outboxedSessionFactory)
+        public TableChangedHandler2068001959(Microsoft.AspNetCore.SignalR.IHubContext<HotDice.Realtime.GameHub> hubContextOfGameHub, Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker> loggerOfGameTelemetryMarker, System.TimeProvider timeProvider, Wolverine.Marten.Publishing.OutboxedSessionFactory outboxedSessionFactory)
         {
             _hubContextOfGameHub = hubContextOfGameHub;
             _loggerOfGameTelemetryMarker = loggerOfGameTelemetryMarker;
+            _timeProvider = timeProvider;
             _outboxedSessionFactory = outboxedSessionFactory;
         }
 
@@ -27,7 +30,7 @@ namespace Internal.Generated.WolverineHandlers
         {
             // Building the Marten session
             await using var documentSession = _outboxedSessionFactory.OpenSession(context);
-            var gameNotifier = new HotDice.Application.GameNotifier(((Marten.IQuerySession)documentSession), _hubContextOfGameHub);
+            var gameNotifier = new HotDice.Application.GameNotifier(((Marten.IQuerySession)documentSession), _hubContextOfGameHub, _timeProvider);
             // The actual message body
             var tableChanged = (HotDice.Features.GameNotifications.TableChanged)context.Envelope.Message;
 
