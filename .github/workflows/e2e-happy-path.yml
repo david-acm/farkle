@@ -261,7 +261,10 @@ jobs:
         run: docker build -f src/WebApp/Dockerfile -t farkle-webapp:pr-validate .
 
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: Microsoft.Playwright 1.50.0 cannot install Chromium on Ubuntu 26.04 ("Playwright does
+    # not support chromium on ubuntu26.04-x64"), which ubuntu-latest now resolves to. Return to
+    # ubuntu-latest once Playwright is upgraded to a release that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       issues: write
@@ -294,6 +297,18 @@ jobs:
         # Use the playwright.ps1 bundled with the build output — it matches the exact
         # Microsoft.Playwright NuGet version so browsers are installed to the right path.
         run: pwsh tests/HotDice.E2eTests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
+
+      # Testcontainers pulls this image itself, but a single failed pull then fails every test
+      # ("No such image: postgres:16-alpine"). Pre-pull with retries, as the test job pre-pulls.
+      - name: Pull Postgres image for the e2e backend
+        run: |
+          # Docker Hub pulls fail now and then; one failed pull must not fail the job.
+          for attempt in 1 2 3 4; do
+            docker pull postgres:16-alpine && exit 0
+            echo "::warning::docker pull failed (attempt $attempt); retrying in 10s"
+            sleep 10
+          done
+          echo "::error::could not pull postgres:16-alpine after 4 attempts"; exit 1
 
       - name: Run happy-path e2e tests
         run: >
