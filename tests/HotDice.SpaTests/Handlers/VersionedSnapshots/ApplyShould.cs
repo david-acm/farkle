@@ -242,6 +242,28 @@ public class ApplyShould : HandlerTestContext
     State.TurnNumber.Should().Be(1);
   }
 
+  // A restore read for the previous game lands after the player opened another one (a stale read,
+  // or one shared with a restore queued for the new game): it must not pull the view back.
+  [Fact]
+  public async Task DropASnapshotOfAnotherGame_AndReadTheOpenGameOnItsOwn()
+  {
+    var gameARead = new TaskCompletionSource<GameStateResponse?>();
+    Mock.Get(GameService).Setup(s => s.GetGameStateAsync(Game)).Returns(gameARead.Task);
+    Mock.Get(GameService).Setup(s => s.GetGameStateAsync(43))
+      .ReturnsAsync(Table(version: 4, current: Bob, turn: 1, center: [], stage: "Rolling") with { GameId = 43 });
+    await Sender.Send(new GameState.SetGameId.Action(new GameId(Game)));
+
+    var restoreA = Sender.Send(new GameState.RestoreGameState.Action(Carol, "Carol"));
+    await Sender.Send(new GameState.SetGameId.Action(new GameId(43)));
+    var restoreB = Sender.Send(new GameState.RestoreGameState.Action(Carol, "Carol"));
+    gameARead.SetResult(Table(version: 30, current: Alice, turn: 9, center: [1]));
+    await Task.WhenAll(restoreA, restoreB);
+
+    State.GameId.Value.Should().Be(43, "the open game is 43; game 42's snapshot is not this view's");
+    State.CurrentPlayerId.Should().Be(Bob);
+    Mock.Get(GameService).Verify(s => s.GetGameStateAsync(43), Times.Once);
+  }
+
   [Fact]
   public async Task StartFromScratch_WhenAnotherGameIsOpened()
   {
