@@ -124,6 +124,23 @@ jobs:
           appium driver install xcuitest
           appium --version
 
+      # Compile WebDriverAgent (Appium's on-device agent) here, as its own timed step, instead of
+      # inside the first test command: on this runner the compile takes five to seven minutes, and
+      # buried in session creation it ran the client into its timeout twice. The test is told where
+      # the build is (UITEST_WDA_DERIVED_DATA) and starts it without compiling.
+      - name: Prebuild WebDriverAgent for the simulator
+        id: wda
+        run: |
+          project="$(find "$HOME/.appium/node_modules/appium-xcuitest-driver" -maxdepth 4 -name WebDriverAgent.xcodeproj | head -n 1)"
+          [ -n "$project" ] || { echo "::error::WebDriverAgent.xcodeproj not found under ~/.appium"; exit 1; }
+          derived="$RUNNER_TEMP/wda-derived-data"
+          xcodebuild build-for-testing -quiet \
+            -project "$project" -scheme WebDriverAgentRunner \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$derived" \
+            GCC_TREAT_WARNINGS_AS_ERRORS=0 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+          echo "derived=$derived" >> "$GITHUB_OUTPUT"
+
       # No Docker on macOS runners, so no `services:` container: install Postgres with Homebrew and
       # run it as a process. Trust auth on loopback only; the data directory dies with the runner.
       - name: Start Postgres
@@ -173,6 +190,7 @@ jobs:
           # Pinned: the recorder, the screenshots and the driver must all talk to THIS simulator.
           UITEST_UDID: ${{ steps.sim.outputs.udid }}
           UITEST_DIAG_DIR: test-results/device/ios
+          UITEST_WDA_DERIVED_DATA: ${{ steps.wda.outputs.derived }}
         run: |
           UITEST_BACKEND_URL="http://localhost:${BACKEND_PORT}/" bash tests/scripts/device-happy-path.sh
 

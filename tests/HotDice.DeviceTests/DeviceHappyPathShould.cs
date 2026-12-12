@@ -79,9 +79,12 @@ public sealed partial class DeviceHappyPathShould
             evidence.Capture("set-aside");
 
             // ── 7. Keep the selected die and confirm the turn score banked it ──
+            // The score changes when the Keep round-trip returns, not when the click does — so poll
+            // for it. (Reading it straight after the click raced the backend and lost once the
+            // keep endpoint grew a little slower.)
             driver.WaitForEnabled(Selectors.KeepButton).Click();
             driver.WaitForVisible(Selectors.TurnScore);
-            driver.FindElement(Selectors.TurnScore).Text.Trim()
+            WaitForTurnScoreToChange(driver)
                 .Should().NotBe("0", "keeping a scoring die banks it into the turn score");
             evidence.Capture("kept");
         }
@@ -110,6 +113,19 @@ public sealed partial class DeviceHappyPathShould
             Thread.Sleep(300);
         }
         return false;
+    }
+
+    /// <summary>Polls the turn score until it leaves "0" (or 15 s pass) and returns what it shows.</summary>
+    private static string WaitForTurnScoreToChange(AppiumDriver driver)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        var text = driver.FindElement(Selectors.TurnScore).Text.Trim();
+        while (text == "0" && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(300);
+            text = driver.FindElement(Selectors.TurnScore).Text.Trim();
+        }
+        return text;
     }
 
     private static int ParseGameId(string shareText)

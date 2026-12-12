@@ -61,6 +61,16 @@ internal static class DeviceDriver
         options.AddAdditionalAppiumOption("wdaLaunchTimeout", (int)IosSessionTimeout.TotalMilliseconds);
         options.AddAdditionalAppiumOption("wdaConnectionTimeout", (int)IosSessionTimeout.TotalMilliseconds);
         options.AddAdditionalAppiumOption("showXcodeLog", true);
+        // The simulator is booted without a window (CI has no display to show one on). Without this
+        // the driver "restarts it with the Simulator window visible" — 3.5 minutes on the hosted
+        // runner, and it kills the screen recording that was already attached to the device.
+        options.AddAdditionalAppiumOption("isHeadless", true);
+        // Start an agent that was compiled ahead of time, when there is one (see UITestConfig).
+        if (config.WdaDerivedDataPath is { } wdaDerivedData)
+        {
+            options.AddAdditionalAppiumOption("usePrebuiltWDA", true);
+            options.AddAdditionalAppiumOption("derivedDataPath", wdaDerivedData);
+        }
         // The WKWebView registers with the Web Inspector a beat after launch; let the driver wait
         // for it rather than report an empty context list on the first ask.
         options.AddAdditionalAppiumOption("webviewConnectTimeout", 20_000);

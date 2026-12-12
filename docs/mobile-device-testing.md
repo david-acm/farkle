@@ -74,6 +74,7 @@ prints a `udid=` you can boot (`xcrun simctl boot <udid>`) and pass as `UITEST_U
 | `UITEST_APP_BACKEND_URL` | The same backend as seen **from inside the device**, baked into the app when the wrapper builds it. | Android `http://10.0.2.2:5000`, iOS `http://localhost:5000` |
 | `UITEST_DIAG_DIR` | Screenshots/video/logs output dir. | `test-results/device/<platform>` |
 | `UITEST_BUNDLE_ID` | iOS bundle id for (re)launch. | `com.davidacm.hotdice` |
+| `UITEST_WDA_DERIVED_DATA` | iOS: derived-data directory of a prebuilt WebDriverAgent to start instead of compiling one. | unset (compile on demand) |
 
 ## Capture gotchas (symptom → cause → fix)
 
@@ -184,9 +185,18 @@ These are the reference app's hard-won lessons, ported because they each cost re
 ### iOS: the session takes minutes to start, or times out creating it
 - **Cause:** the first XCUITest session on a fresh machine compiles **WebDriverAgent** with
   `xcodebuild`. On a CI runner that is minutes, far beyond the driver's 60 s default.
-- **Fix:** the harness raises `wdaLaunchTimeout`/`wdaConnectionTimeout` and the client's HTTP timeout
-  to cover it, and sets `showXcodeLog` so the build output is in `appium.log`. Locally, the second run
-  reuses the built agent and starts in seconds.
+- **Fix:** CI compiles the agent in its own step (`xcodebuild build-for-testing` on the driver's
+  `WebDriverAgent.xcodeproj`) and passes the result to the test as `UITEST_WDA_DERIVED_DATA`, which
+  the harness turns into `usePrebuiltWDA` + `derivedDataPath`. Without that variable the driver
+  compiles on demand; the harness allows for it with long `wdaLaunchTimeout`/`wdaConnectionTimeout`
+  and client timeouts, and sets `showXcodeLog` so the build output is in `appium.log`. Locally, the
+  second run reuses the built agent and starts in seconds.
+
+### iOS: the simulator "restarts with the window visible" and the recording stops
+- **Cause:** the XCUITest driver, finding a simulator booted without a window, shuts it down and
+  boots it again with one. On the hosted runner that took 3.5 minutes, and it ends the
+  `simctl recordVideo` that was already attached.
+- **Fix:** the harness sets the `isHeadless` capability, so a headless simulator is used as it is.
 
 ### iOS CI: the job spends most of an hour before the test even starts
 - **Cause:** two silent steps, measured on the first run of the gate. A plain **Release** simulator
