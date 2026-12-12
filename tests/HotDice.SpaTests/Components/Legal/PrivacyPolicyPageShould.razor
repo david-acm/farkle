@@ -69,6 +69,16 @@
   }
 
   [Fact]
+  public void DescribeLiveConnectionTimingsAndGameMovesInDiagnostics()
+  {
+    // #242 (PR 406): server logs each game move (no display name); the website measures
+    // live-update delivery and connection health.
+    var telemetry = RenderPage().Find("[data-testid='privacy-telemetry']").TextContent;
+
+    telemetry.Should().Contain("each game move").And.Contain("live game updates");
+  }
+
+  [Fact]
   public void SayFeedbackCanBeLinkedToTheDisplayNameInThatGame()
   {
     // Game code + player number identify the seat, and the game history holds that seat's name.
