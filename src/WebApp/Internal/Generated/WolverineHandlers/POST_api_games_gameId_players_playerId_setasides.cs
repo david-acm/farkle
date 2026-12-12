@@ -91,7 +91,7 @@ namespace Internal.Generated.WolverineHandlers
             // Loading Marten aggregate as part of the aggregate handler workflow
             var stream_state = await stream_state_BatchItem.ConfigureAwait(false);
 
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", result_of_StreamId.ToString());
+            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", result_of_StreamId);
             System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "HotDice.Domain.GameAggregate.GameState");
             // 404 if this required object is null
             if (stream_state.Aggregate == null)
