@@ -109,7 +109,7 @@ jobs:
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node + Appium
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
       # Install the Appium server and the UiAutomator2 driver at their mutually-compatible latest.
@@ -142,7 +142,7 @@ jobs:
 
       # Cache the AVD snapshot so subsequent runs restore instead of cold-booting.
       - name: AVD cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: avd-cache
         with:
           path: |
@@ -181,7 +181,7 @@ jobs:
 
       - name: Upload evidence (screenshots + video + logs)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: device-android-${{ github.run_id }}
           path: test-results/device/android/
@@ -214,7 +214,7 @@ jobs:
         # An infra failure before the happy path leaves no artifact; still publish a run entry
         # with the status, so don't fail the job.
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: device-android-${{ github.run_id }}
           path: device
