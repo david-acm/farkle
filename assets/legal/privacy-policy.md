@@ -2,7 +2,8 @@
 
 > **DRAFT — not yet published and not yet reviewed by the owner.** This is the versioned source for
 > the page both stores link to. Publishing steps, the values still to fill in
-> (`<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`) and the facts each statement rests on are in
+> (`<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`, `<OWNER_DECISION_AUDIENCE>`,
+> `<OWNER_DECISION_RETENTION>`) and the facts each statement rests on are in
 > [`docs/privacy-policy-and-support.md`](../../docs/privacy-policy-and-support.md). Do not paste this
 > into a console or onto the site until its row in the owner sign-off record in
 > [`docs/store-readiness.md`](../../docs/store-readiness.md) is filled in.
@@ -40,7 +41,8 @@ as the time, the address requested, whether it succeeded, how long it took, and 
 operating system your device reports — so we can find and
 fix problems. Your IP address is used by our hosting provider to deliver the service and to estimate
 a city and country for diagnostics; our diagnostics system is configured not to store the IP address
-itself. Game activity, including display names, also appears in these diagnostic records.
+itself. Your display name is not included in these diagnostic records; the game code and your
+player number are, because they are part of the address of each request.
 
 **Information stored on your device.** The game keeps your display name and player number for the
 current game, and the random feedback identifier, in the app's own storage on your device so a game
@@ -48,7 +50,9 @@ survives a reload. Uninstalling the app normally removes them, although your dev
 feature may restore app data if you reinstall.
 
 **On the website only.** The web version of the game additionally uses a diagnostics script that
-sets cookies to tell one visit from another and records which buttons are used, and it loads fonts
+sets cookies to tell one visit from another (`ai_user`, `ai_session`) and, while you are in a game,
+a cookie holding the game code and your player number (`ai_authUser`). It records which buttons are
+used, briefly holds unsent diagnostic records in your browser's session storage, and it loads fonts
 from Google Fonts, which means Google receives your IP address when the page loads. The mobile app
 does neither.
 
@@ -68,9 +72,12 @@ We do not share information with advertisers or data brokers.
 
 ## How long we keep it
 
-Game history and feedback are kept for as long as the game service's database exists. We do not
-promise to keep them: the database may be reset, and old games deleted, at any time. Diagnostic records are kept for a limited period and then deleted
-automatically.
+`<OWNER_DECISION_RETENTION>`
+
+> **Owner decision — not yet made.** Replace the placeholder with the retention statement chosen from
+> the options in `docs/privacy-policy-and-support.md` ("Two decisions only the owner can make"). What
+> is true of the service today: nothing deletes game history or feedback automatically, and the
+> database may be reset, deleting everything, at any time.
 
 ## Deleting your information
 
@@ -80,9 +87,11 @@ the display name you used, and we will delete the matching records.
 
 ## Children
 
-HotDice is a general-audience game and is not directed at children under 13. We do not knowingly
-collect personal information from children. If you believe a child has provided personal
-information, contact us at `<SUPPORT_EMAIL>` and we will delete it.
+`<OWNER_DECISION_AUDIENCE>`
+
+> **Owner decision — not yet made.** Replace the placeholder with the audience statement chosen from
+> the options in `docs/privacy-policy-and-support.md`. The choice must match the target-audience
+> answer on Google Play and the age settings on the App Store.
 
 ## Security
 

@@ -19,13 +19,22 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 
 | Data | Leaves the device? | Stored where | Required to play? | Evidence |
 |---|---|---|---|---|
-| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game, and readable by anyone who has the six-digit game code (reading a game needs no login) | Game event stream in PostgreSQL (kept with the game); also appears in diagnostics because whole game events are logged | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `GameTelemetry.Log` in `src/HotDice/Application/GameTelemetry.cs` logs `{@GameEvent}` |
-| **Gameplay actions** (rolls, kept dice, scores, game code, seat number) | Yes | Game event stream; diagnostics | Yes | `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
+| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game, and readable by anyone who has the six-digit game code (reading a game needs no login) | Game event stream in PostgreSQL (kept with the game). **Not sent to analytics or diagnostics** — see the note under this table | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `PlayerJoined` in `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
+| **Gameplay actions** (rolls, kept dice, scores, game code, seat number) | Yes | Game event stream. Diagnostics see each action only as a request (its URL carries the game code and seat number) | Yes | `src/HotDice/Domain/GameAggregate/GameEvents.cs`; routes in `src/HotDice/Features/*/` |
 | **Feedback** — free-text message, thumbs up/down, and the game code and route it was sent from (the API also accepts a seat and stage; the UI does not send them — `src/HotDice.Ui/Services/FeedbackService.cs`) | Yes, only if the player sends feedback | `feedback-{sessionId}` event stream | **No — optional** | `src/HotDice/Domain/Feedback/FeedbackEvents.cs`, `src/HotDice/Features/Feedback/SubmitFeedbackEndpoint.cs` |
 | **Feedback session id** — a random GUID generated in the app, kept in the WebView's local storage | Yes, only with feedback | Stream key of the feedback stream | No | `src/HotDice.Ui/Services/FeedbackService.cs` |
 | **Request diagnostics** — time, URL, status, duration of each API call, plus a city/country estimated from the IP address | Collected by the server about every request | Azure Application Insights / Log Analytics | Yes (cannot be turned off by the player) | `src/WebApp/Telemetry/`; IP handling per Microsoft: the address is used for a geolocation lookup and `0.0.0.0` is stored (<https://learn.microsoft.com/azure/azure-monitor/app/ip-collection>) — `infra/modules/workload.bicep` does not set `DisableIpMasking` |
 | **Client description** — the `User-Agent` header the API client and the SignalR client attach to each request (library and runtime versions, operating system) | Yes, on every request | ⚠️ Not confirmed whether the diagnostics service stores it; treat as part of request diagnostics | Yes | Set by the Kiota and SignalR client libraries, not by HotDice code |
 | **On-device state** — display name and seat for the current game; the feedback session id | No (on Android, `android:allowBackup="true"` in the manifest means the device's own cloud backup may include it) | WebView session/local storage inside the app sandbox | — | `src/HotDice.Ui/Pages/Game/Game.razor.cs` |
+
+**Domain events and display names are not in diagnostics.** `GameTelemetry.Log`
+(`src/HotDice/Application/GameTelemetry.cs`) would log whole game events — names included — but on
+`main` **nothing calls it** outside a unit test: the `GameTelemetryHandler` that `CLAUDE.md` describes
+does not exist. So today no domain event and no display name reaches Application Insights. Issue #242
+is restoring domain-event telemetry and has been told **not to send display names**. This inventory
+and the store answers are written for that state: names are stored with the game and visible to
+anyone with the game code, and are not used for analytics. If that work ever does send names, the
+Play "Name" and Apple "User ID" rows gain the Analytics purpose and the policy must say so.
 
 **Not handled by the mobile app:**
 
@@ -46,6 +55,10 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 
 - the Application Insights browser SDK is loaded (`src/WebApp/Components/App.razor`) and sets its
   default `ai_user` / `ai_session` cookies, and UI-intent events are sent to it;
+- on the game page it also calls `setAuthenticatedUserContext(…, true)` (`farkleTelemetry.setPlayer`,
+  invoked from `src/HotDice.Ui/Pages/Game/Game.razor.cs`), which writes an **`ai_authUser` cookie
+  holding the game code and player number** (synthetic ids, no name);
+- the SDK buffers unsent telemetry in the browser's session storage (`AI_buffer`, `AI_sentBuffer`);
 - the page loads fonts from `fonts.googleapis.com` (same file), so Google receives web visitors' IP
   addresses.
 
@@ -96,10 +109,41 @@ account-deletion requirements into force.
    either disable the teardown schedule (`LIFECYCLE_ENABLED`) or host the two pages somewhere that
    survives it. ⚠️ **Owner decision.**
 
+## Two decisions only the owner can make
+
+The policy draft leaves these as placeholders on purpose. Each has legal weight; neither is a fact
+that can be read from the code.
+
+**`<OWNER_DECISION_AUDIENCE>` — who the game is for.**
+
+| Option | What the policy says | Consequences |
+|---|---|---|
+| A. Not directed at children under 13 | "not directed at children under 13; we do not knowingly collect personal information from them" | Play target audience 13+ only (`play-content-rating.md`). Listing art and copy must not appeal to young children, or Google can reject regardless. No obligation to build an age screen, but none exists either — a child can type a name and play |
+| B. Includes children under 13 | A children's-privacy section describing parental rights | Google's Families Policy and Apple's Kids rules apply; US COPPA (and similar laws elsewhere) apply to the display name and feedback; a neutral age screen or parental-consent flow is likely needed. **Not built, not reviewed** — this is a product change, not a wording change |
+| C. Adults only (18+) | "intended for adults" | Simplest legally; narrows the audience and should match the store age settings |
+
+**`<OWNER_DECISION_RETENTION>` — how long data is kept.**
+
+| Option | What the policy says | Consequences |
+|---|---|---|
+| A. No fixed period | "kept until we delete it; the database may be reset at any time" | True of today's infrastructure (nothing deletes streams; a teardown deletes everything). Some jurisdictions expect a stated period or criteria |
+| B. A stated maximum (for example 12 months) | "deleted after N months" | Needs a deletion job that does not exist — a code change. On Google's form, automatic deletion within 90 days would also satisfy the deletion question by itself |
+| C. Deleted when the game ends or shortly after | "deleted within N days of the game finishing" | Also needs code; the most privacy-protective |
+
+Diagnostics retention is whatever the Log Analytics workspace is set to (`infra/modules/workload.bicep`
+sets no explicit value, so the platform default applies) — state the real number once checked in the
+Azure portal.
+
+Both decisions are rows in the owner sign-off record in [`store-readiness.md`](store-readiness.md).
+The published privacy page keeps the same two as placeholders
+(`src/HotDice.Ui/Pages/Legal/OwnerDetails.cs` on branch `feature/341-privacy-support-pages`), so the
+page and this draft are filled in together.
+
 ## Steps
 
-1. Owner: read `assets/legal/privacy-policy.md` against the inventory above. Fill in
-   `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>` and `<EFFECTIVE_DATE>`. Change anything that is not true.
+1. Owner: make the two decisions above, then read `assets/legal/privacy-policy.md` against the
+   inventory. Fill in `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`,
+   `<OWNER_DECISION_AUDIENCE>` and `<OWNER_DECISION_RETENTION>`. Change anything that is not true.
 2. Developer: add `/privacy` and `/support` pages to `src/HotDice.Ui/Pages/` rendering that text
    (support page: the contact address, a link to the GitHub issue tracker, and the deletion-request
    instructions), link both from the About page, and capture storyboard evidence as for any UI change.

@@ -46,7 +46,7 @@ edit answers merely to lower a rating.
 
 | Question | Proposed answer | Why |
 |---|---|---|
-| Target age groups | **13–15, 16–17, 18 and over** | A general-audience game. **Do not tick any under-13 group**: that brings the app under the Families Policy (restrictions on identifiers and data from children, and a neutral age screen for mixed audiences), which HotDice has not been built or reviewed for |
+| Target age groups | ⚠️ **Owner decision** (`<OWNER_DECISION_AUDIENCE>` in [`privacy-policy-and-support.md`](privacy-policy-and-support.md)) — proposed **13–15, 16–17, 18 and over** | This answer and the privacy policy's Children section are one decision and must agree. If the proposal is accepted, **do not tick any under-13 group**: that brings the app under the Families Policy (restrictions on identifiers and data from children, and a neutral age screen for mixed audiences), which HotDice has not been built or reviewed for |
 | Could the store listing unintentionally appeal to children? | **No** — and keep it true | The final icon and feature graphic must not look like a children's product (no cartoon mascots aimed at young children). Google can reject on listing art alone even when 13+ is declared. This is a constraint on the art in `assets/` |
 
 ## 3. The remaining App content declarations

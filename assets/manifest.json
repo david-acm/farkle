@@ -360,7 +360,7 @@
       "status": "draft",
       "suppliedBy": "Drafted in the repo; owner fills the placeholders and signs off (docs/privacy-policy-and-support.md)",
       "usedIn": "The /privacy page both stores link to",
-      "note": "Contains <PUBLISHER_NAME>, <SUPPORT_EMAIL> and <EFFECTIVE_DATE> placeholders."
+      "note": "Contains <PUBLISHER_NAME>, <SUPPORT_EMAIL>, <EFFECTIVE_DATE>, <OWNER_DECISION_AUDIENCE> and <OWNER_DECISION_RETENTION> placeholders."
     }
   ]
 }

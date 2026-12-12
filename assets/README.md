@@ -49,7 +49,7 @@ the `tests/scripts/*.test.sh` scripts are) — run it before pasting anything in
 | iPhone, large display — `appstore/images/iphone-large-screenshots/` | 1320 × 2868 (or 1290 × 2796, 1260 × 2736) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop |
 | iPhone, medium display — `appstore/images/iphone-medium-screenshots/` | 1206 × 2622 (or 1179 × 2556) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop |
 | iPad 13-inch — `appstore/images/ipad-13-screenshots/` | 2064 × 2752 (or 2048 × 2732) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop — **or** remove iPad from the shell's `UIDeviceFamily` (owner decision) |
-| `<LEGAL_NAME>`, `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>` | Text placeholders in `appstore/en-US/copyright.txt` and `legal/privacy-policy.md` | **Owner** |
+| `<LEGAL_NAME>`, `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`, `<OWNER_DECISION_AUDIENCE>`, `<OWNER_DECISION_RETENTION>` | Text placeholders in `appstore/en-US/copyright.txt` and `legal/privacy-policy.md` | **Owner** |
 
 When an asset lands: add the file at the listed path and change its `status` in `manifest.json` in the
 same commit. The check fails if a placeholder's file exists, so the manifest cannot quietly go stale.

@@ -32,11 +32,11 @@ the transmitted request in real time". HotDice's server stores what it receives,
 
 | Data type | Collected | Purposes | Linked to the user? | Used for tracking? | Basis |
 |---|---|---|---|---|---|
-| Identifiers → **User ID** ("screen name, handle…") | Yes | App Functionality, Analytics | **No** ⚠️ | No | The typed display name. There is no account, device id or contact detail to tie it to a person |
-| User Content → **Gameplay Content** | Yes | App Functionality, Analytics | No | No | Rolls, keeps, scores — stored as the game's history and logged |
+| Identifiers → **User ID** ("screen name, handle…") | Yes | App Functionality | **No** ⚠️ | No | The typed display name, stored with the game and shown to its players; not sent to analytics or diagnostics. There is no account, device id or contact detail to tie it to a person |
+| User Content → **Gameplay Content** | Yes | App Functionality | No | No | Rolls, keeps, scores — stored as the game's history |
 | User Content → **Other User Content** | Yes | Analytics | No | No | The optional feedback message. Apple's optional-disclosure exemption does **not** apply: one of its conditions is that the user's name is prominently displayed in the submission form, and the feedback form shows none — so it is declared |
 | Identifiers → **Device ID** | ⚠️ Owner to decide — proposed **Yes**, Analytics, not linked | | | No | The random feedback session id is an app-generated, install-scoped identifier. Apple's "Device ID" is described as a device-level ID; this is weaker than that, so declaring it is the cautious choice |
-| Usage Data → **Product Interaction** | Yes | Analytics | No | No | Game events are logged to diagnostics as usage telemetry |
+| Usage Data → **Product Interaction** | Yes | Analytics | No | No | Each game action is a request, and request diagnostics record it (issue #242 will add per-event usage telemetry, without display names) |
 | Diagnostics → **Other Diagnostic Data** | Yes | Analytics | No | No | Server-side request telemetry |
 | Location → **Coarse Location** | ⚠️ Owner to decide — proposed **Yes**, Analytics, not linked | | | No | City/country estimated from the request IP by the diagnostics service. Same judgement as on Google Play — answer both stores the same way |
 
@@ -77,7 +77,7 @@ controls, then capabilities, then content descriptors with a frequency.
 | **Contests** (players "compete with one another for rankings, rewards, or the achievement of personal goals") | ⚠️ Owner to decide — proposed **Infrequent/Mild** | Players do compete for the win within a game, but there are no rankings, leaderboards or rewards. "None" is defensible; "Infrequent" is the cautious reading. **Both produce 4+** |
 | Loot boxes | **None** | |
 | Profanity, horror, alcohol/tobacco/drugs, medical, sexual content, violence, weapons | **None** | |
-| Made for Kids | **No** | Selecting it is hard to undo and brings the Kids Category rules |
+| Made for Kids | **No** — consistent with the proposed audience; revisit if the owner's `<OWNER_DECISION_AUDIENCE>` includes under-13s | Selecting it is hard to undo and brings the Kids Category rules |
 
 Expected result: **4+**.
 

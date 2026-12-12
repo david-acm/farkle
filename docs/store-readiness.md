@@ -109,6 +109,8 @@ details behind it.
 | Who holds console access (people and service identities) | both enrollment runbooks | | | |
 | The lobby Share button and QR code fixed in the app before review | `app-store-privacy-and-age-rating.md` | | | |
 | Privacy policy text and contact address | `privacy-policy-and-support.md` | | | |
+| ⚠️ Audience decision (`<OWNER_DECISION_AUDIENCE>`): under-13s excluded, included, or adults only | `privacy-policy-and-support.md`, `play-content-rating.md` | | | |
+| ⚠️ Retention decision (`<OWNER_DECISION_RETENTION>`) | `privacy-policy-and-support.md` | | | |
 | Account email removed from the auth log lines (merged to `main`) before any declaration is submitted | `privacy-policy-and-support.md` | | | |
 | Backend stays up during testing and review | `privacy-policy-and-support.md` | | | |
 | ⚠️ Play Data safety answers | `play-data-safety.md` | | | |
