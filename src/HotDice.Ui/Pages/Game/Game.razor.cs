@@ -137,6 +137,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnTableChanged += HandleTableChanged;
     GameHubService.OnDiceRolled   += HandleDiceRolled;
     GameHubService.OnPlayerAbandoned += HandlePlayerAbandoned;
+    GameHubService.Reconnected       += ResyncAfterReconnectAsync;
     await GameHubService.ConnectAsync(ParameterGameId, GameState.PlayerId.Value);
 
     // #236 — close the connect race. A broadcast (e.g. GameBegan) sent between our HTTP join and
@@ -272,6 +273,16 @@ public partial class Game : GameStateComponent, IAsyncDisposable
 
   // #392 — someone else abandoned the game: update the table and say who left, so a sudden win
   // (the last opponent walked away) or a turn landing on this player is not a mystery.
+  // An automatic SignalR reconnect re-joins the group but replays nothing broadcast while the socket
+  // was down, so reconcile against the snapshot — the same resync as after connecting (#236).
+  private Task ResyncAfterReconnectAsync() =>
+    InvokeAsync(async () =>
+    {
+      if (!HasJoined) return;
+      await Mediator.Send(new GameState.RestoreGameState.Action(
+        GameState.PlayerId.Value, GameState.PlayerName.Value, IsResync: true));
+    });
+
   private async void HandlePlayerAbandoned(PlayerAbandonedResponse payload, string? traceId)
   {
     try
@@ -323,6 +334,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnTableChanged -= HandleTableChanged;
     GameHubService.OnDiceRolled -= HandleDiceRolled;
     GameHubService.OnPlayerAbandoned -= HandlePlayerAbandoned;
+    GameHubService.Reconnected       -= ResyncAfterReconnectAsync;
     await GameHubService.DisconnectAsync();
   }
 }
