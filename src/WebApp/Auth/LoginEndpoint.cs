@@ -13,7 +13,8 @@ namespace WebApp.Auth;
 // Anonymous. Verifies the credentials and mints a 4-hour HMAC-SHA256 JWT with the standard
 // IdentityModel handler (replacing FastEndpoints' JwtBearer.CreateToken). Kept minimal-API (not
 // Wolverine.HTTP) because Identity's UserManager isn't resolvable by Wolverine's static code-gen.
-// Never logs the password or the issued token.
+// Never logs the password, the issued token or the email address (logs reach Application Insights;
+// Refs #341) — the Identity user id identifies the account where there is one.
 public static class LoginEndpoint
 {
   public static async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult>> Post(
@@ -29,21 +30,21 @@ public static class LoginEndpoint
     var user = await userManager.FindByEmailAsync(body.Email);
     if (user is null)
     {
-      logger.LogWarning("Login failed for {Email}: {Reason}", body.Email, "user not found");
+      logger.LogWarning("Login failed: {Reason}", "user not found");
       return TypedResults.Unauthorized();
     }
 
     var result = await signInManager.CheckPasswordSignInAsync(user, body.Password, lockoutOnFailure: false);
     if (!result.Succeeded)
     {
-      logger.LogWarning("Login failed for {Email}: {Reason}", body.Email, "invalid password");
+      logger.LogWarning("Login failed for user {UserId}: {Reason}", user.Id, "invalid password");
       return TypedResults.Unauthorized();
     }
 
     var expiresAt = DateTime.UtcNow.AddHours(4);
     var token     = CreateToken(configuration["Auth:JwtSecret"]!, user, expiresAt);
 
-    logger.LogInformation("Login succeeded for {Email}", body.Email);
+    logger.LogInformation("Login succeeded for user {UserId}", user.Id);
     return TypedResults.Ok(new LoginResponse(token, expiresAt));
   }
 

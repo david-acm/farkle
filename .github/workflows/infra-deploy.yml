@@ -20,6 +20,9 @@ on:
     paths:
       - 'infra/main.bicep'
       - 'infra/modules/workload.bicep'
+      # #224 — the telemetry workbook and the saved KQL it loads.
+      - 'infra/modules/telemetry-workbook.bicep'
+      - 'docs/telemetry/queries/**'
       - 'infra/env/dev.bicepparam'
       - 'infra/env/prod.bicepparam'
       - '.github/workflows/infra-deploy.yml'

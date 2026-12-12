@@ -1,0 +1,28 @@
+.legal-page {
+  max-width: 720px;
+  padding: 0.5rem;
+  /* Long storage keys and URLs must wrap rather than push the page sideways on a phone. */
+  overflow-wrap: anywhere;
+}
+
+.legal-page ::deep section {
+  margin-top: 1.25rem;
+}
+
+.legal-page ::deep h2 {
+  margin-bottom: 0.25rem;
+}
+
+.legal-page ::deep .legal-list {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.legal-page ::deep .legal-list li {
+  margin-bottom: 0.25rem;
+}
+
+/* Routes' FocusOnNavigate moves focus to the h1 for screen readers; the ring adds nothing visually. */
+.legal-page ::deep h1:focus {
+  outline: none;
+}

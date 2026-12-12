@@ -1,0 +1,16 @@
+// Diagnostics — SignalR connection health as each browser reports it. "detail" is the exception
+// type for Reconnecting / Disconnected / LeaveFailed ("clean" for a deliberate disconnect).
+// A healthy game shows Connected once per player; Reconnecting without a matching Reconnected
+// means the player dropped.
+// Source: src/HotDice.Ui/Services/GameHubService.cs (Realtime.Connected / Reconnecting / Reconnected / Disconnected / LeaveFailed; GameId, PlayerId, detail)
+customEvents
+| where name startswith "Realtime."
+| extend GameId = tostring(customDimensions.GameId),
+         PlayerId = tostring(customDimensions.PlayerId),
+         Detail = tostring(customDimensions.detail)
+| summarize Events = count(),
+            Games = dcount(GameId),
+            Players = dcount(strcat(GameId, "-", PlayerId)),
+            LastSeen = max(timestamp)
+        by name, Detail
+| order by name asc, Events desc

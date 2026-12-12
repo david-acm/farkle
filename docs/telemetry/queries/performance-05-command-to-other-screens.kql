@@ -1,0 +1,25 @@
+// Performance — how long a command takes to reach the OTHER players' screens (ms). Each SignalR
+// broadcast carries the originating command's trace id; the receiving browser stamps it on its
+// UI.Remote* event as causedByOperationId, which joins back to the command's server request.
+// The start is the server clock and the end is each browser's clock, so clock skew is included —
+// read the percentiles as a trend, not an exact figure.
+// Source: src/HotDice/Application/GameNotifier.cs (OriginatingTraceId sent with every broadcast)
+// Source: src/HotDice.Ui/Telemetry/UiTelemetryBehavior.cs (causedByOperationId on ICausedByBroadcast actions)
+// Source: src/HotDice.Ui/Features/Actions/Remote*.cs (RemotePlayerJoined, RemoteGameBegan, RemoteTableChanged, RemoteTurnChanged)
+let Commands = requests
+    | where client_Type != "Browser"
+    | where tostring(parse_url(url).Path) startswith "/api/games"
+    | summarize arg_min(timestamp, name) by operation_Id
+    | project operation_Id, CommandAt = timestamp, Command = name;
+customEvents
+| where name startswith "UI.Remote"
+| extend CausedBy = tostring(customDimensions.causedByOperationId)
+| where isnotempty(CausedBy)
+| join kind=inner Commands on $left.CausedBy == $right.operation_Id
+| extend LagMs = datetime_diff("millisecond", timestamp, CommandAt)
+| summarize ScreenUpdates = count(),
+            P50Ms = percentile(LagMs, 50),
+            P95Ms = percentile(LagMs, 95),
+            P99Ms = percentile(LagMs, 99)
+        by Command, ScreenUpdate = name
+| order by P95Ms desc

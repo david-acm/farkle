@@ -1,0 +1,32 @@
+// Performance — the game read (GET /api/games/{gameId}). The issue calls this "the
+// eventually-consistent GET"; since the move to Marten it reads the Inline GameState snapshot,
+// which is written in the same transaction as the events, so it is read-your-own-writes. What is
+// left to watch is its latency and how often it misses (404 = unknown game code).
+// Source: src/HotDice/Features/GetGame/GetGameEndpoint.cs ([WolverineGet("/api/games/{gameId:int}")])
+// Source: src/HotDice/CritterStackServiceExtensions.cs (Snapshot<GameState>(SnapshotLifecycle.Inline))
+let GameRequests = requests
+    | where client_Type != "Browser"
+    | extend Path = tostring(parse_url(url).Path), Method = tostring(split(name, " ")[0])
+    | where Path startswith "/api/games"
+    | extend GameId = extract(@"^/api/games/(\d+)", 1, Path),
+             Seat = extract(@"^/api/games/\d+/players/(\d+)/", 1, Path)
+    | extend Command = case(
+        Method == "POST" and Path matches regex @"^/api/games/?$", "StartGame",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/players/?$", "JoinPlayer",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/start/?$", "BeginGame",
+        Method == "POST" and Path endswith "/rolls", "RollDice",
+        Method == "POST" and Path endswith "/setasides", "SetDiceAside",
+        Method == "POST" and Path endswith "/putbacks", "ReturnDice",
+        Method == "POST" and Path endswith "/keeps", "KeepDice",
+        Method == "POST" and Path endswith "/turns", "PassTurn",
+        Method == "GET" and Path matches regex @"^/api/games/\d+/?$", "GetGame",
+        "Other");
+GameRequests
+| where Command == "GetGame"
+| summarize Reads = count(),
+            NotFound = countif(resultCode == "404"),
+            P50Ms = round(percentile(duration, 50), 1),
+            P95Ms = round(percentile(duration, 95), 1),
+            P99Ms = round(percentile(duration, 99), 1)
+        by bin(timestamp, 1h)
+| order by timestamp asc

@@ -1,0 +1,53 @@
+@inherits BunitContext
+@using MudBlazor.Services
+@using HotDice.Ui.Pages.Legal
+
+@code {
+  // OwnerValue renders a fact only the owner can supply (entity name, contact, jurisdiction, …):
+  // the value once it is filled in, and an unmistakable placeholder until then.
+
+  private void SetUp()
+  {
+    JSInterop.Mode = JSRuntimeMode.Loose;
+    Services.AddMudServices();
+  }
+
+  [Fact]
+  public void RenderAFlaggedPlaceholder_WhenTheValueIsMissing()
+  {
+    SetUp();
+
+    var cut = Render<OwnerValue>(p => p
+      .Add(v => v.Value, null)
+      .Add(v => v.Label, "contact email"));
+
+    var placeholder = cut.Find("[data-testid='owner-placeholder']");
+    placeholder.TextContent.Should().Contain("contact email").And.Contain("owner");
+  }
+
+  [Fact]
+  public void RenderTheValue_WhenItIsFilledIn()
+  {
+    SetUp();
+
+    var cut = Render<OwnerValue>(p => p
+      .Add(v => v.Value, "Example Games Ltd")
+      .Add(v => v.Label, "legal entity name"));
+
+    cut.Markup.Should().Contain("Example Games Ltd");
+    cut.FindAll("[data-testid='owner-placeholder']").Should().BeEmpty();
+  }
+
+  [Fact]
+  public void RenderAnEmailAsAMailtoLink()
+  {
+    SetUp();
+
+    var cut = Render<OwnerValue>(p => p
+      .Add(v => v.Value, "help@example.com")
+      .Add(v => v.Label, "contact email")
+      .Add(v => v.IsEmail, true));
+
+    cut.Find("a[href='mailto:help@example.com']").TextContent.Should().Be("help@example.com");
+  }
+}
