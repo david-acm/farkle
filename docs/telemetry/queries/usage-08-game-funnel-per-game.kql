@@ -1,0 +1,27 @@
+// Usage — the funnel of each game (#242): created → players joined → began → completed, or
+// abandoned. Built from the committed domain events. "abandoned" is a recorded PlayerAbandoned
+// (when the abandon-a-game feature emits it); "abandoned (idle)" is a game in play with no event
+// for IdleAfter — players dropped mid-game and never came back.
+// Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
+// Source: src/HotDice/Application/GameTelemetryHandler.cs (one event per committed domain event)
+// Source: src/HotDice/Domain/GameAggregate/GameEvents.cs (GameStarted, PlayerJoined, GamePlayStarted, GameWon)
+let IdleAfter = 30m;
+customEvents
+| where name startswith "HotDice."
+| extend GameId = tostring(customDimensions.GameId)
+| summarize Created = countif(name == "HotDice.GameStarted") > 0,
+            Players = dcountif(tostring(customDimensions.PlayerId), name == "HotDice.PlayerJoined"),
+            Began = countif(name == "HotDice.GamePlayStarted") > 0,
+            Won = countif(name == "HotDice.GameWon") > 0,
+            AbandonRecorded = countif(name == "HotDice.PlayerAbandoned") > 0,
+            FirstEvent = min(timestamp),
+            LastEvent = max(timestamp)
+        by GameId
+| extend Outcome = case(Won, "completed",
+                        AbandonRecorded, "abandoned",
+                        Began and LastEvent < ago(IdleAfter), "abandoned (idle)",
+                        Began, "in play",
+                        Players > 0, "lobby",
+                        "created"),
+         DurationMinutes = round((LastEvent - FirstEvent) / 1m, 1)
+| order by FirstEvent desc

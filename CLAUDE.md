@@ -486,13 +486,13 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge \
 
 ## Important Implementation Notes
 
-### Observability / Telemetry (#33, #216, #305)
+### Observability / Telemetry (#33, #216, #305, #242)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
 2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. Domain-event logs (from `GameTelemetryHandler`, tagged `EventType`) are promoted to AI **`customEvents`** by `DomainEventLogProcessor`.
 3. **Browser/UI** — the AI JavaScript SDK is rendered into `src/WebApp/Components/App.razor` when the connection string is present.
 
-`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications; the pure `GameTelemetry.Log` shape is unit-tested. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications: `SliceOutcome` stamps each with the stream versions the command appended (`GameState.Version`), and the handler re-reads exactly those events and logs them through the pure, unit-tested `GameTelemetry.Log`; a rejected command cascades `CommandRejected` and is logged under its rule name (#242). The real-time client signals (skew-corrected broadcast latency, connection health, resync recovery) and their saved queries are in [`docs/telemetry/realtime-signals.md`](docs/telemetry/realtime-signals.md). **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
 
 ### Critter Stack registration (`AddHotDiceCritterStack`)
 `src/HotDice/CritterStackServiceExtensions.cs` wires the stack:
