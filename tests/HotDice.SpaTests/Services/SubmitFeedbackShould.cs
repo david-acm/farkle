@@ -24,7 +24,7 @@ public class SubmitFeedbackShould
 
     var sut = new FeedbackService(mock.ToHotDiceApiClient(), js.Object, Mock.Of<ILogger<FeedbackService>>());
 
-    await sut.SubmitFeedbackAsync("it rolls badly", "down", gameId: 4242, route: "/game/4242");
+    await sut.SubmitFeedbackAsync("it rolls badly", "down", new FeedbackContext(4242, 2, "Keeping", "/games/4242"));
 
     mock.VerifyNoOutstandingExpectation();
     // Nothing was minted, so nothing was written back.
@@ -43,10 +43,35 @@ public class SubmitFeedbackShould
 
     var sut = new FeedbackService(mock.ToHotDiceApiClient(), js.Object, Mock.Of<ILogger<FeedbackService>>());
 
-    await sut.SubmitFeedbackAsync("nice dice", "up", gameId: null, route: "/");
+    await sut.SubmitFeedbackAsync("nice dice", "up", new FeedbackContext(null, null, null, "/"));
 
     js.Verify(r => r.InvokeAsync<Microsoft.JSInterop.Infrastructure.IJSVoidResult>(
         "localStorage.setItem", It.IsAny<object?[]>()), Times.Once);
+    mock.VerifyNoOutstandingExpectation();
+  }
+
+  [Fact]
+  public async Task SendTheWholeContextToTheApi()
+  {
+    // The auto-context (game, seat, stage, route) must actually reach the wire — the triage view
+    // is only as good as what the client posts.
+    var mock = GetMockHttpClient();
+    mock.Expect(HttpMethod.Post, "http://localhost/api/feedback")
+        .WithPartialContent("\"gameId\":4242")
+        .WithPartialContent("\"playerId\":2")
+        .WithPartialContent("\"stage\":\"Keeping\"")
+        .WithPartialContent("\"route\":\"/games/4242\"")
+        .WithPartialContent("\"sentiment\":\"Down\"")
+        .RespondJson(new { });
+
+    var js = new Mock<IJSRuntime>();
+    js.Setup(r => r.InvokeAsync<string?>("localStorage.getItem", It.IsAny<object?[]>()))
+      .ReturnsAsync("existing-session");
+
+    var sut = new FeedbackService(mock.ToHotDiceApiClient(), js.Object, Mock.Of<ILogger<FeedbackService>>());
+
+    await sut.SubmitFeedbackAsync("Keep is greyed out", "Down", new FeedbackContext(4242, 2, "Keeping", "/games/4242"));
+
     mock.VerifyNoOutstandingExpectation();
   }
 }

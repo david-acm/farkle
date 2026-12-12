@@ -1,0 +1,8 @@
+// Usage — pages viewed in the browser. The game route is collapsed to /games/{id} so every game
+// lands on one row. The App Insights JavaScript SDK records the initial load and then one view per
+// Blazor enhanced navigation.
+// Source: src/WebApp/Components/App.razor (ai.trackPageView() on load and on "enhancednavigationend")
+pageViews
+| extend Route = replace_regex(tostring(parse_url(url).Path), @"^/games/\d+", "/games/{id}")
+| summarize Views = count(), Sessions = dcount(session_Id), Users = dcount(user_Id) by Route
+| order by Views desc

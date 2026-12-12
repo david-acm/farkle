@@ -1,0 +1,15 @@
+// Performance — API latency as the browser experiences it (ms): the fetch calls the App Insights
+// JavaScript SDK records as dependencies. Compare with performance-01 to see how much of the
+// wait is network rather than server. Game ids are collapsed so each endpoint is one row.
+// Source: src/WebApp/Components/App.razor (the App Insights JavaScript SDK auto-tracks fetch/XHR)
+dependencies
+| where client_Type == "Browser"
+| where name contains "/api/"
+| extend Call = replace_regex(replace_regex(name, @"/games/\d+", "/games/{gameId}"), @"/players/\d+", "/players/{playerId}")
+| summarize Calls = count(),
+            Failures = countif(tobool(success) == false),
+            P50Ms = round(percentile(duration, 50), 1),
+            P95Ms = round(percentile(duration, 95), 1),
+            P99Ms = round(percentile(duration, 99), 1)
+        by Call
+| order by P95Ms desc

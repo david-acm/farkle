@@ -30,6 +30,13 @@ The codebase prioritizes architectural patterns and test-driven development:
 > **The game UI lives in `src/HotDice.Ui`** (a Razor Class Library, namespaces `HotDice.Ui.*`) and is
 > shared by the WASM site and the MAUI shell; `WebApp.Client` is now only the WASM entry point and
 > contributes no types — architecture rules therefore guard `HotDice.Ui`, not it.
+> **Store publishing (#341):** console-side work is runbooks, not tribal knowledge — start at
+> [`docs/store-readiness.md`](docs/store-readiness.md) (order, secret names, owner sign-off record; all
+> docs are indexed in [`docs/README.md`](docs/README.md)). Listing text and the asset manifest are
+> versioned in [`assets/`](assets/README.md) and checked by `bash tests/scripts/store-assets.test.sh`.
+> The data-safety / rating / privacy answers are **legal declarations**: drafts live in the runbooks,
+> only the owner submits them, and a change to what the app sends off-device must update the data
+> inventory in [`docs/privacy-policy-and-support.md`](docs/privacy-policy-and-support.md) first.
 > **The shell is deliberately not in `HotDice.sln`** (a solution-wide build on a runner without the MAUI
 > workloads would fail); it has its own `CI - Mobile Shell` workflow.
 
@@ -60,13 +67,13 @@ src/
 ├── HotDice/                      # Core: shared aggregate kernel + vertical slices (framework-embracing)
 │   ├── Features/                  # ONE FOLDER PER SLICE — command handled by the endpoint, pure decider
 │   │   ├── StartGame/  JoinPlayer/  BeginGame/  RollDice/  KeepDice/
-│   │   ├── SetDiceAside/  ReturnDice/  PassTurn/  GetGame/  Feedback/
+│   │   ├── SetDiceAside/  ReturnDice/  PassTurn/  AbandonGame/  GetGame/  GetGameHistory/  Feedback/
 │   │   │                          #   each: <Command>Decider.cs (pure) + <Command>Endpoint.cs (Wolverine.HTTP)
 │   │   ├── Responses/             # GameState→DTO mappers (GameStateMapper/LobbyMapper/PassTurnMapper)
-│   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged)
+│   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged, PlayerAbandoned)
 │   ├── Domain/GameAggregate/      # SHARED KERNEL: GameState (Marten snapshot), GameEvents (V1/V2),
 │   │                              #   Command, GameValidator, value objects (DieValue, GameId, Score, Player)
-│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetryHandler, feedback
+│   ├── Application/               # GameCreator, GameNotifier (pushes via IHubContext), GameBroadcastHandler, GameTelemetry (log shape only), feedback
 │   ├── Realtime/                  # GameHub — the SignalR hub lives in the core; GameNotifier broadcasts to it directly (ADR 0005)
 │   ├── CritterStackServiceExtensions.cs   # AddHotDiceCritterStack (AddMarten + IntegrateWithWolverine + AddWolverine)
 │   └── HotDiceModuleServiceExtensions.cs   # domain/application DI (IGameCreator, IRandom, GameNotifier, …)
@@ -87,7 +94,8 @@ src/
 └── Blazor.Dice/                   # Reusable CSS-3D dice component (RCL)
 
 infra/                             # Azure Bicep IaC (AVM) — main.bicep + modules + env/*.bicepparam
-└── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+├── modules/workload.bicep         # Container Apps env, WebApp app, Postgres, Key Vault, ACR, budget
+└── modules/telemetry-workbook.bicep  # Azure Monitor Workbook over the saved KQL in docs/telemetry/queries (#224)
 
 tests/
 ├── HotDice.Tests/                  # Domain unit + pure decider tests (Features/<Command>/*DeciderShould)
@@ -149,7 +157,7 @@ schema — add a new `V2` record.**
 ### Real-time multiplayer (SignalR via the outbox)
 
 ```
-Features/GameNotifications.cs            # LobbyChanged, GameBegan, DiceRolled, TableChanged, TurnChanged
+Features/GameNotifications.cs            # LobbyChanged, GameBegan, DiceRolled, TableChanged, TurnChanged, PlayerAbandoned
   → Application/GameBroadcastHandler.cs  # Wolverine Handle(...) per notification (runs after commit)
   → Application/GameNotifier.cs          # reloads the fresh GameState via IQuerySession, then pushes it
   → IHubContext<GameHub> → SignalR group "game-{id}"   # GameHub is in HotDice/Realtime/ (core); no port (ADR 0005)
@@ -165,7 +173,7 @@ The client (`GameHubService`) listens and dispatches a BlazorState action so oth
 
 ### Commands (one per slice)
 `StartGameCommand`, `JoinPlayerCommand`, `BeginGameCommand`, `RollDiceCommand`, `KeepDiceCommand`,
-`SetDiceAsideCommand`, `ReturnDiceCommand`, `PassTurnCommand`. Each lives **in its own slice**
+`SetDiceAsideCommand`, `ReturnDiceCommand`, `PassTurnCommand`, `AbandonGameCommand`. Each lives **in its own slice**
 (`Features/<Command>/<Command>Command.cs`) next to the decider and endpoint that use it — a command is
 one slice's write-side input, not shared kernel. Value objects the commands are built from (`GameId`,
 `PlayerId`, `DieValue`) stay in `Domain/GameAggregate/`.
@@ -184,6 +192,7 @@ members at the end — never reorder or renumber.**
 4. `SetDiceAside` / `ReturnDice` → move scoring dice between zones (local selection)
 5. `KeepDice` → lock the set-aside dice into the hand, update the turn score
 6. `PassTurn` → bank the score, rotate to the next player. Reaching the winning score (`WinningScore`) → `GameWon` (stage → Finished)
+7. `AbandonGame` (any seated player, only while the game is in play — #392) → `PlayerAbandoned`: the player leaves the rotation and the scoreboard (they stay on record in `GameState.AbandonedPlayers`, and their banked points stay in `ScoreTable`). If it was their turn, the unfinished turn is discarded and the next player starts a fresh one. In a two-player game the decider follows it with `GameWon` for the opponent; a solo player leaving closes the game with no winner. Rejected in the lobby and after the game is finished (`GameNotInPlay`) and for anyone not seated (`PlayerNotInGame`)
 
 ### Scoring
 Scoring lives in the pure **`HotDice.SharedKernel/Scoring/ScoreCalculator.cs`** (shared by the server
@@ -220,7 +229,9 @@ hosted via `app.MapWolverineEndpoints(...)`. Mutating endpoints take
 | ReturnDice | `/api/games/{gameId}/players/{playerId}/putbacks` | → `TableChanged` |
 | KeepDice | `/api/games/{gameId}/players/{playerId}/keeps` | `KeepDiceResponse` → `TableChanged` |
 | PassTurn | `/api/games/{gameId}/players/{playerId}/turns` | `PassTurnResponse` → `TurnChanged` |
+| AbandonGame | `/api/games/{gameId}/players/{playerId}/abandon` | `PlayerAbandonedResponse` → `PlayerAbandoned` |
 | GetGame | `GET /api/games/{gameId}` | `GameStateResponse` (reads the snapshot; no decider) |
+| GetGameHistory | `GET /api/games/history?page=&pageSize=&player=` | `GameHistoryResponse` (paginated finished games from the `GameSummary` projection; no decider) |
 | Feedback | `/api/feedback` | `SubmitFeedbackResponse` (append-only; no decider) |
 
 `PassTurnResponse` carries the full scoreboard (`PlayerScore[]`) + optional winner. All DTOs live in
@@ -252,6 +263,8 @@ WASM uses **BlazorState** (a Redux/MediatR-like pattern). `GameState` (`src/WebA
 | `PassTurn` | Passes the turn locally (API call), updates scoreboard/winner |
 | `RemoteTurnChanged` | Applies a turn change received via SignalR `OnTurnChanged` |
 | `LeaveGame` | Resets game state |
+| `AbandonGame` | Tells the API the player abandons the game, then resets game state (a failed call leaves the store as it was — BlazorState rolls back and does not rethrow) |
+| `RemotePlayerAbandoned` | Applies a departure received via SignalR `OnPlayerAbandoned` (scoreboard, turn, winner) |
 | `ToggleErrorModal` | Shows/hides the error modal |
 
 Registered via `services.AddBlazorState(...)` in `ClientServiceExtensions.RegisterClientServices`.
@@ -262,7 +275,7 @@ Registered via `services.AddBlazorState(...)` in `ClientServiceExtensions.Regist
 - **`IRotationCalculator` / `RotationCalculator`** — maps a `DieValue` to CSS 3D rotation angles `(x, y, z)` for rendering a die face (optional random spin). Registered as a singleton.
 
 ### Components (`src/WebApp.Client/Pages/Game/Components/`)
-`Game.razor` (route `/games/{gameId:int}`) composes: **Scoreboard** (compact MudSimpleTable, leader highlight, winner banner), **GameDiceTray** — a thin state binding over the reusable **`Blazor.Dice.DiceTray`** (a *tap-to-select* grid: tapping a die toggles it between rolled and set-aside; the library owns the selected visual), each die a **Die** (CSS 3D die using `IRotationCalculator`), **SelectionScore** (live score of the current set-aside selection), **TurnStatus**, **RollDiceButton**, **KeepButton**, **PassTurnButton**, **TurnScore**, **GameTitle**, and the reusable **AppButton**. `Features/Actions/Components/ErrorModal.razor` renders domain errors.
+`Game.razor` (route `/games/{gameId:int}`) composes: **Scoreboard** (compact MudSimpleTable, leader highlight, winner banner), **GameDiceTray** — a thin state binding over the reusable **`Blazor.Dice.DiceTray`** (a *tap-to-select* grid: tapping a die toggles it between rolled and set-aside; the library owns the selected visual), each die a **Die** (CSS 3D die using `IRotationCalculator`), **SelectionScore** (live score of the current set-aside selection), **TurnStatus**, **RollDiceButton**, **KeepButton**, **PassTurnButton**, **AbandonGameButton** (inline two-step confirmation, #392), **TurnScore**, **GameTitle**, and the reusable **AppButton**. `Features/Actions/Components/ErrorModal.razor` renders domain errors.
 
 ### Game-screen UI conventions & gotchas
 
@@ -272,6 +285,7 @@ These were established/learned while polishing the in-game screen (issue #97) an
 - **MudBlazor + component-scoped CSS needs `::deep`.** Blazor scoped `.razor.css` only decorates elements the component renders *directly* — it does **not** reach into child components, so a bare `.mud-button-root` rule silently does nothing against `MudGrid` / `MudButton`. Wrap the MudBlazor markup in a plain element you own (e.g. `<div class="dice-area">`) and target descendants with `::deep` (`.dice-area ::deep .mud-button-root { … }`). Prefer scoped classes / MudBlazor props over inline styles.
 - **Dice rendering.** `Die` sizes itself from a `--die-size` custom property; override it on a wrapper (closer than the Die's own `:root`) to resize per breakpoint, and reserve a slot wider than the box (the tilted 3D die overshoots it). On mobile the dice are smaller, laid out **two rows of three** (set the ⅓ width on the `.dice-tray-die` wrapper, not the inner slot), and the `.die.solid` depth body is hidden (it shows as a grey slab at small sizes). Pip margins must scale with `--die-size` (not `vh`) or they overflow the face.
 - **Tap-to-select dice tray (#196).** The in-play dice are a single grid (`Blazor.Dice.DiceTray`); tapping a die toggles its `.selected` state (a scale transform + selected face), which replaced the old drag-and-drop "Rolled"/"SetAside" drop zones. The tray is presentational and owns the selected visual; `GameDiceTray` maps a tap to the `SetDiceAside` BlazorState action, and `SelectionScore` shows the live score of the current selection. Binding is guarded by `tests/HotDice.SpaTests/Components/DiceTray/BindingShould.razor`. (On touch this is already native — no HTML5 drag-and-drop, which matters for a future MAUI/mobile port; see [`docs/mobile-strategy.md`](docs/mobile-strategy.md).)
+- **Feedback icon lives top-right (#277).** The global `FeedbackWidget` (in `MainLayout`, so on every screen) floats over the empty right end of the app bar — *not* bottom-right, where it sat on top of **Pass Turn**. The storyboard asserts at every in-game frame that it covers no turn action and adds no scroll. Rage-click detection is Blazor-native (`RageClickBoundary` → the pure, `TimeProvider`-driven `RageClickDetector`): no script helper, so it behaves the same in the mobile WebView.
 - **Button labels are load-bearing.** The E2E and storyboard tests click by visible text (`button:has-text('Roll' | 'Keep' | 'Pass Turn')`); *set-aside is a tap on a die, not a button*. **Do not rename** these labels — restyle instead (e.g. equalize heights by stretching each button to fill its grid cell; shrink the mobile font to control wrapping).
 - **Contrast.** Yellow is the primary colour; set `PrimaryContrastText` (dark) in the theme so text/icons on filled yellow buttons stay legible. Yellow used as *text* on dark backgrounds (titles, scores, game code) is unaffected.
 
@@ -375,7 +389,8 @@ Builds + lints the Bicep + PSRule, credential-free. This is the gate for infra c
 
 ### Mobile shell (HotDice) — compile gate + signed device builds
 - **`CI - Mobile Shell` (`mobile-shell.yml`)** — PR compile gate. Builds `HotDice.Shell` for the Android head on Linux (installs `maui-android`), **no signing, no device**. The shell is deliberately not in `HotDice.sln`, so it's built on its own here.
-- **`CD - Mobile Device Builds` (`mobile-build.yml`, #338)** — on merge to `main`, produces signed store-ready **`.aab`** (Android/Linux) and **`.ipa`** (iOS/macOS) via the reusable `mobile-android-build.yml` / `mobile-ios-build.yml` (`workflow_call`) + the `setup-maui` composite action. Version is Play-safe monotonic from `.github/scripts/mobile-version.sh` (`version_code = github.run_number`, guarded against the 2.1e9 ceiling; tested by `tests/scripts/mobile-version.test.sh`). Signing material is base64 **repository secrets** decoded at build time (never in the repo) — encode/rotate runbook: [`docs/mobile-signing-secrets.md`](docs/mobile-signing-secrets.md). Until those secrets exist each job builds **unsigned** with a warning, so the gate is provable from day one. Store upload is #340.
+- **`CD - Mobile Device Builds` (`mobile-build.yml`, #338)** — on merge to `main`, produces signed store-ready **`.aab`** (Android/Linux) and **`.ipa`** (iOS/macOS) via the reusable `mobile-android-build.yml` / `mobile-ios-build.yml` (`workflow_call`) + the `setup-maui` composite action. Version is Play-safe monotonic from `.github/scripts/mobile-version.sh` (`version_code = github.run_number`, guarded against the 2.1e9 ceiling; tested by `tests/scripts/mobile-version.test.sh`). Signing material is base64 **repository secrets** decoded at build time (never in the repo) — encode/rotate runbook: [`docs/mobile-signing-secrets.md`](docs/mobile-signing-secrets.md). Until those secrets exist each job builds **unsigned** with a warning, so the gate is provable from day one. Store upload is `CD - Mobile Store Release` (below).
+- **`CD - Mobile Store Release` (`mobile-release.yml`, #340)** — on a green `CD - Mobile Device Builds` run of `main` (or dispatched with a build run id), uploads the signed `.ipa` to **TestFlight** (`xcrun altool` + App Store Connect API key) and the `.aab` to the **Google Play internal track** (Android Publisher API via keyless Workload Identity Federation), each job behind its own **required-reviewer environment** (`testflight`, `google-play-internal`). With no store variables set, or an unsigned / debug-signed build, each store **skips with a notice** and uploads nothing. Logic in `.github/scripts/mobile-release-*.sh`, `play-upload.sh`, `testflight-upload.sh`, tested store-free by `tests/scripts/mobile-release.test.sh` (`CI - Mobile Scripts`). Runbook, configuration names and the owner's checklist: [`docs/mobile-store-release.md`](docs/mobile-store-release.md).
 - **`CI - Mobile Device UI` (`mobile-device-uitest.yml`, #339)** — per-PR on-device UI happy path on **both platforms**. A fast device-free preflight (`HotDice.Client.Tests` + the gate's own script tests) gates two reusable jobs: `mobile-device-android.yml` (KVM-accelerated emulator via `reactivecircus/android-emulator-runner`, `google_apis` image, AVD snapshot cached) and `mobile-device-ios.yml` (a simulator on the `xcode-27` runner, Postgres from Homebrew, app built with `-p:HotDiceDeviceTest=true` so Appium can attach to the `WKWebView`). Each installs the built app, starts Appium and runs `HotDice.DeviceTests` via `tests/scripts/device-happy-path.sh`; the publisher upserts one PR comment (marker `<!-- device-uitest-report -->`, a row per platform) linking the Pages page with both recordings. **Non-blocking** (`blocking: false` → `continue-on-error`); the flip to required is setting `blocking: true` on both jobs, once both platforms have been green across a week of real PRs (#339). Driver decision: [ADR 0011](docs/decisions/0011-mobile-ui-test-driver.md); runbook: [`docs/mobile-device-testing.md`](docs/mobile-device-testing.md).
 - **`CI - Mobile Device Nightly` (`mobile-device-nightly.yml`, #339)** — the breadth matrix, on a daily cron (and on a PR when the `run-device-nightly` label is applied): the same two reusable jobs across Android older/newest OS, tablet and low-end profiles and iOS oldest-installed-runtime, iPad and entry-level iPhone. Reports **separately** from the PR gate — its own run status and summary, never a PR comment — and here a failed cell fails the run.
 - **iOS toolchain gotcha:** the .NET iOS SDK builds only with the Xcode whose major.minor matches its own, and both the floating workload and a runner image's default Xcode drift. iOS jobs therefore run on `xcode-27`, and `setup-maui` selects the Xcode the installed workload asks for (`.github/scripts/select-xcode.sh`). An app built with the iOS 27 SDK must also use the UIKit scene lifecycle (`Platforms/iOS/SceneDelegate.cs` + `UIApplicationSceneManifest`).
@@ -488,13 +503,24 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge \
 
 ## Important Implementation Notes
 
+### Privacy policy and support pages (Refs #341)
+`/privacy` and `/support` (`src/HotDice.Ui/Pages/Legal/`) are the public URLs the app-store listings
+point at. The policy is written from what the code actually collects, so **any change to what the app
+collects, stores, logs, or sends to a third party (telemetry, cookies/storage keys, fonts, CDNs) must
+update `PrivacyPolicy.razor` in the same PR** — and the store data-safety answers with it. Facts only
+the owner can supply (operator, contact email, jurisdiction, region, retention, audience, effective
+date) live in `OwnerDetails.cs`; while any is `null` the page shows highlighted placeholders and a
+draft notice. These pages may scroll vertically (the no-scroll rule is for game screens).
+
 ### Observability / Telemetry (#33, #216, #305)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
-2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. Domain-event logs (from `GameTelemetryHandler`, tagged `EventType`) are promoted to AI **`customEvents`** by `DomainEventLogProcessor`.
+2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. `DomainEventLogProcessor` promotes any log record tagged `EventType` to an AI **`customEvents`** row named `HotDice.<EventType>` — but **nothing emits those records today**: the Eventuous `GameTelemetryHandler` was removed and not re-wired (ADR 0004, "Domain-event telemetry deferred").
 3. **Browser/UI** — the AI JavaScript SDK is rendered into `src/WebApp/Components/App.razor` when the connection string is present.
 
-`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications; the pure `GameTelemetry.Log` shape is unit-tested. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+The pure `GameTelemetry.Log` shape (`src/HotDice/Application/`) is kept and unit-tested for that re-wiring. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+
+**Reading it (#224):** the saved usage / diagnostics / performance KQL lives in [`docs/telemetry/`](docs/telemetry/README.md) and is provisioned as the *HotDice telemetry* Azure Monitor Workbook by `infra/modules/telemetry-workbook.bicep`, which loads those same `.kql` files. The catalogue lists every emitted signal with its source file and the known gaps. `tests/scripts/telemetry-queries.test.sh` keeps queries, catalogue and workbook in step.
 
 ### Critter Stack registration (`AddHotDiceCritterStack`)
 `src/HotDice/CritterStackServiceExtensions.cs` wires the stack:
@@ -514,7 +540,11 @@ services.AddWolverine(opts =>
   if (lightweight) opts.Durability.Mode = DurabilityMode.MediatorOnly;   // NSwag: boot without a live DB
 });
 ```
-`GameState` is an **`Inline`** snapshot (read-your-own-writes) — there is **no async daemon**. New domain
+`GameState` is an **`Inline`** snapshot (read-your-own-writes) — there is **no async daemon**. The
+game-history read model (`Features/GetGameHistory/GameSummaryProjection`, #391) is also `Inline`: it folds
+each stream through `GameState.Fold` plus event timestamps, and a game counts as finished when it reaches
+`GameStage.Finished`. Streams stored before a projection existed are back-filled with
+`dotnet run --project src/WebApp -- projections rebuild`. New domain
 services go in `HotDiceModuleServiceExtensions` (`IGameCreator`, `IRandom`, `GameNotifier`, `IFeedbackWriter`);
 `SetUpHotDiceModule()` is now a no-op (the Eventuous `TypeMap` bootstrap is gone).
 

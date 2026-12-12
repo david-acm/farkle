@@ -6,6 +6,8 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
+@* #277 — rage-click detection wraps the whole page shell, so it covers every screen. *@
+<RageClickBoundary OnRageBurst="OnRageBurst">
 <MudLayout>
     <MudAppBar Elevation="1">
         <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" aria-label="Toggle navigation menu" OnClick="@((e) => DrawerToggle())" />
@@ -23,12 +25,17 @@
         @Body
     </MudMainContent>
 </MudLayout>
+</RageClickBoundary>
 
-@* #277 — global feedback widget: floating icon on every page (position: fixed, no scroll). *@
-<FeedbackWidget />
+@* #277 — global feedback widget: floating icon on every page (position: fixed, no scroll). Kept
+   outside the boundary so using the feedback form never counts as a rage burst. *@
+<FeedbackWidget @ref="_feedback" />
 
 @code {
     private bool _drawerOpen = true;
+    private FeedbackWidget? _feedback;
+
+    private Task OnRageBurst(int clickCount) => _feedback?.OnRageBurst(clickCount) ?? Task.CompletedTask;
 
     private void DrawerToggle()
     {

@@ -1,0 +1,179 @@
+@inherits GameBunitContext
+@using Microsoft.AspNetCore.Components
+@using Moq
+@using HotDice.Ui.Pages.Game
+@using HotDice.Ui.Pages.Game.Components
+@using static HotDice.Contracts.HttpResponses
+
+@code {
+  // #392 — the "Abandon Game" control on the in-play screen: a two-step confirmation that tells the
+  // server, forgets the browser session and returns the player to the landing page; and the
+  // PlayerAbandoned hub push that updates everyone who stayed.
+
+  private const int GameId = 123_456;
+
+  private static readonly LobbyPlayer[] Table = [new(1, "Alice"), new(2, "Bob"), new(3, "Cara")];
+
+  // Renders /games/123456 with `me` seated at a three-player table that is already in play.
+  private IRenderedComponent<Game> RenderInPlay(int me = 2)
+  {
+    Services.GetRequiredService<NavigationManager>().NavigateTo($"games/{GameId}");
+    Mock.Get(GameService)
+      .Setup(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()))
+      .ReturnsAsync(new JoinPlayerResponse(me, 1, 1, "Rolling", Table));
+    var cut = Render<Game>(p => p.Add(g => g.ParameterGameId, GameId));
+    cut.Find("[placeholder='Your name']").Input(Table[me - 1].Name);
+    cut.FindAll("button").First(b => b.TextContent.Contains("Join")).Click();
+    return cut;
+  }
+
+  private static PlayerAbandonedResponse Left(int playerId, int currentPlayerId, WinnerResponse? winner = null) =>
+    new(
+      GameId:          GameId,
+      PlayerId:        playerId,
+      PlayerName:      Table[playerId - 1].Name,
+      Stage:           winner is null ? "Rolling" : "Finished",
+      CurrentPlayerId: currentPlayerId,
+      Scoreboard:      Table.Where(p => p.PlayerId != playerId).Select(p => new PlayerScore(p.PlayerId, p.Name, 0)).ToArray(),
+      Winner:          winner,
+      TurnNumber:      1);
+
+  private string CurrentPath =>
+    new Uri(Services.GetRequiredService<NavigationManager>().Uri).AbsolutePath;
+
+  [Fact]
+  public void OfferAbandonGameWhileTheGameIsInPlay()
+  {
+    var cut = RenderInPlay();
+
+    cut.Find("[data-testid='abandon-game-button']").TextContent.Should().Contain("Abandon Game");
+    cut.FindAll("[data-testid='abandon-game-confirm']").Should().BeEmpty("nothing is asked until the player taps it");
+  }
+
+  [Fact]
+  public void NotOfferAbandonGameInTheLobby()
+  {
+    var cut = Render<Game>();
+    JoinLobby(cut, "Bob", assignedPlayerId: 2, hostPlayerId: 1, roster: Table);
+
+    cut.FindAll("[data-testid='abandon-game-button']").Should().BeEmpty("abandoning is a mid-game action");
+  }
+
+  [Fact]
+  public void AskForConfirmationBeforeAbandoning()
+  {
+    var cut = RenderInPlay();
+
+    cut.Find("[data-testid='abandon-game-button']").Click();
+
+    cut.Find("[data-testid='abandon-game-prompt']").TextContent.Should().Contain("Abandon this game?");
+    cut.Find("[data-testid='abandon-game-confirm']").Should().NotBeNull();
+    cut.Find("[data-testid='abandon-game-cancel']").Should().NotBeNull();
+    Mock.Get(GameService).Verify(s => s.AbandonGameAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+  }
+
+  [Fact]
+  public void StayInTheGameWhenThePlayerCancels()
+  {
+    var cut = RenderInPlay();
+    cut.Find("[data-testid='abandon-game-button']").Click();
+
+    cut.Find("[data-testid='abandon-game-cancel']").Click();
+
+    cut.Find("[data-testid='abandon-game-button']").Should().NotBeNull("the prompt collapses back to the button");
+    cut.FindAll("[data-testid='abandon-game-confirm']").Should().BeEmpty();
+    cut.FindComponents<RollDiceButton>().Should().ContainSingle("the player is still in the game");
+    Mock.Get(GameService).Verify(s => s.AbandonGameAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+    CurrentPath.Should().Be($"/games/{GameId}");
+  }
+
+  [Fact]
+  public async Task LeaveTheGameAndReturnToTheLandingPageWhenConfirmed()
+  {
+    var cut = RenderInPlay(me: 2);
+    cut.Find("[data-testid='abandon-game-button']").Click();
+
+    await cut.Find("[data-testid='abandon-game-confirm']").ClickAsync(new());
+
+    Mock.Get(GameService).Verify(s => s.AbandonGameAsync(GameId, 2), Times.Once);
+    // The stored browser session is forgotten, so a later visit cannot restore the departed seat.
+    JSInterop.Invocations["sessionStorage.removeItem"].Should().ContainSingle()
+      .Which.Arguments.Should().Equal($"farkle:game:{GameId}");
+    CurrentPath.Should().Be("/");
+  }
+
+  [Fact]
+  public async Task StayInTheGameAndSayWhy_WhenAbandoningFails()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.AbandonGameAsync(It.IsAny<int>(), It.IsAny<int>()))
+      .ThrowsAsync(new HttpRequestException("offline"));
+    var cut = RenderInPlay(me: 2);
+    cut.Find("[data-testid='abandon-game-button']").Click();
+
+    await cut.Find("[data-testid='abandon-game-confirm']").ClickAsync(new());
+
+    CurrentPath.Should().Be($"/games/{GameId}");
+    cut.FindComponents<RollDiceButton>().Should().ContainSingle("the player is still in the game");
+    JSInterop.Invocations["sessionStorage.removeItem"].Should().BeEmpty();
+    Services.GetRequiredService<ISnackbar>().ShownSnackbars
+      .Should().ContainSingle().Which.Severity.Should().Be(Severity.Error);
+  }
+
+  [Fact]
+  public async Task RemoveADepartedPlayerFromTheScoreboard_WhenTheHubReportsIt()
+  {
+    var cut = RenderInPlay(me: 1);
+    cut.Find("[data-testid='scoreboard']").TextContent.Should().Contain("Bob");
+
+    await cut.InvokeAsync(() => HubService.RaisePlayerAbandoned(Left(playerId: 2, currentPlayerId: 1)));
+
+    var scoreboard = cut.Find("[data-testid='scoreboard']").TextContent;
+    scoreboard.Should().NotContain("Bob");
+    scoreboard.Should().Contain("Alice").And.Contain("Cara");
+    Services.GetRequiredService<ISnackbar>().ShownSnackbars
+      .Should().ContainSingle().Which.Message.Should().Contain("Bob left the game");
+  }
+
+  [Fact]
+  public async Task KeepThePageAlive_WhenAnnouncingTheDepartureFails()
+  {
+    // The hub callback is fire-and-forget: a failure inside it must be contained (and logged), not
+    // take the game page down. The table update itself has already been applied by then.
+    var snackbar = new Mock<ISnackbar>();
+    snackbar.Setup(s => s.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()))
+      .Throws(new InvalidOperationException("no snackbar provider"));
+    Services.AddScoped<ISnackbar>(_ => snackbar.Object);
+    var cut = RenderInPlay(me: 1);
+
+    await cut.InvokeAsync(() => HubService.RaisePlayerAbandoned(Left(playerId: 2, currentPlayerId: 1)));
+
+    cut.Find("[data-testid='scoreboard']").TextContent.Should().NotContain("Bob");
+    cut.FindComponents<RollDiceButton>().Should().ContainSingle("the page is still rendering the game");
+  }
+
+  [Fact]
+  public async Task GiveMeTheTurn_WhenTheInTurnPlayerAbandons()
+  {
+    // Alice (1) is in turn; I am Bob (2), next in rotation.
+    var cut = RenderInPlay(me: 2);
+    cut.FindAll("[data-testid='my-turn-indicator']").Should().BeEmpty();
+
+    await cut.InvokeAsync(() => HubService.RaisePlayerAbandoned(Left(playerId: 1, currentPlayerId: 2)));
+
+    cut.Find("[data-testid='my-turn-indicator']").Should().NotBeNull();
+    cut.FindComponent<RollDiceButton>().Find("button").HasAttribute("disabled").Should().BeFalse();
+  }
+
+  [Fact]
+  public async Task ShowTheWinAndRetireTheAbandonButton_WhenTheLastOpponentLeaves()
+  {
+    var cut = RenderInPlay(me: 1);
+
+    await cut.InvokeAsync(() => HubService.RaisePlayerAbandoned(
+      Left(playerId: 2, currentPlayerId: 1, winner: new WinnerResponse(1, "Alice", 0))));
+
+    cut.Find("[data-testid='scoreboard']").TextContent.Should().Contain("Alice wins!");
+    cut.FindAll("[data-testid='abandon-game-button']").Should().BeEmpty("a finished game cannot be abandoned");
+  }
+}

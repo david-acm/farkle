@@ -8,6 +8,7 @@ namespace HotDice.E2eTests;
 /// immediately before each user interaction:
 ///
 ///   01-landing → 02-lobby → 03-roll → 04-select → 05-keep → 06-pass
+///     → 07-feedback-hint → 08-feedback-form   (#277: the global feedback icon, in-game)
 ///
 /// Frames are written to <c>test-results/storyboard/{step}-{viewport}.png</c> so they
 /// sort in interaction order and group by viewport. The backend is Marten + Wolverine on a
@@ -22,7 +23,8 @@ namespace HotDice.E2eTests;
 public class GameStoryboardShould(StoryboardFixture fixture)
 {
     private static readonly string[] Steps =
-        ["01-landing", "02-lobby", "03-roll", "04-select", "05-keep", "06-pass"];
+        ["01-landing", "02-lobby", "03-roll", "04-select", "05-keep", "06-pass",
+         "07-feedback-hint", "08-feedback-form"];
 
     private static string StoryboardDir =>
         Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
@@ -63,23 +65,46 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             await page.WaitForSelectorAsync("[data-testid='my-turn-indicator']", new() { Timeout = 15_000 });
 
             // 3. Roll — before rolling the dice.
+            await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "03-roll", viewport);
             await CaptureAsync(page, "03-roll", viewport);
             await page.ClickAsync("button:has-text('Roll')");
             await page.WaitForSelectorAsync(".die-container", new() { Timeout = 15_000 });
 
             // 4. Select — before tapping a scoring die to select it.
+            await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "04-select", viewport);
             await CaptureAsync(page, "04-select", viewport);
             await GameFlow.TapDieAsync(page, 0);
             await page.Locator(".dice-tray-die.selected").First
                 .WaitForAsync(new() { Timeout = 10_000 });
 
             // 5. Keep — before committing the selected dice.
+            await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "05-keep", viewport);
             await CaptureAsync(page, "05-keep", viewport);
             await page.ClickAsync("button:has-text('Keep')");
             await page.WaitForTimeoutAsync(300);
 
             // 6. Pass — before passing the turn.
+            await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "06-pass", viewport);
             await CaptureAsync(page, "06-pass", viewport);
+
+            // 7. Feedback hint (#277) — a rage burst pulses the icon and shows the prompt. The
+            // widget is position: fixed, so neither the icon nor the prompt may add any scroll
+            // or land on a turn action.
+            await GameFlow.RageClickAsync(page, "[data-testid='scoreboard']");
+            await page.WaitForSelectorAsync("[data-testid='feedback-hint']", new() { Timeout = 5_000 });
+            await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "07-feedback-hint", viewport);
+            (await GameFlow.IsFullyInViewportAsync(page, "[data-testid='feedback-hint']"))
+                .Should().BeTrue($"the prompt must be fully visible at {viewport}");
+            await CaptureAsync(page, "07-feedback-hint", viewport);
+
+            // 8. Feedback form — opened over the game; it must fit the viewport without scroll.
+            await page.ClickAsync("[data-testid='feedback-button']");
+            await page.WaitForSelectorAsync("[data-testid='feedback-form']", new() { Timeout = 5_000 });
+            (await GameFlow.ScrollAddedByFeedbackWidgetAsync(page))
+                .Should().Equal([0, 0], $"the open feedback form must not add scroll at {viewport}");
+            (await GameFlow.IsFullyInViewportAsync(page, "[data-testid='feedback-form']"))
+                .Should().BeTrue($"the feedback form must fit the {viewport} viewport");
+            await CaptureAsync(page, "08-feedback-form", viewport);
         }
         finally
         {
@@ -89,6 +114,16 @@ public class GameStoryboardShould(StoryboardFixture fixture)
         foreach (var step in Steps)
             File.Exists(Path.Join(StoryboardDir, $"{step}-{viewport}.png"))
                 .Should().BeTrue($"frame {step}-{viewport}.png should have been captured");
+    }
+
+    // #277 — the feedback icon is on every screen, so at every in-game frame it must leave the
+    // Roll / Keep / Pass Turn buttons uncovered and contribute nothing to the page's scroll size.
+    private static async Task AssertFeedbackWidgetIsUnobtrusiveAsync(IPage page, string step, string viewport)
+    {
+        (await GameFlow.ActionsCoveredByFeedbackIconAsync(page))
+            .Should().BeEmpty($"the feedback icon must not cover a turn action at {step}/{viewport}");
+        (await GameFlow.ScrollAddedByFeedbackWidgetAsync(page))
+            .Should().Equal([0, 0], $"the feedback widget must not add scroll at {step}/{viewport}");
     }
 
     private static Task CaptureAsync(IPage page, string step, string viewport) =>

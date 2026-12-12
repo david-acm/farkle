@@ -43,6 +43,8 @@ internal static class GameTelemetry
     V1.PlayedOutOfTurn e      => e.TriedToPlay,
     V1.RolledTwice e          => e.Player,
     V1.PassedWithoutRolling e => e.PlayerId,
+    V1.PlayerAbandoned e      => e.PlayerId,
+    V1.PlayerNotInGame e      => e.PlayerId,
     _                         => null
   };
 }

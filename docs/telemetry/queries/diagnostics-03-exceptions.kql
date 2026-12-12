@@ -1,0 +1,15 @@
+// Diagnostics — exceptions grouped by where they happened (server or browser) and type.
+// Server exceptions come from the OpenTelemetry distro; browser ones are unhandled JavaScript
+// errors reported by the App Insights JavaScript SDK.
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (server)
+// Source: src/WebApp/Components/App.razor (browser SDK)
+exceptions
+| extend Side = iff(client_Type == "Browser", "Browser", "Server")
+| summarize Count = count(),
+            Operations = dcount(operation_Id),
+            FirstSeen = min(timestamp),
+            LastSeen = max(timestamp),
+            Example = take_any(outerMessage),
+            ExampleOperation = take_any(operation_Id)
+        by Side, type, problemId
+| order by Count desc
