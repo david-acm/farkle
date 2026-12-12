@@ -1,0 +1,86 @@
+# HotDice privacy policy
+
+> **DRAFT — not yet published and not yet reviewed by the owner.** This is the versioned source for
+> the page both stores link to. Publishing steps, the values still to fill in
+> (`<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`) and the facts each statement rests on are in
+> [`docs/privacy-policy-and-support.md`](../../docs/privacy-policy-and-support.md). Do not paste this
+> into a console or onto the site until the sign-off block in that runbook is filled in.
+
+**Effective date:** `<EFFECTIVE_DATE>`
+
+HotDice is a free multiplayer dice game for iPhone, iPad, Android and the web, published by
+`<PUBLISHER_NAME>` ("we", "us"). This policy explains what information the game handles and why.
+
+## The short version
+
+- You do not create an account. You type a display name and play.
+- There are no ads, no in-app purchases and no advertising or analytics SDKs in the mobile app.
+- We do not sell your information and we do not use it to track you across other apps or websites.
+- The game does not ask for your location, contacts, photos, camera or microphone.
+
+## What we handle, and why
+
+**Display name.** When you start or join a game you type a name. It is sent to our server, shown to
+the other players in that game, and stored with the game's history so the scoreboard works. Please
+do not use your full real name or anything else you would not want other players to see.
+
+**Game activity.** Your rolls, the dice you keep, your scores and the game code are sent to our
+server and stored as the game's history. This is what makes the game work across everyone's devices.
+
+**Feedback you choose to send.** If you use the feedback button, we store the message you write, the
+thumbs-up or thumbs-down you pick, and where in the game you were when you sent it. A random
+identifier generated on your device groups your feedback messages together; it is not connected to
+your name, your device's advertising identifier, or anything outside this game. Sending feedback is
+always optional.
+
+**Diagnostics.** Our server records technical information about the requests the game makes — such
+as the time, the address requested, whether it succeeded and how long it took — so we can find and
+fix problems. Your IP address is used by our hosting provider to deliver the service and to estimate
+a city and country for diagnostics; our diagnostics system is configured not to store the IP address
+itself. Game activity, including display names, also appears in these diagnostic records.
+
+**Information stored on your device.** The game keeps your display name and player number for the
+current game, and the random feedback identifier, in the app's own storage on your device so a game
+survives a reload. Uninstalling the app removes them.
+
+## What we do not collect
+
+We do not collect email addresses, phone numbers, precise location, contacts, photos, payment
+information, health information, or advertising identifiers through the mobile app.
+
+## Who we share it with
+
+- **Other players in your game** see your display name, your dice and your scores.
+- **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf.
+
+We do not share information with advertisers or data brokers.
+
+## How long we keep it
+
+Game history and feedback are kept for as long as the game service's database exists; we may delete
+old games at any time. Diagnostic records are kept for a limited period and then deleted
+automatically.
+
+## Deleting your information
+
+Because there is no account, we usually cannot tell which stored games are yours. If you want a
+display name, a game or a feedback message removed, email `<SUPPORT_EMAIL>` with the game code and
+the display name you used, and we will delete the matching records.
+
+## Children
+
+HotDice is a general-audience game and is not directed at children under 13. We do not knowingly
+collect personal information from children. If you believe a child has provided personal
+information, contact us at `<SUPPORT_EMAIL>` and we will delete it.
+
+## Security
+
+All communication between the app and our server is encrypted in transit using HTTPS.
+
+## Changes to this policy
+
+If this policy changes, we will update this page and its effective date.
+
+## Contact
+
+Questions about this policy: `<SUPPORT_EMAIL>`.

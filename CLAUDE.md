@@ -30,6 +30,13 @@ The codebase prioritizes architectural patterns and test-driven development:
 > **The game UI lives in `src/HotDice.Ui`** (a Razor Class Library, namespaces `HotDice.Ui.*`) and is
 > shared by the WASM site and the MAUI shell; `WebApp.Client` is now only the WASM entry point and
 > contributes no types — architecture rules therefore guard `HotDice.Ui`, not it.
+> **Store publishing (#341):** console-side work is runbooks, not tribal knowledge — start at
+> [`docs/store-readiness.md`](docs/store-readiness.md) (order, secret names, owner sign-off record; all
+> docs are indexed in [`docs/README.md`](docs/README.md)). Listing text and the asset manifest are
+> versioned in [`assets/`](assets/README.md) and checked by `bash tests/scripts/store-assets.test.sh`.
+> The data-safety / rating / privacy answers are **legal declarations**: drafts live in the runbooks,
+> only the owner submits them, and a change to what the app sends off-device must update the data
+> inventory in [`docs/privacy-policy-and-support.md`](docs/privacy-policy-and-support.md) first.
 > **The shell is deliberately not in `HotDice.sln`** (a solution-wide build on a runner without the MAUI
 > workloads would fail); it has its own `CI - Mobile Shell` workflow.
 
