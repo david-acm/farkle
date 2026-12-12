@@ -92,7 +92,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             await page.WaitForSelectorAsync("button:has-text('Keep'):not([disabled])",
                 new() { Timeout = 10_000 });
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "05b-keep-leftover", viewport);
-            await CaptureAsync(page, "05b-keep-leftover", viewport);
+            await CaptureAsync(page, "05b-keep-leftover", viewport, width, height);
             await page.ClickAsync("button:has-text('Keep')");
             await page.WaitForTimeoutAsync(300);
 
