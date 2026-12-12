@@ -1,6 +1,5 @@
 using HotDice.ApiClient.Models;
 using HotDice.Features;
-using HotDice.SharedKernel.Scoring;
 using HotDice.WebTests.Harness;
 
 namespace HotDice.WebTests.Slices;
@@ -36,22 +35,4 @@ public class SetDiceAsideShould(AppFixture fixture) : IntegrationTest(fixture)
     Assert.Equal(bestKeep.OrderBy(d => d), last!.DiceSetAside!.Select(d => d!.Value).OrderBy(d => d));
   }
 
-  // Starts a two-player game and rolls once, retrying until the roll has a scoring trick, then returns
-  // the dice the greedy MachinePlayer would keep (the highest-scoring trick).
-  private async Task<(int gameId, int player1, IReadOnlyList<int> bestKeep)> StartGameAndRollBestKeepAsync()
-  {
-    for (var attempt = 0; attempt < 10; attempt++)
-    {
-      var (gameId, player1, _) = await StartTwoPlayerGameAsync();
-
-      var roll = await RollAsync(gameId, player1);
-      var dice = (roll!.DiceValues ?? []).Select(v => v ?? 0).ToList();
-      var bestKeep = MachinePlayer.ChooseBestKeep(dice);
-      if (bestKeep.Count > 0) return (gameId, player1, bestKeep);
-
-      await Fixture.ResetAsync(); // clear the HotDice attempt's streams before retrying
-    }
-
-    throw new InvalidOperationException("No scoring trick was rolled after 10 attempts.");
-  }
 }

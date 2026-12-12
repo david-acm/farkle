@@ -28,9 +28,9 @@ public static class HotDiceTelemetryExtensions
         .AddSource("Npgsql")
         .AddSource("Marten")
         .AddSource("Wolverine")
-        // #220 — drop redundant event-infrastructure spans (sub.* / handler.* / checkpoint*) so
-        // traces stay readable; everything else keeps flowing, correlated by trace id.
-        .SetSampler(new SubscriptionNoiseSampler(new AlwaysOnSampler())))
+        // Record every span. (#220's SubscriptionNoiseSampler dropped Eventuous subscription spans —
+        // handler.* / checkpoint* — which the Critter Stack never emits; removed in #295.)
+        .SetSampler(new AlwaysOnSampler()))
       // #305 — Marten + Wolverine also publish OTel meters (message throughput, handler timing, event
       // append/query counters). Collect them alongside the Azure Monitor distro's default runtime +
       // HTTP metrics so the Critter Stack's own health is visible in App Insights.

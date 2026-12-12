@@ -101,7 +101,7 @@ Features/GameNotifications.cs            (LobbyChanged, GameBegan, DiceRolled, T
   -> SignalR group "game-{id}"           (GameHub lives in HotDice/Realtime/, in the core)
 ```
 
-The client (`WebApp.Client`) listens on the SignalR hub and dispatches a BlazorState action so
+The client (`HotDice.Ui`, hosted by `WebApp.Client` and the MAUI shell) listens on the SignalR hub and dispatches a BlazorState action so
 every player's UI updates live. Because the broadcast is outbox-driven, it only fires for events
 that actually committed — no phantom broadcasts on a rolled-back request.
 
@@ -128,7 +128,7 @@ expressed directly against Marten and Wolverine, and the one thing we keep pure 
 - **Vertical slices over horizontal layers.** There is no `HotDice.Application` layer *for features* and
   no `HotDice.Endpoints` project — a change to one behaviour touches one folder. The only cross-slice
   code is the **shared aggregate kernel**: `GameState`, the event vocabulary, value objects, the
-  validator primitives, and `HotDice.SharedKernel` (`ScoreCalculator`, `TurnActionPolicy`). Sharing
+  validator primitives, and `HotDice.Shared` (`ScoreCalculator`, `TurnActionPolicy`). Sharing
   *vocabulary* is not the scatter VSA fights — event sourcing forces one stream/state, so all slices
   legitimately share it.
 - **Validation-as-events, surfaced once.** A broken rule is a domain fact: the decider returns an
@@ -148,7 +148,7 @@ expressed directly against Marten and Wolverine, and the one thing we keep pure 
 | **A read-model change** | Read the `GameState` snapshot via `IQuerySession` (it's an `Inline` projection — read-your-own-writes, no daemon). Never query the write side. |
 | **An event's shape must change** | **Add a new version** (`GameEvents.V2.*`) and a matching `Apply`/`Handle` — never mutate a stored `V1` schema. `GameState` registers handlers for both. |
 | **A business rule is violated** | Return the `IErrorEvent` from the decider. The endpoint turns the first one into a 400 `ProblemDetails`. Do not add the rule again in middleware or the client. |
-| **You changed a contract** (`HotDice.Contracts` DTO or a route) | Regenerate the OpenAPI doc + Kiota client and commit them (CI `verify-generated` enforces it). See [`api-client-generation.md`](api-client-generation.md). |
+| **You changed a contract** (a DTO in `HotDice.Shared/Contracts` or a route) | Regenerate the OpenAPI doc + Kiota client and commit them (CI `verify-generated` enforces it). See [`api-client-generation.md`](api-client-generation.md). |
 | **You changed a handler/endpoint signature** | Regenerate the static codegen and commit it: `dotnet run --project src/WebApp --no-launch-profile -- codegen write` (CI `verify-codegen` enforces it). |
 
 ---
@@ -204,14 +204,16 @@ ones you'll bump into:
   FastEndpoints, Npgsql, or Eventuous. Purity by test, not by boundary.
 - **`KeepSlicesOffTheInfrastructureAndHostLayers`** — a slice may front the application layer
   (`IGameCreator`, `GameNotifier`) but must not reach Infrastructure or the host.
-- **`KeepTheCoreFreeOfInfrastructureLibraries`** — the core must not reference EF Core, SignalR, or
-  Identity. (Marten + Wolverine + Npgsql *are* deliberately allowed in the core — ADR 0004.)
-- **`KeepTheSharedKernelFreeOfTheWebFramework`** / **`KeepTheSharedKernelPureAndDependencyFree`** — the
-  shared kernel is referenced by the WASM client too, so it stays off every server framework.
-- **`KeepContractsAsADependencyFreeLeaf`**, **`KeepTheBlazorClientOffTheServerCoreAndInfrastructure`**.
+- **`KeepTheCoreFreeOfInfrastructureLibraries`** — the core must not reference EF Core or Identity.
+  (Marten + Wolverine + Npgsql *are* deliberately allowed in the core — ADR 0004 — and so is SignalR,
+  ADR 0005.)
+- **`KeepFarkleSharedFreeOfTheWebFramework`** / **`KeepFarkleSharedAsAPureDependencyFreeLeaf`** —
+  `HotDice.Shared` (contracts + scoring + turn policy) is referenced by the client too, so it stays
+  off every server framework.
+- **`KeepTheBlazorClientOffTheServerCoreAndInfrastructure`**.
 
 Theme: **deciders are pure**, **slices point inward only** (slice → shared kernel/app allowed;
-slice → infra/host forbidden), and the **core embraces Marten/Wolverine while staying off EF/SignalR/web**.
+slice → infra/host forbidden), and the **core embraces Marten/Wolverine (and SignalR, ADR 0005) while staying off EF/Identity**.
 
 ---
 
@@ -233,7 +235,7 @@ recipe.)
 6. **Endpoint.** `ForfeitGameEndpoint` with `StreamId(int) => $"game-{id}"`, `[WolverinePost(...)]`,
    `[WriteAggregate(FromMethod = nameof(StreamId))] GameState state`, the error→400 check, and a tuple
    return `(result, new Events(events), notification?)`.
-7. **Response + mapper.** Add the DTO to `HotDice.Contracts/HttpResponses.cs` and a mapper under
+7. **Response + mapper.** Add the DTO to `src/HotDice.Shared/Contracts/HttpResponses.cs` and a mapper under
    `Features/Responses/` if the shape is non-trivial.
 8. **Broadcast (optional).** If other players should see it, add a `GameNotifications.GameForfeited`
    record and return it from the endpoint; add a `Handle(...)` to `GameBroadcastHandler` and a client

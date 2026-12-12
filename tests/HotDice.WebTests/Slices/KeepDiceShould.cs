@@ -1,16 +1,30 @@
 using HotDice.ApiClient.Models;
 using HotDice.Domain.GameAggregate;
+using HotDice.Features;
 using HotDice.WebTests.Harness;
 
 namespace HotDice.WebTests.Slices;
 
 // KeepDice slice (POST .../keeps), #409: a player may keep more scoring dice from the same roll
 // until they roll again, and may only keep dice of their own current roll. The roll uses real
-// randomness, so the setup retries until the roll has the scoring dice the scenario needs.
+// randomness, so the setup retries until the roll has the scoring dice the scenario needs. A keep
+// also cascades TableChanged so spectators see the table update (#295).
 [Collection(IntegrationCollection.Name)]
 public class KeepDiceShould(AppFixture fixture) : IntegrationTest(fixture)
 {
   private static readonly int[] SingleScorers = [1, 5];
+
+  [Fact]
+  public async Task ScoreTheKeptDiceAndBroadcastTheTableChange()
+  {
+    var (gameId, player1, bestKeep) = await StartGameAndRollBestKeepAsync();
+
+    KeepDiceResponse? keep = null;
+    var tracked = await TrackAsync(async () => keep = await KeepAsync(gameId, player1, bestKeep));
+
+    Assert.True(keep?.TurnScore > 0);
+    Assert.Equal(gameId, tracked.Executed.SingleMessage<GameNotifications.TableChanged>().GameId);
+  }
 
   [Fact]
   public async Task AcceptASecondKeepFromTheSameRoll()

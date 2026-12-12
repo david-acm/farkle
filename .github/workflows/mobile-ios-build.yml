@@ -110,12 +110,17 @@ jobs:
           -p:CodesignKey="${{ steps.signing.outputs.identity }}"
           -p:CodesignProvision="${{ steps.signing.outputs.profile_name }}"
 
+      # Interpreter + no linking: this fallback only proves the app compiles and bundles while the
+      # signing secrets don't exist. A plain Release simulator build spent 28 minutes in the
+      # trimmer/AOT step on this runner (measured on #405); with these two properties it took 11.
+      # The signed store build above is untouched.
       - name: Build unsigned (simulator)
         if: steps.signing.outputs.signed == 'false'
         run: >
           dotnet build src/HotDice.Shell/HotDice.Shell.csproj
           -f net10.0-ios -c ${{ inputs.configuration }}
           -p:RuntimeIdentifier=iossimulator-arm64
+          -p:UseInterpreter=true -p:MtouchLink=None
 
       - name: Tear down the temp keychain
         if: always()
