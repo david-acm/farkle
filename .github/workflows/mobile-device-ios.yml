@@ -72,6 +72,9 @@ jobs:
         uses: ./.github/actions/setup-maui
         with:
           workload: ios
+          # Building/running the WebApp compiles its Blazor WASM client, which needs wasm-tools.
+          # Installed here, in the same command as the MAUI workloads (see the action's input).
+          extra-workloads: wasm-tools
 
       # Pick the simulator now and start booting it in the background; it is ready long before the
       # builds below finish. Done after setup-maui so `simctl` belongs to the selected Xcode.
@@ -89,17 +92,18 @@ jobs:
           echo "$picked" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$(printf '%s\n' "$picked" | sed -n 's/^udid=//p')"
 
-      # Building/running the WebApp compiles its Blazor WASM client, which needs the wasm-tools workload.
-      - name: Install wasm-tools (to build the backend)
-        run: dotnet workload install wasm-tools
-
       - name: Build the iOS app (unsigned, simulator)
         id: build
         run: |
           # Bake the backend URL into the app (a device can't read the host's HOTDICE_BACKEND_URL)
           # and mark it a device-test build (inspectable WKWebView + local cleartext http).
+          # UseInterpreter + MtouchLink=None: a plain Release simulator build spent 28 minutes in
+          # the trimmer/AOT step on the runner. Neither says anything about a store build anyway —
+          # a real device is fully AOT-compiled and a simulator never is — so the gate skips both
+          # and keeps the Release code path (no DEBUG symbol), which is what it is here to drive.
           dotnet build src/HotDice.Shell/HotDice.Shell.csproj \
             -f net10.0-ios -c Release -p:RuntimeIdentifier=iossimulator-arm64 \
+            -p:UseInterpreter=true -p:MtouchLink=None \
             -p:HotDiceBackendUrl="http://localhost:${BACKEND_PORT}" \
             -p:HotDiceDeviceTest=true
           app="$(find "$GITHUB_WORKSPACE/src/HotDice.Shell/bin" -name '*.app' -type d | head -n 1)"

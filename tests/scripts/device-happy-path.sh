@@ -75,6 +75,7 @@ if [ -z "${UITEST_APP_PATH:-}" ]; then
     # HotDiceDeviceTest makes the WKWebView inspectable (Appium can't attach otherwise) and allows
     # cleartext http to local addresses — see the switch in HotDice.Shell.csproj.
     dotnet build "$SHELL_CSPROJ" -f net10.0-ios -c "$CONFIGURATION" -p:RuntimeIdentifier=iossimulator-arm64 \
+      -p:UseInterpreter=true -p:MtouchLink=None \
       -p:HotDiceBackendUrl="$APP_BACKEND_URL" -p:HotDiceDeviceTest=true
     UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*.app' -type d | head -n 1 || true)"
   fi
@@ -233,4 +234,21 @@ if [ -z "$(find "$DIAG_DIR" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null)"
 fi
 
 log "Artifacts in $DIAG_DIR:"; ls -1 "$DIAG_DIR" || true
+
+# On failure, put the most useful evidence in the console as well: the artifact is a download away,
+# and a job log is often all a reviewer (or an agent without artifact access) can read.
+if [ "$STATUS" -ne 0 ]; then
+  log "Appium log (last lines, xcodebuild chatter removed):"
+  grep -v '\[Xcode\]' "$DIAG_DIR/appium.log" 2>/dev/null | tail -n 120 | cut -c1-400 || true
+  for app_log in "$DIAG_DIR/ios-app.log" "$DIAG_DIR/android-logcat.txt"; do
+    [ -f "$app_log" ] || continue
+    log "App log (last lines of $(basename "$app_log")):"
+    tail -n 60 "$app_log" | cut -c1-400 || true
+  done
+  failure_dom="$(find "$DIAG_DIR" -maxdepth 1 -name '*-failure.html' -print 2>/dev/null | head -n 1 || true)"
+  if [ -n "$failure_dom" ]; then
+    log "WebView DOM at failure (first 3000 characters of $(basename "$failure_dom")):"
+    head -c 3000 "$failure_dom" || true; echo
+  fi
+fi
 exit $STATUS

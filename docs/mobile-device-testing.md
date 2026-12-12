@@ -188,6 +188,16 @@ These are the reference app's hard-won lessons, ported because they each cost re
   to cover it, and sets `showXcodeLog` so the build output is in `appium.log`. Locally, the second run
   reuses the built agent and starts in seconds.
 
+### iOS CI: the job spends most of an hour before the test even starts
+- **Cause:** two silent steps, measured on the first run of the gate. A plain **Release** simulator
+  build sat in the trimmer/AOT step ("Optimizing assemblies for size") for **28 minutes**, and a
+  *second* `dotnet workload install` (for `wasm-tools`) spent **10 minutes** garbage-collecting packs
+  after its downloads had finished. Together they ran the job into its timeout.
+- **Fix:** the gate builds the simulator app with `-p:UseInterpreter=true -p:MtouchLink=None` — still
+  Release, but with no trimming and no AOT. Nothing is lost: a store build for a real device is fully
+  AOT-compiled and a simulator build never is, so a simulator cannot vouch for that step either way.
+  And `setup-maui` installs every workload in **one** command (`extra-workloads: wasm-tools`).
+
 ### iOS CI: the backend is not on port 5000, and Postgres is not a container
 - **Cause:** macOS's AirPlay Receiver listens on port 5000, and macOS runners have no Docker.
 - **Fix:** the iOS job runs the backend on **5080** and installs Postgres with Homebrew, running it

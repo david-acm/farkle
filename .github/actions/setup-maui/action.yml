@@ -15,6 +15,13 @@ inputs:
       Xcode that the installed .NET iOS workload requires — the robust choice. Ignored on non-macOS.
     required: false
     default: ''
+  extra-workloads:
+    description: >
+      Additional workloads to install in the SAME command (e.g. wasm-tools, needed to build the
+      backend's Blazor WASM client). One install, not two: a second `dotnet workload install` on a
+      macOS runner spent ten minutes garbage-collecting packs after the download had finished.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -52,9 +59,9 @@ runs:
       shell: bash
       run: |
         if [ "${{ runner.os }}" = "macOS" ]; then
-          dotnet workload install maui-android maui-ios
+          dotnet workload install maui-android maui-ios ${{ inputs.extra-workloads }}
         else
-          dotnet workload install "maui-${{ inputs.workload }}"
+          dotnet workload install "maui-${{ inputs.workload }}" ${{ inputs.extra-workloads }}
         fi
 
     # The .NET iOS SDK only builds with the Xcode whose major.minor matches its own, and neither the
