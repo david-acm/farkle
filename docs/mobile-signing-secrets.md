@@ -10,6 +10,8 @@ warning) — so the pipeline is provable before the store credentials exist. Sig
 automatically once the secrets are present.
 
 > Symptom → cause → fix notes live in `docs/lessons-learned.md`; this file is the setup/rotate procedure.
+> The **store upload** credentials (App Store Connect API key, Google Play publisher) are separate and
+> documented in [`mobile-store-release.md`](mobile-store-release.md).
 
 ## Android — upload keystore
 
