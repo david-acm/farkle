@@ -76,7 +76,7 @@ if [ -z "${UITEST_APP_PATH:-}" ]; then
     # cleartext http to local addresses — see the switch in HotDice.Shell.csproj.
     dotnet build "$SHELL_CSPROJ" -f net10.0-ios -c "$CONFIGURATION" -p:RuntimeIdentifier=iossimulator-arm64 \
       -p:HotDiceBackendUrl="$APP_BACKEND_URL" -p:HotDiceDeviceTest=true
-    UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*.app' -type d -print -quit)"
+    UITEST_APP_PATH="$(find "$REPO_ROOT/src/HotDice.Shell/bin" -name '*.app' -type d | head -n 1 || true)"
   fi
 fi
 [ -n "$UITEST_APP_PATH" ] || { echo "Could not locate a built app artifact." >&2; exit 1; }

@@ -1,0 +1,204 @@
+name: Mobile — iOS device happy path
+
+# Reusable (workflow_call) run of the on-device UI happy path on an iOS simulator (#339, ADR 0011).
+# Called by the per-PR gate (mobile-device-uitest.yml, one default iPhone, non-blocking) and by the
+# nightly breadth matrix (mobile-device-nightly.yml, tablet / older runtime / low-end, blocking).
+#
+# It mirrors the Android job step for step; the differences are all forced by the platform:
+#   - Runner: `xcode-27` (macOS 27, arm64). The .NET iOS workload needs Xcode 27.x and only this
+#     image ships it; setup-maui selects the exact minor version the workload asks for.
+#   - Postgres: macOS runners have no Docker, so there is no `services:` container — Postgres comes
+#     from Homebrew and runs as a plain process for the life of the job.
+#   - Backend address: a simulator shares the host's network, so the app and the test both use
+#     `localhost`. Port 5080, not 5000: macOS's AirPlay Receiver listens on 5000.
+#   - The app is built with -p:HotDiceDeviceTest=true: Appium can only attach to a WKWebView that is
+#     inspectable, and iOS blocks cleartext http unless local networking is allowed. Both are off in
+#     a store build (see the switch in src/HotDice.Shell/HotDice.Shell.csproj).
+#   - No emulator to create: the simulator is picked from the runtimes the image already has
+#     (tests/scripts/pick-ios-simulator.sh), by shape rather than by a name the image may drop.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'Runner label. Must ship the Xcode the .NET iOS workload requires.'
+        type: string
+        default: xcode-27
+      family:
+        description: 'Simulator family: iphone | ipad.'
+        type: string
+        default: iphone
+      name:
+        description: 'Optional case-insensitive regex narrowing the simulator name (e.g. "iPhone [0-9]+e$").'
+        type: string
+        default: ''
+      runtime:
+        description: 'Which installed iOS runtime to use: newest | oldest.'
+        type: string
+        default: newest
+      artifact-name:
+        description: 'Name of the uploaded evidence artifact (must be unique within the run).'
+        type: string
+        required: true
+      blocking:
+        description: >
+          false: a failed happy path is reported but does not fail the job (the per-PR gate while it
+          earns trust, #339). true: it fails the job (the nightly matrix; and the per-PR gate once
+          it is flipped to required).
+        type: boolean
+        default: false
+    outputs:
+      happypath:
+        description: 'Outcome of the happy-path step: success | failure (empty if the job died before it).'
+        value: ${{ jobs.ios.outputs.happypath }}
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_PORT: '5080'
+
+jobs:
+  ios:
+    name: Happy path (${{ inputs.family }}${{ inputs.name != '' && format(' ~ {0}', inputs.name) || '' }}, ${{ inputs.runtime }} iOS)
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 50
+    outputs:
+      happypath: ${{ steps.happypath.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup MAUI toolchain (selects the Xcode the iOS workload requires)
+        uses: ./.github/actions/setup-maui
+        with:
+          workload: ios
+
+      # Pick the simulator now and start booting it in the background; it is ready long before the
+      # builds below finish. Done after setup-maui so `simctl` belongs to the selected Xcode.
+      - name: Pick and boot a simulator
+        id: sim
+        env:
+          SIM_FAMILY: ${{ inputs.family }}
+          SIM_NAME: ${{ inputs.name }}
+          SIM_RUNTIME: ${{ inputs.runtime }}
+        run: |
+          args=(--family "$SIM_FAMILY" --runtime "$SIM_RUNTIME")
+          [ -z "$SIM_NAME" ] || args+=(--name "$SIM_NAME")
+          picked="$(bash tests/scripts/pick-ios-simulator.sh "${args[@]}")"
+          echo "$picked"
+          echo "$picked" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$(printf '%s\n' "$picked" | sed -n 's/^udid=//p')"
+
+      # Building/running the WebApp compiles its Blazor WASM client, which needs the wasm-tools workload.
+      - name: Install wasm-tools (to build the backend)
+        run: dotnet workload install wasm-tools
+
+      - name: Build the iOS app (unsigned, simulator)
+        id: build
+        run: |
+          # Bake the backend URL into the app (a device can't read the host's HOTDICE_BACKEND_URL)
+          # and mark it a device-test build (inspectable WKWebView + local cleartext http).
+          dotnet build src/HotDice.Shell/HotDice.Shell.csproj \
+            -f net10.0-ios -c Release -p:RuntimeIdentifier=iossimulator-arm64 \
+            -p:HotDiceBackendUrl="http://localhost:${BACKEND_PORT}" \
+            -p:HotDiceDeviceTest=true
+          app="$(find "$GITHUB_WORKSPACE/src/HotDice.Shell/bin" -name '*.app' -type d | head -n 1)"
+          [ -n "$app" ] || { echo "::error::no .app bundle produced"; exit 1; }
+          # Prove the two device-test settings actually landed in the bundle, and that the scene
+          # manifest the iOS 27 SDK requires is there — cheaper to learn here than from a blank app.
+          plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw "$app/Info.plist"
+          plutil -extract UIApplicationSceneManifest xml1 -o - "$app/Info.plist" | grep -q SceneDelegate
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node + Appium
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # Server and XCUITest driver at their mutually-compatible latest (same reasoning as Android).
+      - run: |
+          npm install -g appium
+          appium driver install xcuitest
+          appium --version
+
+      # No Docker on macOS runners, so no `services:` container: install Postgres with Homebrew and
+      # run it as a process. Trust auth on loopback only; the data directory dies with the runner.
+      - name: Start Postgres
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          HOMEBREW_NO_ENV_HINTS: '1'
+        run: |
+          brew install postgresql@16
+          pg_bin="$(brew --prefix postgresql@16)/bin"
+          "$pg_bin/initdb" -D "$RUNNER_TEMP/pgdata" -U postgres --auth=trust >/dev/null
+          "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" \
+            -o "-p 5432 -c listen_addresses=localhost" -w start
+          "$pg_bin/createdb" -h localhost -p 5432 -U postgres farkle
+
+      # Same backend, same settings as the Android job — only the address differs (see the header).
+      - name: Boot the backend
+        env:
+          ConnectionStrings__Identity: "Host=localhost;Port=5432;Database=farkle;Username=postgres;Password=postgres"
+          ASPNETCORE_ENVIRONMENT: Development
+          Auth__RequireAuthorization: "false"
+          # Deterministic dice (every roll is six 1s) so set-aside → keep always has a scoring die.
+          Dice__Scripted: "true"
+        run: |
+          export ASPNETCORE_URLS="http://localhost:${BACKEND_PORT}"
+          dotnet run --project src/WebApp/WebApp.csproj -c Release --no-launch-profile > backend.log 2>&1 &
+          for i in $(seq 1 100); do
+            if curl -sf "http://localhost:${BACKEND_PORT}/health/ready" >/dev/null 2>&1; then echo "Backend ready."; exit 0; fi
+            sleep 3
+          done
+          echo "::error title=Backend never became ready::"; tail -80 backend.log; exit 1
+
+      - name: Wait for the simulator
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: Run the device happy path
+        id: happypath
+        # NON-BLOCKING for the per-PR gate until it is proven stable; the flip to required is the
+        # caller passing `blocking: true` (#339).
+        continue-on-error: ${{ !inputs.blocking }}
+        timeout-minutes: 25
+        env:
+          UITEST_PLATFORM: ios
+          UITEST_APP_PATH: ${{ steps.build.outputs.app }}
+          # Pinned: the recorder, the screenshots and the driver must all talk to THIS simulator.
+          UITEST_UDID: ${{ steps.sim.outputs.udid }}
+          UITEST_DIAG_DIR: test-results/device/ios
+        run: |
+          UITEST_BACKEND_URL="http://localhost:${BACKEND_PORT}/" bash tests/scripts/device-happy-path.sh
+
+      - name: Collect the backend log
+        if: always()
+        run: |
+          mkdir -p test-results/device/ios
+          cp backend.log test-results/device/ios/backend.log 2>/dev/null || true
+
+      - name: Summarise the run
+        if: always()
+        env:
+          OUTCOME: ${{ steps.happypath.outcome }}
+          ARTIFACT: ${{ inputs.artifact-name }}
+          SIM: ${{ steps.sim.outputs.name }} (iOS ${{ steps.sim.outputs.runtime }})
+        run: |
+          {
+            echo "### iOS device happy path — ${OUTCOME:-did not run}"
+            echo
+            echo "Simulator: $SIM"
+            echo
+            echo '```'
+            cat test-results/device/ios/device-info.txt 2>/dev/null || echo "(no device info captured)"
+            echo '```'
+            echo "Evidence artifact: \`$ARTIFACT\` (video, per-state frames, Appium + app + backend logs)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload evidence (screenshots + video + logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: test-results/device/ios/
+          if-no-files-found: warn
+          retention-days: 14
