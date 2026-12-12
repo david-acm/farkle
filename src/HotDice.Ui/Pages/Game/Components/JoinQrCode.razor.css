@@ -22,3 +22,15 @@
         max-width: 300px;
     }
 }
+
+/* #425 — a short phone viewport (the Android shell, once the page keeps out of the status and
+   navigation bars, is 320×616 CSS px on the CI emulator) can't fit a width-sized code plus the
+   roster and Start button: the lobby scrolled by 28px with one player. Size the code by the height
+   as well there. The storyboard viewports (844/800/1080 tall) never match, so web and iOS keep
+   the sizes above. */
+@media (max-height: 700px) {
+    .join-qr {
+        width: min(64vw, 22dvh);
+        height: min(64vw, 22dvh);
+    }
+}

@@ -35,6 +35,7 @@ public sealed partial class DeviceHappyPathShould
 
         var driver = DeviceDriver.Create(config);
         var evidence = new Evidence(driver, config);
+        var layout = new NoScrollProbe(driver, config);
         try
         {
             // ── 1. Cold launch: the WebView must render the real landing page, not a blank ──
@@ -55,24 +56,28 @@ public sealed partial class DeviceHappyPathShould
             var gameId = ParseGameId(driver.FindElement(Selectors.ShareGameId).Text);
             driver.Count(Selectors.RosterPlayer).Should().Be(1, "the host auto-joins the lobby");
             evidence.Capture("lobby");
+            layout.Measure("lobby");
 
             // ── 3. A SignalR-pushed update: a second player joins from OUTSIDE the device ──
             await backend.JoinAsync(gameId, "Bob");
             WaitForRosterCount(driver, 2)
                 .Should().BeTrue("the lobby roster should grow to 2 via a SignalR LobbyChanged push, no interaction");
             evidence.Capture("signalr-join");
+            layout.Measure("signalr-join");
 
             // ── 4. Start the game (enabled once the second player arrived) ──
             driver.WaitForEnabled(Selectors.StartGameButton).Click();
             driver.WaitForVisible(Selectors.MyTurnIndicator)
                 .Should().NotBeNull("the host is in turn once the game begins");
             evidence.Capture("in-turn");
+            layout.Measure("in-turn");
 
             // ── 5. Roll ──
             driver.WaitForEnabled(Selectors.RollButton).Click();
             driver.WaitForVisible(Selectors.DieContainer)
                 .Should().NotBeNull("rolling puts dice on the table");
             evidence.Capture("rolled");
+            layout.Measure("rolled");
 
             // ── 6. Set a scoring selection aside. Faces aren't in the DOM, so read the roll from the
             //       backend and pick the slots (scripted dice on the gate → slot 0; a deployed
@@ -86,6 +91,7 @@ public sealed partial class DeviceHappyPathShould
                 evidence.Capture("no-scoring-die");
                 File.WriteAllText(Path.Combine(config.DiagnosticsDir, "keep-not-exercised.txt"),
                     "The roll had no single 1/5 or three of a kind, so set-aside → keep was not driven.");
+                layout.AssertNothingScrolled();
                 return;
             }
             // Re-find per tap: each tap re-renders the tray, which can stale an earlier reference.
@@ -94,6 +100,7 @@ public sealed partial class DeviceHappyPathShould
             WaitForSelectedCount(driver, pick.Count)
                 .Should().BeTrue("tapping a die selects it (set-aside)");
             evidence.Capture("set-aside");
+            layout.Measure("set-aside");
 
             // ── 7. Keep the selected die and confirm the turn score banked it ──
             // The score changes when the Keep round-trip returns, not when the click does — so poll
@@ -104,6 +111,11 @@ public sealed partial class DeviceHappyPathShould
             WaitForTurnScoreToChange(driver)
                 .Should().NotBe("0", "keeping a scoring die banks it into the turn score");
             evidence.Capture("kept");
+            layout.Measure("kept");
+
+            // ── 8. No game screen may scroll (CLAUDE.md's no-scroll rule, #425): measured at every
+            //       step above, asserted once at the end so one run reports every step that overflowed. ──
+            layout.AssertNothingScrolled();
         }
         catch
         {

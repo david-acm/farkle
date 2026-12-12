@@ -85,6 +85,47 @@ public class SafeAreaShould
         "the icon floats over the app bar, so it must move down with it");
   }
 
+  // Issue #425 — the Android WebView reports every env(safe-area-inset-*) as 0, so the CSS above
+  // has nothing to pad by, while .NET 10 MAUI's ContentPage defaults to edge to edge
+  // (SafeAreaEdges.None) and Android 15+ enforces edge to edge. The Android head must therefore
+  // keep the page (and the WebView in it) out of the system bars natively; iOS must stay edge to
+  // edge, or its app bar would be pushed down twice (native padding + the CSS inset).
+  [Fact]
+  public void KeepTheAndroidShellPageOutOfTheSystemBars()
+  {
+    var code = ReadRepoFile("src/HotDice.Shell/MainPage.xaml.cs");
+    var android = Regex.Match(code, @"#if ANDROID\b(?<body>.*?)#endif", RegexOptions.Singleline);
+
+    android.Success.Should().BeTrue("the system-bar padding must be Android-only");
+    android.Groups["body"].Value.Should().MatchRegex(@"SafeAreaEdges\s*=\s*new\s+SafeAreaEdges\(\s*SafeAreaRegions\.Container\s*\)");
+    code.Remove(android.Index, android.Length).Should().NotContain("SafeAreaEdges",
+      "iOS must stay edge to edge: its app bar already carries env(safe-area-inset-top)");
+    ReadRepoFile("src/HotDice.Shell/MainPage.xaml").Should().NotContain("SafeAreaEdges",
+      "a XAML value would apply to iOS as well");
+  }
+
+  [Fact]
+  public void KeepTheAndroidStatusBarIconsLegibleOverTheDarkAppBarColour()
+  {
+    // The strip under the status bar is now the native page, painted the app bar's colour, so the
+    // status-bar icons must be light (the default light theme draws dark icons).
+    ReadRepoFile("src/HotDice.Shell/MainPage.xaml.cs")
+      .Should().Contain("#050510", "the strip should match HotDiceTheme's AppbarBackground");
+    ReadRepoFile("src/HotDice.Shell/Platforms/Android/MainActivity.cs")
+      .Should().MatchRegex(@"AppearanceLightStatusBars\s*=\s*false");
+  }
+
+  [Fact]
+  public void PaintTheAndroidStatusBarTheAppBarColour()
+  {
+    // Below Android 15 the status bar is opaque and drawn in the theme's colour (the MAUI template's
+    // purple), so the page colour never shows behind it (#427's first device run). Paint it the
+    // app bar's colour (HotDiceTheme.AppbarBackground).
+    var activity = ReadRepoFile("src/HotDice.Shell/Platforms/Android/MainActivity.cs");
+    activity.Should().MatchRegex(@"SetStatusBarColor\(\s*AppBarColour\s*\)");
+    activity.Should().MatchRegex(@"AppBarColour\s*=\s*Android\.Graphics\.Color\.ParseColor\(""#050510""\)");
+  }
+
   private static string ShellCss() => ReadRepoFile("src/HotDice.Shell/wwwroot/app.css");
 
   private static string ViewportMeta(string html)
