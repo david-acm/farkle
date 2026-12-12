@@ -12,13 +12,15 @@
        grows past what's actually visible. `dvh` (not `vh`) excludes the mobile browser
        chrome — on iPhone Safari/Edge `vh` counts the area behind the address/tool bars, so a
        100vh layout overflows and the page becomes scrollable, which is what lets a drag get
-       interpreted as a scroll. The offset accounts for the app bar (~4rem) + MudMainContent
-       padding (~1rem). overflow:hidden + overscroll-behavior:none kill any residual scroll.
+       interpreted as a scroll. The offset accounts for MudMainContent's `mt-16` (4rem, clearing
+       the app bar) plus its `pa-4` padding on *both* top and bottom (1rem + 1rem) — leaving out the
+       bottom padding made every in-game screen 16px taller than the viewport.
+       overflow:hidden + overscroll-behavior:none kill any residual scroll.
 
        Use `height` (not `max-height`) so the column always fills the viewport: that gives the
        dice area (flex:1) real slack to absorb, so the dice spread into the middle of the
        screen instead of piling at the top with empty space below. */
-    height: calc(100dvh - 5rem);
+    height: calc(100dvh - 6rem);
     overflow: hidden;
     overscroll-behavior: none;
 }
