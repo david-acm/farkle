@@ -39,7 +39,10 @@ case "$mode" in
            done
            echo "/r/src/A/Y.cs(1,1): error CS2001: Source file '/r/src/A/Gone.cs' could not be found. No such file [/r/tests/A.Tests/A.Tests.csproj]"
            exit 1 ;;
-  restore)            echo "/r/src/A/A.csproj : error NU1903: Warning As Error: Package 'Some.Pkg' 1.0.0 has a known high severity vulnerability [/r/tests/A.Tests/A.Tests.csproj]"
+  restore) # Real dotnet restore output, including the "  Failed to restore" lines (not test failures).
+           echo "/r/src/A/A.csproj : error NU1903: Warning As Error: Package 'Some.Pkg' 1.0.0 has a known high severity vulnerability [/r/tests/A.Tests/A.Tests.csproj]"
+           echo "  Failed to restore /r/src/A/A.csproj (in 70 ms)."
+           echo "  Restored /r/src/B/B.csproj (in 3 ms)."
            exit 1 ;;
   hang)    echo $$ >> "$STUB_LOG.pids"; sleep "${STUB_HANG:-5}"; exit 0 ;;
   sdk)     echo "/usr/lib/dotnet/sdk/9.0.100/Microsoft.NET.TargetFrameworkInference.targets(166,5): error NETSDK1045: The current .NET SDK does not support targeting .NET 10.0. [/r/tests/A.Tests/A.Tests.csproj]"
