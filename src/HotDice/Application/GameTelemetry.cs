@@ -9,7 +9,8 @@ namespace HotDice.Application;
 /// (roll, keep, pass, join, win, and rejected commands) lands in Azure Monitor / Application
 /// Insights as a queryable custom event. Pure and infra-free: it takes an <see cref="ILogger"/>
 /// and the event, so it's trivially unit-testable; the Wolverine handler wiring lives in
-/// <see cref="GameTelemetryHandler"/>.
+/// <see cref="GameTelemetryHandler"/> (#242: committed events re-read after the outbox commit, and
+/// rejected commands from <see cref="Features.GameNotifications.CommandRejected"/>).
 ///
 /// Structured properties (EventType, GameId, PlayerId, Position, and the destructured GameEvent)
 /// are used instead of string interpolation so they stay queryable in Azure Monitor. GameId and
@@ -24,10 +25,22 @@ internal static class GameTelemetry
       "Game event {EventType} for game {GameId} player {PlayerId} at position {Position} {@GameEvent}",
       @event.GetType().Name, gameId, PlayerIdOf(@event), position, @event);
 
+  /// <summary>
+  /// #242 — a command the decider rejected. Same message template and property names as
+  /// <see cref="Log"/>, so <c>DomainEventLogProcessor</c> promotes it to the custom event
+  /// <c>HotDice.&lt;Rule&gt;</c> (e.g. <c>HotDice.PlayedOutOfTurn</c>) exactly like a committed event.
+  /// Nothing was appended, so there is no position (null), and the rejection itself is attached as
+  /// the destructured GameEvent.
+  /// </summary>
+  public static void LogRejected(ILogger logger, Features.GameNotifications.CommandRejected rejected) =>
+    logger.LogInformation(
+      "Game event {EventType} for game {GameId} player {PlayerId} at position {Position} {@GameEvent}",
+      rejected.Rule, rejected.GameId, rejected.PlayerId, (ulong?)null, rejected);
+
   // PlayerId is named inconsistently across the events (PlayerId / Id / StartedByPlayerId /
   // TriedToPlay / Player); map each to a single queryable PlayerId dimension. Events with no
   // player (e.g. GameStarted) get null, which Azure Monitor records as an absent dimension.
-  private static int? PlayerIdOf(object @event) => @event switch
+  internal static int? PlayerIdOf(object @event) => @event switch
   {
     V1.PlayerJoined e         => e.Id,
     V2.PlayerJoined e         => e.Id,
@@ -43,6 +56,9 @@ internal static class GameTelemetry
     V1.PlayedOutOfTurn e      => e.TriedToPlay,
     V1.RolledTwice e          => e.Player,
     V1.PassedWithoutRolling e => e.PlayerId,
+    V1.DieNotAvailableToSetAside e => e.PlayerId,
+    V1.DieNotSetAside e       => e.PlayerId,
+    V1.OnlyHostCanStartGame e => e.PlayerId,
     _                         => null
   };
 }

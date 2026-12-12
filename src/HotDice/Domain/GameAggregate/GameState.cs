@@ -19,6 +19,12 @@ public record GameState
   // from it). 0 until a GameStarted event assigns the real code (#32's GameId.None sentinel).
   public int       Code      { get; init; }
 
+  // Stream version of the last event folded into this snapshot. Marten stamps it on every Inline
+  // snapshot write (and on FetchForWriting), so the write path knows which versions a command is
+  // about to append — the range the post-commit domain-event telemetry re-reads (#242). The pure
+  // Fold never touches it: deciders and tests do not depend on it. Settable because Marten assigns it.
+  public long      Version   { get; set; }
+
   public GameStage GameStage { get; init; }
   public Player?   Winner    { get; init; }
   public Score     TurnScore { get; init; } = new(0);

@@ -19,7 +19,7 @@ public static class RollDiceEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/players/{playerId:int}/rolls")]
-  public static (Results<Ok<RollDiceResponse>, ProblemHttpResult>, Events, GameNotifications.DiceRolled?) Post(
+  public static (Results<Ok<RollDiceResponse>, ProblemHttpResult>, Events, GameNotifications.DiceRolled?, GameNotifications.CommandRejected?) Post(
     int gameId, int playerId,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state,
     IRandom rng)

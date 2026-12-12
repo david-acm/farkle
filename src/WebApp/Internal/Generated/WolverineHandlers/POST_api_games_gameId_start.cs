@@ -70,7 +70,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            (var resultsOfOkOfLobbyStateResponseAndProblemHttpResult, var events, var gameBegan) = HotDice.Features.BeginGame.BeginGameEndpoint.Post(gameId, body, stream_state.Aggregate);
+            (var resultsOfOkOfLobbyStateResponseAndProblemHttpResult, var events, var gameBegan, var commandRejected) = HotDice.Features.BeginGame.BeginGameEndpoint.Post(gameId, body, stream_state.Aggregate);
 
             if (events != null)
             {
@@ -83,6 +83,10 @@ namespace Internal.Generated.WolverineHandlers
             
             // Outgoing, cascaded message
             await messageContext.EnqueueCascadingAsync(gameBegan).ConfigureAwait(false);
+
+            
+            // Outgoing, cascaded message
+            await messageContext.EnqueueCascadingAsync(commandRejected).ConfigureAwait(false);
 
             
             // Save all pending changes to this Marten session

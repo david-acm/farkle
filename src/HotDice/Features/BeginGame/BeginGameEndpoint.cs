@@ -15,7 +15,7 @@ public static class BeginGameEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/start")]
-  public static (Results<Ok<LobbyStateResponse>, ProblemHttpResult>, Events, GameNotifications.GameBegan?) Post(
+  public static (Results<Ok<LobbyStateResponse>, ProblemHttpResult>, Events, GameNotifications.GameBegan?, GameNotifications.CommandRejected?) Post(
     int gameId, BeginGameRequest body,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state) =>
     SliceOutcome.From(
