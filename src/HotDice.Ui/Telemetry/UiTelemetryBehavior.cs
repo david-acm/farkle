@@ -36,6 +36,7 @@ public sealed class UiTelemetryBehavior<TRequest, TResponse>(IUiTelemetry teleme
     if (request is IServerCommandIntent)
       await telemetry.StartOperationAsync(intent);
 
+    var started = System.Diagnostics.Stopwatch.GetTimestamp();
     var failed = false;
     try
     {
@@ -48,7 +49,7 @@ public sealed class UiTelemetryBehavior<TRequest, TResponse>(IUiTelemetry teleme
     }
     finally
     {
-      await TrackAsync(request, intent, failed);
+      await TrackAsync(request, intent, failed, started);
     }
   }
 
@@ -61,7 +62,7 @@ public sealed class UiTelemetryBehavior<TRequest, TResponse>(IUiTelemetry teleme
     return type.Name == "Action" ? type.DeclaringType?.Name ?? type.Name : type.Name;
   }
 
-  private async Task TrackAsync(TRequest request, string intent, bool failed)
+  private async Task TrackAsync(TRequest request, string intent, bool failed, long started)
   {
     // Post-action state: ids reflect the action's effect (e.g. GameId after CreateGame), which is
     // what we want for correlation.
@@ -80,6 +81,14 @@ public sealed class UiTelemetryBehavior<TRequest, TResponse>(IUiTelemetry teleme
     // client's own session operation_Id.
     if (request is ICausedByBroadcast { CausedByOperationId: { Length: > 0 } causedBy })
       props["causedByOperationId"] = causedBy;
+
+    // #242 — the receive→applied half of broadcast→render latency: how long this client took to apply
+    // the broadcast to its store (the re-render it triggers follows). Measured on this client's own
+    // monotonic clock only, so it needs no clock-skew correction; the transit half is
+    // Realtime.BroadcastReceived.transitMs.
+    if (request is ICausedByBroadcast)
+      props["applyMs"] = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds
+        .ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
 
     await telemetry.TrackIntentAsync($"UI.{intent}", props);
   }

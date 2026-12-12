@@ -1,9 +1,9 @@
-// DORMANT — returns no rows today. Server-side domain events (HotDice.GameStarted,
-// HotDice.DiceRolled, HotDice.GameWon, ...) are named and shaped in code, but nothing emits them
-// since the Eventuous subscriptions were removed (docs/decisions/0004-marten-native-domain.md,
-// "Domain-event telemetry deferred"). Kept ready for when GameTelemetry.Log is re-wired.
+// Usage — server-side domain events (HotDice.GameStarted, HotDice.DiceRolled, HotDice.GameWon, ...
+// and rejected rules such as HotDice.PlayedOutOfTurn), one per committed event, logged after the
+// commit by GameTelemetryHandler (#242; was dormant-01 until then).
 // Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
 // Source: src/HotDice/Application/GameTelemetry.cs (EventType, GameId, PlayerId, Position)
+// Source: src/HotDice/Application/GameTelemetryHandler.cs (emits them post-commit)
 customEvents
 | where name startswith "HotDice."
 | extend GameId = tostring(customDimensions.GameId), PlayerId = tostring(customDimensions.PlayerId)

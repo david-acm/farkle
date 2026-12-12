@@ -98,7 +98,9 @@ public class AbandonGameShould(AppFixture fixture) : IntegrationTest(fixture)
   public async Task RejectAPlayerWhoAlreadyAbandoned()
   {
     var (gameId, _, player2, _) = await StartThreePlayerGameAsync();
-    await AbandonAsync(gameId, player2);
+    // Wait for the first abandon's post-commit work (broadcast + telemetry) to finish, so it cannot
+    // be counted by the tracked session below.
+    await TrackAsync(() => AbandonAsync(gameId, player2));
 
     // The removed player can no longer act: a second abandon is a 400 ProblemDetails naming the
     // rule, nothing is appended and nothing is broadcast.

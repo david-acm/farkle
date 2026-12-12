@@ -247,6 +247,8 @@ These refine the checklist above with what the actual cutover required:
   committed event as an Application Insights custom event) is deleted with the rest of the subscription
   machinery. The pure `GameTelemetry.Log` shape (and its unit test) is kept so the mapping can be
   re-wired onto a Marten event subscription / Wolverine handler in the same #305 follow-up.
+  *Resolved by #242:* `GameTelemetryHandler` handles the post-commit notifications, which now carry
+  the committed version range, and re-reads those events (see `docs/telemetry/realtime-signals.md`).
 - **DB-free boots per path.** NSwag swagger extraction boots Marten lightweight (dummy connection,
   lazy connect, Wolverine mediator-only) — `verify-generated` produces no drift. The storyboard
   capture and the e2e happy-path both boot the real Marten + Wolverine backend on a lightweight

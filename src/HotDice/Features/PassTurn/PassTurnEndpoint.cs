@@ -15,7 +15,7 @@ public static class PassTurnEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/players/{playerId:int}/turns")]
-  public static (Results<Ok<PassTurnResponse>, ProblemHttpResult>, Events, GameNotifications.TurnChanged?) Post(
+  public static (Results<Ok<PassTurnResponse>, ProblemHttpResult>, Events, GameNotifications.TurnChanged?, GameNotifications.CommandRejected?) Post(
     int gameId, int playerId,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state) =>
     SliceOutcome.From(
