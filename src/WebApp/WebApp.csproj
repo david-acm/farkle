@@ -17,13 +17,13 @@
   <ItemGroup>
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
     <PackageReference Include="serilog.aspnetcore" Version="10.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
-    <!-- Transitive pin (via Microsoft.AspNetCore.OpenApi): force off 2.4.1, which has a
-         high-severity advisory (GHSA-v5pm-xwqc-g5wc, NU1903). Remove once the direct deps
-         pull a patched version themselves. -->
-    <PackageReference Include="Microsoft.OpenApi" Version="2.8.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.10" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <!-- Transitive pin (via JwtBearer -> Microsoft.IdentityModel.Tokens 8.19.2): force off 10.0.2,
+         which has a high-severity advisory (GHSA-jhxf-6qff-p2jg, NU1903). Remove once
+         Microsoft.IdentityModel pulls a patched version itself. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- #302 follow-up — FluentValidation input-validation middleware for Wolverine.HTTP. Guards the
          request DTOs (out-of-range dice, empty names) so bad input becomes a 400 ValidationProblem
          before the endpoint runs, rather than a 500 from DieValue.FromValue. Business rules stay in
@@ -45,7 +45,7 @@
        static-asset + seed guards) and writes the document straight to the shared swagger.json that
        Kiota consumes. verify-generated builds with -p:GenerateSwagger=true and diffs the result. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.7">
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

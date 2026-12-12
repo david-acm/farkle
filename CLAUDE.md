@@ -539,7 +539,8 @@ boots **without a live database**; codegen stays `Dynamic`. Don't break the `IsE
 ### Pinned / notable versions
 - **Marten** `9.23.0`, **WolverineFx.Marten** `6.28.2`, **WolverineFx.Http** `6.16.0` (+ `WolverineFx.RuntimeCompilation`, `WolverineFx.Http.FluentValidation` at `6.16.0`) — the Critter Stack.
 - **Kiota** `1.31.1` (pinned in `.config/dotnet-tools.json`) — the deliberately-pinned tool; needs the .NET 8 SDK.
-- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; `Microsoft.OpenApi` is pinned for a CVE).
+- OpenAPI is the **built-in** `Microsoft.AspNetCore.OpenApi` (NSwag/Swashbuckle removed from the runtime path; the old `Microsoft.OpenApi` CVE pin is gone — `Microsoft.AspNetCore.OpenApi` 10.0.16 brings a patched one itself).
+- **ASP.NET packages** are kept on one servicing release (`10.0.16`) — bumped one at a time they fail restore with package-downgrade errors (NU1605). `Microsoft.Bcl.Cryptography` is pinned in `WebApp.csproj` for a CVE (transitive via JwtBearer → `Microsoft.IdentityModel`).
 
 ---
 
