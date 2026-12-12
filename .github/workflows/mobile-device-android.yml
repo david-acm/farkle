@@ -107,7 +107,7 @@ jobs:
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node + Appium
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
       # Install the Appium server and the UiAutomator2 driver at their mutually-compatible latest.
@@ -142,7 +142,7 @@ jobs:
       # everything that changes the image (API level, target, hardware profile, RAM), so switching
       # any of them primes a fresh AVD instead of restoring a stale one.
       - name: AVD cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: avd-cache
         with:
           path: |
@@ -211,7 +211,7 @@ jobs:
 
       - name: Upload evidence (screenshots + video + logs)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact-name }}
           path: test-results/device/android/

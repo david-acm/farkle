@@ -109,7 +109,7 @@ jobs:
         # sub-directory; every file inside is platform-prefixed, so the page generator can copy
         # them into one flat directory.
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: device-*-${{ github.run_id }}
           path: device
