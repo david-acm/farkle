@@ -100,3 +100,18 @@ public class GameTelemetryShould
     }
   }
 }
+
+public class GameTelemetryHandlerShould
+{
+  [Fact]
+  public async Task LogNothing_WhenTheCommittedRangeIsUnknown()
+  {
+    // A snapshot stored before GameState.Version existed leaves the range unstamped (0): logging
+    // "versions 1..n" would report the wrong events, so nothing is read and nothing is logged.
+    var logger = new Moq.Mock<ILogger<GameTelemetryMarker>>();
+
+    await GameTelemetryHandler.Handle(new HotDice.Features.GameNotifications.TableChanged(42), query: null!, logger.Object, default);
+
+    logger.Invocations.Should().BeEmpty();
+  }
+}
