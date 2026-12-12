@@ -160,6 +160,32 @@ public class GameSessionLifecycleShould
         _snapshot.Refreshes.Should().ContainSingle();
     }
 
+    // SignalR's automatic reconnect recovers the socket without the lifecycle's involvement, but it
+    // replays nothing broadcast while the socket was down — so the snapshot must be re-fetched.
+    [Fact]
+    public async Task RefreshTheSnapshotAfterAnAutomaticReconnect()
+    {
+        var lifecycle = CreateLifecycle();
+        await lifecycle.StartSessionAsync(42, 7);
+
+        await _hub.RaiseReconnectedAsync();
+
+        _snapshot.Refreshes.Should().ContainSingle().Which.Should().Be(42);
+        _snapshot.RefreshedWhileConnected.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task NotRefreshAfterAReconnectOnceTheSessionHasEnded()
+    {
+        var lifecycle = CreateLifecycle();
+        await lifecycle.StartSessionAsync(42, 7);
+        await lifecycle.EndSessionAsync();
+
+        await _hub.RaiseReconnectedAsync();
+
+        _snapshot.Refreshes.Should().BeEmpty();
+    }
+
     private sealed class FakeHub : IGameHubSession
     {
         public List<(int GameId, int PlayerId)> Connects    { get; } = [];
