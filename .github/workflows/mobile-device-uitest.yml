@@ -64,6 +64,10 @@ jobs:
           bash tests/scripts/generate-pages.test.sh
       - name: Client-core tests (the device-free tier)
         run: dotnet test tests/HotDice.Client.Tests/HotDice.Client.Tests.csproj -c Release
+      # The device harness's own pure logic (which dice to tap for a scoring Keep, #345). The happy
+      # path itself skips here — no device — so only the device-free tests run.
+      - name: Device-harness unit tests
+        run: dotnet test tests/HotDice.DeviceTests/HotDice.DeviceTests.csproj -c Release --filter "FullyQualifiedName~ScoringPickShould"
 
   android:
     name: Android

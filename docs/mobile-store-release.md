@@ -198,7 +198,7 @@ for real on the first approved release after the owner finishes the checklist ab
 **Not covered: the happy path on the released iOS build.** A store `.ipa` is built for physical
 devices (`iphoneos`) and cannot run on a simulator. GitHub runners have no physical iPhone, so iOS
 gets the processing check only. The iOS happy path itself is proven per PR on a simulator build
-(`CI - Mobile Device UI (iOS)`, #339). Closing this gap needs a device farm, and that is tracked on #345.
+(the iOS job of `CI - Mobile Device UI`, #339). Closing this gap needs a device farm, and that is tracked on #345.
 
 ### Release-channel check failed — what a human does
 

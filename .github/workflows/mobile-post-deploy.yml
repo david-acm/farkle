@@ -109,7 +109,8 @@ jobs:
           READY: ${{ needs.smoke.outputs.ready }}
           SMOKE: ${{ needs.smoke.outputs.happypath }}
         run: |
-          if [ "$READY" != "success" ]; then verdict="❌ the deployment never became ready — the smoke did not run"
+          if [ "$READY" = "failure" ]; then verdict="❌ the deployment never became ready (/health/ready) — the smoke did not run"
+          elif [ "$READY" != "success" ]; then verdict="❌ the smoke job failed before reaching the readiness gate (setup) — re-run it"
           elif [ "$SMOKE" = "success" ]; then verdict="✅ passed"
           else verdict="❌ failed — see docs/mobile-device-testing.md, \"Post-deploy smoke failed\""; fi
           {

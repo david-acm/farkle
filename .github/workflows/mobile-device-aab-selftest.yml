@@ -1,0 +1,33 @@
+name: CI - Mobile Device (.aab path)
+
+# #345 — the released-app smoke (mobile-release.yml → released-android-smoke) installs a store .aab
+# by converting it with bundletool, and only runs on main after an approved Play upload. This proves
+# that path per PR instead: build an .aab from source, convert it exactly as a released one is, and
+# drive the same happy path against a local backend. Linux emulator only, and only on PRs that touch
+# the reusable device workflow or the smokes that call it.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/mobile-device-android.yml'
+      - '.github/workflows/mobile-device-aab-selftest.yml'
+      - '.github/workflows/mobile-post-deploy.yml'
+      - '.github/scripts/wait-ready.sh'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-device-aab-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    name: Android happy path via bundletool
+    uses: ./.github/workflows/mobile-device-android.yml
+    with:
+      package-format: aab
+      artifact-name: device-android-aab-${{ github.run_id }}
+      blocking: true
