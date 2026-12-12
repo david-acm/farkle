@@ -166,6 +166,9 @@ public class GameSessionLifecycleShould
         public int                              Disconnects { get; private set; }
         public bool                             FailNextConnect { get; set; }
         public bool                             IsConnected { get; private set; }
+        public event Func<Task>?                Reconnected;
+
+        public Task RaiseReconnectedAsync() => Reconnected?.Invoke() ?? Task.CompletedTask;
 
         public Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default)
         {
