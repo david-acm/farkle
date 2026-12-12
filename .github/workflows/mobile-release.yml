@@ -100,6 +100,8 @@ jobs:
           IOS_ARTIFACT: ${{ steps.resolve.outputs.ios_artifact }}
           ANDROID_ARTIFACT: ${{ steps.resolve.outputs.android_artifact }}
           AAB_DIR: ${{ runner.temp }}/aab
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/mobile-release-plan.sh
 
   testflight:

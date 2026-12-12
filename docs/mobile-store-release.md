@@ -25,6 +25,9 @@ merge to main
 - **Only `main` ships.** The build workflow can be dispatched on any branch, so the release checks
   the run itself: it must be `mobile-build.yml`, `success`, branch `main`, event `push`/`workflow_dispatch`
   (`.github/scripts/mobile-release-resolve.sh`).
+- **Never ungated.** GitHub silently creates a missing environment on first use *without*
+  protection, so `plan` reads each store's environment and refuses to release (warning, no upload)
+  unless it exists with a **required reviewers** rule. Create the environments before setting the variables.
 - **Only store-ready artifacts ship.** An unsigned or **debug-signed** `.aab` (what the build makes
   without the upload keystore) and a missing `.ipa` (the iOS build makes none without signing) are
   skipped with a notice, not uploaded (`.github/scripts/mobile-release-plan.sh`).
@@ -210,4 +213,5 @@ A store build cannot be "unshipped": a version code, once uploaded, is burned fo
 | altool: *"Unable to authenticate (-19209)"* / 401 | Wrong key id/issuer pair, a revoked key, or `ASC_API_KEY_P8` missing its BEGIN/END lines. |
 | altool: *"bundle version must be higher"* | That build number was already uploaded. Cut a new build. |
 | altool says `--upload-app` is not supported | Apple has removed the deprecated command. Switch `testflight-upload.sh` to `--upload-package` and update its test. |
+| `plan` warns *"Approval gate missing"* | The store's environment does not exist or has no required reviewer. Fix it (checklist 1–2). The check fails closed on purpose. |
 | Upload job stuck in *Waiting* | It needs approval (see step 3). The environment's required reviewer must approve it. |

@@ -19,6 +19,7 @@
 #   IOS_ARTIFACT, ANDROID_ARTIFACT             artifact names from mobile-release-resolve.sh (may be empty)
 #   AAB_DIR                                    where the Android artifact was downloaded
 #   STORES                                     both (default) | ios | android
+#   REPO                                       owner/name — to check each store's environment gate (gh)
 #
 # Outputs (`key=value` on stdout and $GITHUB_OUTPUT): ios_ready, android_ready, android_aab
 # Also appends a table to $GITHUB_STEP_SUMMARY.
@@ -33,6 +34,7 @@ PLAY_SERVICE_ACCOUNT_EMAIL="${PLAY_SERVICE_ACCOUNT_EMAIL:-}"
 IOS_ARTIFACT="${IOS_ARTIFACT:-}"
 ANDROID_ARTIFACT="${ANDROID_ARTIFACT:-}"
 AAB_DIR="${AAB_DIR:-}"
+REPO="${REPO:-}"
 
 readonly RUNBOOK="docs/mobile-store-release.md"
 
@@ -54,6 +56,23 @@ configured() { # configured <name1> <value1> <name2> <value2>
   die "$1 is set but $3 is not — set both repository variables ($RUNBOOK)"
 }
 
+# Fail closed on the approval gate. GitHub creates a missing environment on first use WITHOUT any
+# protection, so a store whose environment does not exist yet (or has no required reviewer) would
+# upload unapproved. Returns 0 only when the environment has a required-reviewers rule.
+gated() { # gated <environment>
+  local n
+  if ! n="$(gh api "repos/$REPO/environments/$1" \
+      --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' 2>/dev/null)"; then
+    echo "::warning title=Approval gate missing::Environment '$1' does not exist (or cannot be read). Create it with a required reviewer before enabling this store ($RUNBOOK). Not uploading."
+    return 1
+  fi
+  if [ "${n:-0}" -lt 1 ]; then
+    echo "::warning title=Approval gate missing::Environment '$1' has no required reviewer rule. Add one ($RUNBOOK). Not uploading ungated."
+    return 1
+  fi
+  return 0
+}
+
 # ── iOS → TestFlight ─────────────────────────────────────────────────────────────────────────────
 ios_ready=false
 if [ "$STORES" = "android" ]; then
@@ -64,6 +83,8 @@ elif ! configured ASC_KEY_ID "$ASC_KEY_ID" ASC_ISSUER_ID "$ASC_ISSUER_ID"; then
 elif [ -z "$IOS_ARTIFACT" ]; then
   ios_reason="no .ipa in the build (iOS signing secrets absent, or the artifact expired)"
   notice "TestFlight skipped" "The build has no signed .ipa artifact — configure the iOS signing secrets (docs/mobile-signing-secrets.md) or pick a build less than 14 days old."
+elif ! gated testflight; then
+  ios_reason="environment 'testflight' has no required reviewer"
 else
   ios_ready=true
   ios_reason="ready: $IOS_ARTIFACT"
@@ -96,6 +117,8 @@ else
     elif grep -q "CN=Android Debug" <<<"$cert"; then
       android_reason="the .aab is debug-signed"
       notice "Google Play skipped" "The .aab is signed with the Android debug certificate — configure the Android upload keystore secrets (docs/mobile-signing-secrets.md)."
+    elif ! gated google-play-internal; then
+      android_reason="environment 'google-play-internal' has no required reviewer"
     else
       android_ready=true
       android_aab="$(basename "$aab")"

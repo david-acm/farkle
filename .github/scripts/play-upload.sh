@@ -68,10 +68,12 @@ hint() {
   return 0
 }
 
+# No automatic retries: insert/upload/commit are not idempotent (a retried commit that had in fact
+# succeeded would report failure). Recovery is re-running the job; an uncommitted edit burns nothing.
 api() { # api <METHOD> <URL> [curl args...] — prints the body; on HTTP error prints Play's message and fails
   local method="$1" url="$2"; shift 2
   local body
-  if ! body="$(curl -sS --fail-with-body --retry 3 --retry-delay 5 -X "$method" -H "@$auth_header" "$@" "$url")"; then
+  if ! body="$(curl -sS --fail-with-body -X "$method" -H "@$auth_header" "$@" "$url")"; then
     local msg
     msg="$(jq -r '.error.message // .' <<<"$body" 2>/dev/null || echo "$body")"
     echo "::error title=Google Play upload::$method ${url#https://androidpublisher.googleapis.com} failed: $msg" >&2
