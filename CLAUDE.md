@@ -495,6 +495,15 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge \
 
 ## Important Implementation Notes
 
+### Privacy policy and support pages (Refs #341)
+`/privacy` and `/support` (`src/HotDice.Ui/Pages/Legal/`) are the public URLs the app-store listings
+point at. The policy is written from what the code actually collects, so **any change to what the app
+collects, stores, logs, or sends to a third party (telemetry, cookies/storage keys, fonts, CDNs) must
+update `PrivacyPolicy.razor` in the same PR** — and the store data-safety answers with it. Facts only
+the owner can supply (operator, contact email, jurisdiction, region, retention, audience, effective
+date) live in `OwnerDetails.cs`; while any is `null` the page shows highlighted placeholders and a
+draft notice. These pages may scroll vertically (the no-scroll rule is for game screens).
+
 ### Observability / Telemetry (#33, #216, #305)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
