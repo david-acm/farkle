@@ -59,9 +59,7 @@
     <MudText Typo="Typo.h6" HtmlTag="h2">Feedback you send</MudText>
     <MudText Typo="Typo.body2">
       If you use the feedback button, we store your message, your thumbs-up or thumbs-down, the page
-      you were on, the time you sent it and, if you were in a game, its code. The feedback service
-      can also record your player number in that game and the game's stage when the app supplies
-      them. Feedback from the same browser or app is
+      you were on, the time you sent it and, if you were in a game, its code. Feedback from the same browser or app is
       grouped by a random identifier kept on your device (see below). Please don't put personal
       details in feedback.
     </MudText>
@@ -72,9 +70,8 @@
     <MudText Typo="Typo.body2">
       You don't need an account to play. HotDice has optional account support, which is switched off
       unless the operator enables it. If an account is created, we store its email address and a
-      salted hash of its password (never the password itself). Any email address submitted to the
-      sign-up or sign-in endpoints is recorded in our server logs, whether or not the attempt succeeds
-      and whether or not an account exists for it.
+      salted hash of its password (never the password itself). The email address is
+      not written to our logs or diagnostics; sign-ins are logged against an internal account number instead.
     </MudText>
   </section>
 
