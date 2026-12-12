@@ -69,6 +69,62 @@ internal static class GameFlow
     public static Task TapDieAsync(IPage page, int index) =>
         page.Locator(".dice-tray-die").Nth(index).ClickAsync();
 
+    // #277 — a rage burst: five real pointer clicks on the centre of one inert element (no click
+    // handler of its own). Real input, so it travels the same path a frustrated user's taps do;
+    // Playwright fires them milliseconds apart, well inside the 1000 ms window.
+    public static async Task RageClickAsync(IPage page, string inertSelector)
+    {
+        var box = await page.Locator(inertSelector).First.BoundingBoxAsync()
+                  ?? throw new InvalidOperationException($"'{inertSelector}' is not rendered");
+        var x = (float)(box.X + box.Width / 2);
+        var y = (float)(box.Y + box.Height / 2);
+        for (var i = 0; i < 5; i++)
+            await page.Mouse.ClickAsync(x, y);
+    }
+
+    // #277 — the floating feedback icon must never sit on top of a turn action. Returns the labels
+    // of any Roll / Keep / Pass Turn button whose box intersects the icon's box (empty = clear).
+    public static Task<string[]> ActionsCoveredByFeedbackIconAsync(IPage page) =>
+        page.EvaluateAsync<string[]>("""
+            () => {
+                const icon = document.querySelector("[data-testid='feedback-button']");
+                if (!icon) return ["<feedback icon missing>"];
+                const a = icon.getBoundingClientRect();
+                return [...document.querySelectorAll(".play-controls button")]
+                    .filter(b => {
+                        const r = b.getBoundingClientRect();
+                        return a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom;
+                    })
+                    .map(b => b.textContent.trim());
+            }
+            """);
+
+    // #277 — how much the feedback widget adds to the page's scrollable size: the document's
+    // scroll extent with the widget in place minus the extent with it removed from layout. Zero in
+    // both axes means the widget (icon, hint or open form) introduces no scroll of its own.
+    public static Task<int[]> ScrollAddedByFeedbackWidgetAsync(IPage page) =>
+        page.EvaluateAsync<int[]>("""
+            () => {
+                const doc = document.documentElement;
+                const widget = document.querySelector(".feedback-widget");
+                const withWidget = [doc.scrollWidth, doc.scrollHeight];
+                const previous = widget.style.display;
+                widget.style.display = "none";
+                const without = [doc.scrollWidth, doc.scrollHeight];
+                widget.style.display = previous;
+                return [withWidget[0] - without[0], withWidget[1] - without[1]];
+            }
+            """);
+
+    // #277 — true when the element is entirely inside the visible viewport (nothing cut off).
+    public static Task<bool> IsFullyInViewportAsync(IPage page, string selector) =>
+        page.EvaluateAsync<bool>("""
+            selector => {
+                const r = document.querySelector(selector).getBoundingClientRect();
+                return r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight;
+            }
+            """, selector);
+
     public static int[] ParseDiceValues(string json)
     {
         using var doc = JsonDocument.Parse(json);

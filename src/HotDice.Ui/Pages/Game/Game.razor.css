@@ -32,6 +32,12 @@
     flex-wrap: wrap;
 }
 
+/* #392 — "Abandon Game" sits at the end of the header row at every size. On phones the game id
+   beside it is hidden, so the control alone is pushed to the right edge. */
+.play-abandon {
+    margin-left: auto;
+}
+
 /* The redundant "Game ID" line is kept in the DOM (a couple of tools key off it)
    but hidden on narrow screens where every line of height counts. */
 .play-id ::deep h3 {

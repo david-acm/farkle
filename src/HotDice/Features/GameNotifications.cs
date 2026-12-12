@@ -15,4 +15,5 @@ public static class GameNotifications
   public record DiceRolled(int GameId);
   public record TableChanged(int GameId);
   public record TurnChanged(int GameId, int PlayerId);
+  public record PlayerAbandoned(int GameId, int PlayerId);
 }

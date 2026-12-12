@@ -86,6 +86,15 @@ public abstract class IntegrationTest : IAsyncLifetime
     return response.StatusCode;
   }
 
+  // Fires a raw authorized POST (empty body) and returns the status code together with the raw
+  // response body — for asserting the ProblemDetails a rejected command carries, which the Kiota
+  // client collapses into a bare ApiException.
+  protected async Task<(System.Net.HttpStatusCode Status, string Body)> PostForBodyAsync(string relativeUrl)
+  {
+    using var response = await _http.PostAsync(relativeUrl, content: null);
+    return (response.StatusCode, await response.Content.ReadAsStringAsync());
+  }
+
   // Fires a raw authorized POST with a caller-supplied JSON body — used to send input the strongly
   // typed Kiota models can't express (e.g. an out-of-range die) so a test can assert the input
   // validation status (400 ValidationProblem) rather than a 500 from the domain mapping.
@@ -145,6 +154,9 @@ public abstract class IntegrationTest : IAsyncLifetime
       new GameEvents.V2.DiceKept(player1, [1, 1, 1, 1, 1], [2], 5_000, GameStage.Keeping));
     return (gameId, player1, player2);
   }
+
+  protected Task<PlayerAbandonedResponse?> AbandonAsync(int gameId, int playerId) =>
+    Client.Api.Games[gameId].Players[playerId].Abandon.PostAsync();
 
   // Starts a two-player game with player 1 in turn, ready to roll.
   protected async Task<(int gameId, int player1, int player2)> StartTwoPlayerGameAsync()

@@ -7,6 +7,9 @@
 @using HotDice.Ui.Services
 
 @code {
+  private readonly ManualTimeProvider _time      = new();
+  private readonly IUiTelemetry       _telemetry = Mock.Of<IUiTelemetry>();
+
   // MudBlazor's providers register IAsyncDisposable-only services, so teardown must be async —
   // same reason GameBunitContext implements IAsyncLifetime.
   Task Xunit.IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
@@ -23,7 +26,9 @@
     Services.AddMudServices();
     // The layout embeds the global FeedbackWidget, which needs its service.
     Services.AddScoped<IFeedbackService>(_ => Mock.Of<IFeedbackService>());
-    Services.AddScoped<IUiTelemetry>(_ => Mock.Of<IUiTelemetry>());
+    Services.AddScoped<IUiTelemetry>(_ => _telemetry);
+    // Rage-click detection (#277) reads the injected clock, so the tests own the passage of time.
+    Services.AddSingleton<TimeProvider>(_time);
     // The nav menu reads the game store to point "Play" at the current game (#390).
     Services.AddBlazorState(o => o.Assemblies = [typeof(HotDice.Ui.ClientServiceExtensions).Assembly]);
     return Render<MainLayout>();
@@ -59,5 +64,94 @@
 
     cut.FindComponent<MudThemeProvider>().Instance.Theme
        .Should().BeSameAs(HotDiceTheme.Theme);
+  }
+
+  // ── #277: rage-click detection is wired at the layout, so it covers every page ──────────────
+
+  private void RageClick(IRenderedComponent<MainLayout> cut, int count, int gapMs = 50, string selector = ".rage-click-boundary")
+  {
+    for (var i = 0; i < count; i++)
+    {
+      cut.Find(selector).Click(new MouseEventArgs { ClientX = 200, ClientY = 300 });
+      _time.AdvanceMs(gapMs);
+    }
+  }
+
+  private void VerifyRageClickRecorded(Times times) =>
+    Mock.Get(_telemetry).Verify(t => t.TrackIntentAsync(
+      "UI.RageClick", It.IsAny<IReadOnlyDictionary<string, string?>>()), times);
+
+  [Fact]
+  public void ShowTheFeedbackIconOnEveryPage()
+  {
+    var cut = RenderLayout();
+
+    cut.Find("[data-testid='feedback-button']");
+  }
+
+  [Fact]
+  public void PulseTheIcon_AndShowThePrompt_OnARageBurstAnywhereInThePage()
+  {
+    var cut = RenderLayout();
+
+    RageClick(cut, count: 4);
+
+    cut.Find("[data-testid='feedback-hint']").TextContent.Should().Be("Found an issue? Let us know.");
+    cut.Find(".feedback-widget").ClassList.Should().Contain("pulsing");
+  }
+
+  [Fact]
+  public void SeeClicksThatBubbleUpFromPageContent()
+  {
+    // The boundary listens on the layout root; a click on anything inside it counts.
+    var cut = RenderLayout();
+
+    RageClick(cut, count: 4, selector: "[data-testid='app-version']");
+
+    cut.Find("[data-testid='feedback-hint']");
+  }
+
+  [Fact]
+  public void RecordExactlyOneRageClickEvent_PerBurst()
+  {
+    var cut = RenderLayout();
+
+    RageClick(cut, count: 12); // one long flurry
+
+    VerifyRageClickRecorded(Times.Once());
+  }
+
+  [Fact]
+  public void RecordASecondEvent_ForASecondBurstAfterAPause()
+  {
+    var cut = RenderLayout();
+
+    RageClick(cut, count: 5);
+    _time.AdvanceMs(2000);
+    RageClick(cut, count: 5);
+
+    VerifyRageClickRecorded(Times.Exactly(2));
+  }
+
+  [Fact]
+  public void StayQuiet_ForUnhurriedClicks()
+  {
+    var cut = RenderLayout();
+
+    RageClick(cut, count: 10, gapMs: 600);
+
+    VerifyRageClickRecorded(Times.Never());
+    cut.FindAll("[data-testid='feedback-hint']").Should().BeEmpty();
+  }
+
+  [Fact]
+  public void NotCountClicksInsideTheFeedbackWidgetItself()
+  {
+    // Fiddling with the feedback form is not frustration with the game.
+    var cut = RenderLayout();
+
+    for (var i = 0; i < 6; i++) cut.Find("[data-testid='feedback-button']").Click(new MouseEventArgs { ClientX = 5, ClientY = 5 });
+
+    VerifyRageClickRecorded(Times.Never());
   }
 }

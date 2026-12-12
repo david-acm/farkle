@@ -22,4 +22,7 @@ public static class GameBroadcastHandler
 
   public static Task Handle(GameNotifications.TurnChanged msg, GameNotifier notifier, CancellationToken ct)
     => notifier.TurnChangedAsync(msg.GameId, msg.PlayerId, ct);
+
+  public static Task Handle(GameNotifications.PlayerAbandoned msg, GameNotifier notifier, CancellationToken ct)
+    => notifier.PlayerAbandonedAsync(msg.GameId, msg.PlayerId, ct);
 }

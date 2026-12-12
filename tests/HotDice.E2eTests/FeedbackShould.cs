@@ -31,11 +31,17 @@ public class FeedbackShould(PlaywrightFixture fixture)
             await page.WaitForSelectorAsync("[data-testid='feedback-button']",
                 new() { Timeout = GameFlow.WasmTimeoutMs });
 
-            // A rapid-click burst (≥4 within 1s) pulses the icon and surfaces the hint — entirely
-            // client-side (App Insights UI.RageClick), no backend call. Dispatch clicks on <body>
-            // so they hit the document listener without toggling the form.
-            await page.EvaluateAsync("() => { for (let i = 0; i < 6; i++) document.body.click(); }");
+            // A rapid-click burst (>=4 within 1s on one spot) pulses the icon and surfaces the hint —
+            // entirely client-side (App Insights UI.RageClick), no backend call. Real pointer
+            // clicks on an inert part of the page, exactly what a frustrated user produces.
+            var feedbackPosts = 0;
+            page.Request += (_, request) =>
+            {
+                if (request.Url.Contains("/api/feedback")) feedbackPosts++;
+            };
+            await GameFlow.RageClickAsync(page, ".mud-main-content .mud-typography");
             await page.WaitForSelectorAsync("[data-testid='feedback-hint']", new() { Timeout = 5_000 });
+            feedbackPosts.Should().Be(0, "a rage burst is client-side telemetry only");
 
             // Open the form, write feedback, mark it 👎, and submit.
             await page.ClickAsync("[data-testid='feedback-button']");

@@ -38,6 +38,35 @@ public static class HttpResponses
 
   public record WinnerResponse(int PlayerId, string Name, int Score);
 
+  // #392 — the game after a player abandoned it: the HTTP response to the leaver and the payload of
+  // the "PlayerAbandoned" broadcast to everyone else. PlayerId/PlayerName identify who left; the
+  // rest is the table as it now stands (the scoreboard no longer lists them). Winner is set when
+  // the departure ended the game — the last opponent of a two-player game wins on the spot.
+  public record PlayerAbandonedResponse(
+    int GameId,
+    int PlayerId,
+    string PlayerName,
+    string Stage,
+    int CurrentPlayerId,
+    IReadOnlyList<PlayerScore> Scoreboard,
+    WinnerResponse? Winner,
+    int TurnNumber = 0);
+
+  // #391 — one finished game in the history list: players are ordered highest score first, so
+  // TopScore is Players[0].Score. WinnerPlayerId points into Players and is null for a game that
+  // finished without a winner. (A scalar, not a nullable WinnerResponse: OpenAPI emits a nullable
+  // object as a oneOf with null, which the Kiota client deserializes as empty.)
+  public record GameHistoryEntry(
+    int GameId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset FinishedAt,
+    IReadOnlyList<PlayerScore> Players,
+    int? WinnerPlayerId,
+    int TopScore);
+
+  // #391 — a page of finished games, newest first.
+  public record GameHistoryResponse(int Page, int PageSize, int TotalCount, IReadOnlyList<GameHistoryEntry> Games);
+
   // Full game-state snapshot for restoring a player's view on refresh / reconnect.
   // Identity-free: "who am I" is supplied client-side (sessionStorage), not by the server.
   public record GameStateResponse(

@@ -13,4 +13,6 @@ public interface IGameHubService : IGameHubSession, IAsyncDisposable
     event Action<LobbyStateResponse, string?>? OnGameBegan;
     event Action<GameStateResponse, string?>? OnTableChanged;
     event Action<GameStateResponse, string?>? OnDiceRolled;
+    // #392 — a player abandoned the game; the payload is the table as it now stands.
+    event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
 }
