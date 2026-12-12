@@ -1,0 +1,54 @@
+@* #392 — "Abandon Game" with an inline two-step confirmation: the first tap only asks, the second
+   ("Yes, abandon") raises OnConfirmed. Inline rather than a dialog so it adds no height to the
+   in-play screen (the no-scroll constraint) and stays a plain tap target on touch. *@
+<div class="abandon-game" data-testid="abandon-game">
+  @if (!_confirming)
+  {
+    <MudButton data-testid="abandon-game-button"
+               Color="Color.Error"
+               OnClick="@(() => _confirming = true)"
+               Size="Size.Small"
+               StartIcon="@Icons.Material.Filled.ExitToApp"
+               Variant="Variant.Text">
+      Abandon Game
+    </MudButton>
+  }
+  else
+  {
+    <MudText data-testid="abandon-game-prompt" Typo="Typo.body2" Class="abandon-game-prompt">Abandon this game?</MudText>
+    <MudButton data-testid="abandon-game-confirm"
+               Color="Color.Error"
+               Disabled="@_leaving"
+               OnClick="ConfirmAsync"
+               Size="Size.Small"
+               Variant="Variant.Filled">
+      Yes, abandon
+    </MudButton>
+    <MudButton data-testid="abandon-game-cancel"
+               Disabled="@_leaving"
+               OnClick="@(() => _confirming = false)"
+               Size="Size.Small"
+               Variant="Variant.Outlined">
+      Stay
+    </MudButton>
+  }
+</div>
+
+@code {
+  [Parameter] public EventCallback OnConfirmed { get; set; }
+
+  private bool _confirming;
+  private bool _leaving;
+
+  private async Task ConfirmAsync()
+  {
+    _leaving = true;
+    try { await OnConfirmed.InvokeAsync(); }
+    finally
+    {
+      // Still here means the departure did not happen — collapse back so the player can retry.
+      _leaving    = false;
+      _confirming = false;
+    }
+  }
+}
