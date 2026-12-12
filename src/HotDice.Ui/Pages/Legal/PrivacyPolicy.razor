@@ -59,7 +59,9 @@
     <MudText Typo="Typo.h6" HtmlTag="h2">Feedback you send</MudText>
     <MudText Typo="Typo.body2">
       If you use the feedback button, we store your message, your thumbs-up or thumbs-down, the page
-      you were on and, if you were in a game, its code. Feedback from the same browser or app is
+      you were on, the time you sent it and, if you were in a game, its code. The feedback service
+      can also record your player number in that game and the game's stage when the app supplies
+      them. Feedback from the same browser or app is
       grouped by a random identifier kept on your device (see below). Please don't put personal
       details in feedback.
     </MudText>
@@ -70,8 +72,9 @@
     <MudText Typo="Typo.body2">
       You don't need an account to play. HotDice has optional account support, which is switched off
       unless the operator enables it. If an account is created, we store its email address and a
-      salted hash of its password (never the password itself), and the email address is recorded in
-      our server logs when the account is created and each time it signs in.
+      salted hash of its password (never the password itself). Any email address submitted to the
+      sign-up or sign-in endpoints is recorded in our server logs, whether or not the attempt succeeds
+      and whether or not an account exists for it.
     </MudText>
   </section>
 
@@ -86,7 +89,8 @@
       On the website only (not in the mobile apps), the Application Insights browser script also
       records the pages you view, how long you stay, the requests your browser makes to our server,
       script errors, and a few in-game actions such as rolling or keeping dice and bursts of rapid
-      clicking that suggest something is stuck. Microsoft receives your IP address when this data is
+      clicking that suggest something is stuck. Once you join a game, this data is tagged with the
+      game code and your player number in it, not your name. Microsoft receives your IP address when this data is
       sent and uses it to estimate a rough location.
     </MudText>
   </section>
@@ -98,6 +102,8 @@
       <li><MudText Typo="Typo.body2"><code>farkle:feedbackSessionId</code> (local storage) — the random identifier that groups your feedback. Created the first time you send feedback.</MudText></li>
       <li><MudText Typo="Typo.body2"><code>farkle:game:&lt;code&gt;</code> (session storage) — your player number and name in a game, so a refresh puts you back in your seat. Cleared when the browser tab closes.</MudText></li>
       <li><MudText Typo="Typo.body2"><code>ai_user</code> and <code>ai_session</code> (cookies, website only) — set by Application Insights to count visits and sessions.</MudText></li>
+      <li><MudText Typo="Typo.body2"><code>ai_authUser</code> (cookie, website only) — the game code and your player number in it, so diagnostics can be grouped by game.</MudText></li>
+      <li><MudText Typo="Typo.body2"><code>AI_buffer</code> and <code>AI_sentBuffer</code> (session storage, website only) — diagnostics waiting to be sent to Application Insights.</MudText></li>
     </ul>
     <MudText Typo="Typo.body2">We use no advertising or cross-site tracking cookies.</MudText>
   </section>
