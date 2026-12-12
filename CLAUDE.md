@@ -304,6 +304,11 @@ dotnet test tests/HotDice.Tests/HotDice.Tests.csproj --filter "FullyQualifiedNam
 - Integration (Alba + TrackedSession, needs Postgres): `dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj`
 - Component (bUnit WASM): `dotnet test tests/HotDice.SpaTests/HotDice.SpaTests.csproj`
 - E2E (Playwright): `dotnet test tests/HotDice.E2eTests/HotDice.E2eTests.csproj --filter "FullyQualifiedName~GameHappyPath"`
+- Client core, the **fast mobile tier** (device-free, < 1 s): `dotnet test tests/HotDice.Client.Tests/HotDice.Client.Tests.csproj`
+- Device, the **slow mobile tier** (needs a booted emulator/simulator; deliberately **not** in `HotDice.sln`, so `dotnet test HotDice.sln` never reaches it — no filter needed): `UITEST_PLATFORM=android bash tests/scripts/device-happy-path.sh`
+- Just what your uncommitted change can affect: `.claude/hooks/test-on-edit.sh --affected` lists those fast projects (the Stop hook below runs them).
+
+**Run it locally against a local backend:** `tests/scripts/run-local.sh web|android|ios` boots Postgres and the WebApp, then for a mobile target deploys the shell to one pinned emulator/simulator with the backend URL baked in. Runbook: [`docs/mobile-local-loop.md`](docs/mobile-local-loop.md).
 
 `HotDice.WebTests` boots the real host with **Alba**; provide Postgres via **`FARKLE_TEST_PG`** (a
 connection string) or let it spin a **Testcontainers** `postgres:16-alpine`. There is **no EventStore** —
@@ -377,6 +382,9 @@ Builds + lints the Bicep + PSRule, credential-free. This is the gate for infra c
 - **`CI - Mobile Shell` (`mobile-shell.yml`)** — PR compile gate. Builds `HotDice.Shell` for the Android head on Linux (installs `maui-android`), **no signing, no device**. The shell is deliberately not in `HotDice.sln`, so it's built on its own here.
 - **`CD - Mobile Device Builds` (`mobile-build.yml`, #338)** — on merge to `main`, produces signed store-ready **`.aab`** (Android/Linux) and **`.ipa`** (iOS/macOS) via the reusable `mobile-android-build.yml` / `mobile-ios-build.yml` (`workflow_call`) + the `setup-maui` composite action. Version is Play-safe monotonic from `.github/scripts/mobile-version.sh` (`version_code = github.run_number`, guarded against the 2.1e9 ceiling; tested by `tests/scripts/mobile-version.test.sh`). Signing material is base64 **repository secrets** decoded at build time (never in the repo) — encode/rotate runbook: [`docs/mobile-signing-secrets.md`](docs/mobile-signing-secrets.md). Until those secrets exist each job builds **unsigned** with a warning, so the gate is provable from day one. Store upload is #340.
 - **`CI - Mobile Device UI` (`mobile-device-uitest.yml`, #339)** — per-PR on-device UI happy path. A fast device-free preflight (`HotDice.Client.Tests`) gates a KVM-accelerated Android emulator (`reactivecircus/android-emulator-runner`, AVD snapshot cached) that installs the built APK, starts Appium, runs `HotDice.DeviceTests` via `tests/scripts/device-happy-path.sh`, and upserts a PR comment (marker `<!-- device-uitest-report -->`) with screenshots + video. **Non-blocking** (`continue-on-error`) in this first increment; the iOS gate, the nightly breadth matrix, and the flip to required are follow-ups (#339). Driver decision: [ADR 0011](docs/decisions/0011-mobile-ui-test-driver.md); runbook: [`docs/mobile-device-testing.md`](docs/mobile-device-testing.md).
+
+### `.github/workflows/tooling-scripts.yml` (name: **CI - Tooling Scripts**) — PRs touching `.claude/**` or the tooling scripts
+Runs `tests/scripts/test-on-edit.test.sh` and `tests/scripts/run-local.test.sh` (stubbed `dotnet`/`adb`/`xcrun`, no SDK or device) on Linux **and** on macOS under the system bash 3.2, so the hook and the run loop stay portable to a Mac.
 
 ### Deployment (CD) — two paths
 Deploys to Azure run on push to `main` (full runbook in [`infra/OPERATIONS.md`](../infra/OPERATIONS.md)). The line is *resource topology/config vs. just the running app version*:
@@ -650,7 +658,17 @@ When in doubt, do the reversible part and ask about the rest — don't stall the
 
 > Repo-scoped commands in `.claude/commands/` encode this workflow: **`/new-story <issue#> <description>`**
 > (branch from fresh `origin/main`, restate the acceptance criteria, record `Closes #N`) and **`/pr`**
-> (review the diff, fill the Definition-of-Done template, open and subscribe).
+> (review the diff, fill the Definition-of-Done template, open and subscribe). **`/verify [claim]`** runs the
+> fast gate, launches the affected target against a local backend, drives the flow the change touches, and
+> reports each step as passed / failed / skipped (mirrored for other agents in `.agents/skills/verify/`).
+>
+> **Test-on-edit Stop hook** (`.claude/hooks/test-on-edit.sh`, wired in `.claude/settings.json`): at the end
+> of every turn it runs the fast test projects your uncommitted `.cs`/`.razor`/`.csproj` changes can affect
+> (never WebTests, E2E or device tests) and feeds a red result back as a blocking message. It is silent when
+> nothing relevant changed, reports each tree state once, never re-blocks an identical failure, and only
+> *warns* on a missing SDK, a NuGet restore/audit failure or a timeout. Disable with `HOTDICE_TEST_ON_EDIT=0`;
+> pass extra `dotnet test` args with `HOTDICE_TEST_ON_EDIT_ARGS`. A red block from it is real feedback: fix it,
+> or tell the user why it is not caused by your change.
 
 ### Starting a New Feature
 Always sync with the latest `main` first, then branch from it:

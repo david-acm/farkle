@@ -1,0 +1,45 @@
+name: CI - Tooling Scripts
+
+# Shell tests for the developer/agent tooling (#342): the test-on-edit Stop hook and the local run
+# loop. They need no .NET SDK, device or network — dotnet/adb/xcrun/docker/curl are stubbed — so this
+# is a seconds-long gate. macOS runs them under the system /bin/bash 3.2, which is what a Mac
+# developer's `#!/usr/bin/env bash` resolves to without Homebrew bash.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.claude/**'
+      - 'tests/scripts/test-on-edit*'
+      - 'tests/scripts/run-local*'
+      - '.github/workflows/tooling-scripts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Tooling script tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the system bash 3.2 on macOS
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/sysbash"
+          ln -sf /bin/bash "$RUNNER_TEMP/sysbash/bash"
+          echo "$RUNNER_TEMP/sysbash" >> "$GITHUB_PATH"
+
+      - name: test-on-edit Stop hook
+        run: |
+          bash --version | head -n1
+          bash tests/scripts/test-on-edit.test.sh
+
+      - name: run-local loop
+        run: bash tests/scripts/run-local.test.sh

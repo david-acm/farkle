@@ -41,9 +41,12 @@ All architectural decisions are documented in [`docs/decisions/`](file:///Users/
 2. **Test Tiers:**
    * **Domain Unit Tests** (`tests/HotDice.Tests/`): Fast, in-memory tests of pure deciders and aggregate evolution.
    * **Integration Tests** (`tests/HotDice.WebTests/`): Wolverine Alba scenarios against Testcontainers PostgreSQL/Marten.
-   * **UI Component Tests** (`tests/HotDice.Ui.Tests/`): bUnit component tests.
-   * **E2E Tests** (`tests/HotDice.E2ETests/`): Playwright browser tests.
-3. **Build Integrity:**
+   * **UI Component Tests** (`tests/HotDice.SpaTests/`): bUnit component + BlazorState handler tests.
+   * **Client core — the fast mobile tier** (`tests/HotDice.Client.Tests/`): app lifecycle + API client factory, device-free.
+   * **E2E Tests** (`tests/HotDice.E2eTests/`): Playwright browser tests (+ `Category=Storyboard` screenshots).
+   * **Device — the slow mobile tier** (`tests/HotDice.DeviceTests/`, outside `HotDice.sln`): Appium on a booted emulator/simulator via `tests/scripts/device-happy-path.sh`.
+3. **Fast feedback tooling:** `.claude/hooks/test-on-edit.sh --affected` lists the fast test projects your uncommitted changes can affect (Claude Code runs them automatically as a Stop hook); the `verify` skill drives a change end to end; `tests/scripts/run-local.sh web|android|ios` runs the app against a local backend ([docs/mobile-local-loop.md](docs/mobile-local-loop.md)).
+4. **Build Integrity:**
    * Always compile with **warnings as errors** (`TreatWarningsAsErrors=true`).
    * Do not ignore or suppress compiler warnings.
 
