@@ -12,6 +12,11 @@ and `HotDice.WebTests`, so there's one regeneration command for all consumers.
 ## Steps
 
 1. Edit the DTO in `src/HotDice.Contracts/HttpResponses.cs` (or `HttpRequests.cs`).
+   > **New or removed endpoint?** Run the Wolverine codegen first
+   > (`dotnet run --project src/WebApp --no-launch-profile -- codegen write`, see `CLAUDE.md`) and
+   > rebuild. The committed `Internal/Generated/.../GeneratedHttpEndpointRegistry.cs` is compiled into
+   > the host and is what the OpenAPI boot lists, so a route missing from it is silently missing from
+   > `swagger.json` too (found while adding the AbandonGame slice, #392).
 2. Regenerate `swagger.json`. Since #303 this is emitted by ASP.NET's built-in OpenAPI
    generator (`Microsoft.Extensions.ApiDescription.Server`), which **boots the host**, so a
    reachable Postgres is required (Marten + Identity). Point `ConnectionStrings:Identity` at one:

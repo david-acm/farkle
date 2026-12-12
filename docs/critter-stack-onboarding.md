@@ -82,7 +82,7 @@ Read that endpoint top to bottom — it is the whole pattern:
   `GetGame` reads the `GameState` snapshot straight off Marten by key (`IQuerySession`).
 
 Every mutating slice (`JoinPlayer`, `BeginGame`, `RollDice`, `KeepDice`, `SetDiceAside`,
-`ReturnDice`, `PassTurn`) follows `PassTurn` exactly, differing only in the decider, the response
+`ReturnDice`, `PassTurn`, `AbandonGame`) follows `PassTurn` exactly, differing only in the decider, the response
 mapper, and which `GameNotifications.*` it returns. (`RollDice` also injects `IRandom`.)
 
 ### The broadcast chain (cascaded notification → SignalR)
@@ -91,7 +91,7 @@ When a slice returns a `GameNotifications.*` record, Wolverine publishes it thro
 **outbox** once the event append commits, and this handler chain runs:
 
 ```
-Features/GameNotifications.cs            (LobbyChanged, GameBegan, DiceRolled, TableChanged, TurnChanged)
+Features/GameNotifications.cs            (LobbyChanged, GameBegan, DiceRolled, TableChanged, TurnChanged, PlayerAbandoned)
   -> Application/GameBroadcastHandler.cs (Wolverine Handle(...) per notification)
   -> Application/GameNotifier.cs         (reloads the fresh GameState via IQuerySession, then pushes it
                                           straight through IHubContext<GameHub> — no port, ADR 0005)

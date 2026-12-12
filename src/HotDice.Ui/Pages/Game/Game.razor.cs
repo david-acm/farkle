@@ -275,7 +275,10 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     {
       await InvokeAsync(async () =>
       {
-        var stillSeated = GameState.HasJoined && GameState.GameId.Value == payload.GameId;
+        // Announce only to players who stay: not to a client that already left that game, and not
+        // to the leaver themself (their own echo can arrive before their HTTP call returns).
+        var stillSeated = GameState.HasJoined && GameState.GameId.Value == payload.GameId
+                          && GameState.PlayerId.Value != payload.PlayerId;
         await Mediator.Send(new GameState.RemotePlayerAbandoned.Action(payload, traceId));
         if (stillSeated && !string.IsNullOrWhiteSpace(payload.PlayerName))
           Snackbar.Add($"{payload.PlayerName} left the game", Severity.Info);
