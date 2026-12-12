@@ -16,4 +16,12 @@ public interface IGameHubSession
     Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default);
 
     Task DisconnectAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Raised after the connection recovered on its own (SignalR automatic reconnect) and has
+    /// re-joined the game's group. Nothing broadcast while it was down is replayed, so listeners
+    /// re-fetch the game. Raised only after the re-join, so a broadcast cannot slip into the gap
+    /// between the fetch and the group membership.
+    /// </summary>
+    event Func<Task>? Reconnected;
 }

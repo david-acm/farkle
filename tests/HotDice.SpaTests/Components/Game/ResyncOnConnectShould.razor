@@ -19,4 +19,21 @@
     cut.WaitForAssertion(() =>
       Mock.Get(GameService).Verify(s => s.GetGameStateAsync(It.IsAny<int>()), Times.AtLeastOnce()));
   }
+
+  // A SignalR automatic reconnect re-joins the group but replays nothing broadcast while the socket
+  // was down: the page must reconcile against the snapshot again, exactly as it does on connect.
+  [Fact]
+  public async Task ReconcileGameState_AfterAnAutomaticReconnect()
+  {
+    var cut = Render(@<Game></Game>);
+    JoinLobby(cut, "Bob", assignedPlayerId: 2, hostPlayerId: 1);
+    cut.WaitForAssertion(() =>
+      Mock.Get(GameService).Verify(s => s.GetGameStateAsync(It.IsAny<int>()), Times.AtLeastOnce()));
+    Mock.Get(GameService).Invocations.Clear();
+
+    await cut.InvokeAsync(HubService.RaiseReconnectedAsync);
+
+    cut.WaitForAssertion(() =>
+      Mock.Get(GameService).Verify(s => s.GetGameStateAsync(It.IsAny<int>()), Times.Once()));
+  }
 }

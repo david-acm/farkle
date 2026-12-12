@@ -14,10 +14,24 @@ namespace HotDice.Client.Lifecycle;
 /// The shell raises the events (MAUI's <c>Window.Activated</c>/<c>Deactivated</c>); this type holds
 /// the rules and depends on nothing platform-specific, so it is covered by desktop unit tests.
 /// </remarks>
-public sealed class GameSessionLifecycle(IGameHubSession hub, IGameSnapshotRefresher snapshots)
+public sealed class GameSessionLifecycle
 {
+    private readonly IGameHubSession        hub;
+    private readonly IGameSnapshotRefresher snapshots;
     private int? _gameId;
     private int  _playerId;
+
+    public GameSessionLifecycle(IGameHubSession hub, IGameSnapshotRefresher snapshots)
+    {
+        this.hub       = hub;
+        this.snapshots = snapshots;
+        // An automatic reconnect happens without us; it replays nothing that was broadcast while
+        // the socket was down, so the snapshot is re-fetched (the hub raises this after re-joining).
+        hub.Reconnected += RefreshAfterReconnectAsync;
+    }
+
+    private Task RefreshAfterReconnectAsync() =>
+        _gameId is { } gameId ? snapshots.RefreshAsync(gameId) : Task.CompletedTask;
 
     /// <summary>True while the realtime connection is live for the active session.</summary>
     public bool IsConnected { get; private set; }
