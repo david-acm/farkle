@@ -36,6 +36,19 @@ public class GameTelemetryShould
   }
 
   [Fact]
+  public void PromoteTheAbandoningPlayerToThePlayerIdDimension()
+  {
+    var logger = new CapturingLogger();
+
+    // #392 — a departure is sliceable per player like every other player-attributed event.
+    GameTelemetry.Log(logger, gameId: 42, @event: new GameEvents.V1.PlayerAbandoned(42, 3), position: 9);
+
+    var entry = logger.Entries.Should().ContainSingle().Subject;
+    entry.Properties.Should().Contain(p => p.Key == "EventType" && Equals(p.Value, "PlayerAbandoned"));
+    entry.Properties.Should().Contain(p => p.Key == "PlayerId" && Equals(p.Value, 3));
+  }
+
+  [Fact]
   public void LeavePlayerIdNull_ForEventsWithoutAPlayer()
   {
     var logger = new CapturingLogger();
