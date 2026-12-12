@@ -19,7 +19,7 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 
 | Data | Leaves the device? | Stored where | Required to play? | Evidence |
 |---|---|---|---|---|
-| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game, and readable by anyone who has the six-digit game code (reading a game needs no login) | Game event stream in PostgreSQL (kept with the game). **Not sent to analytics or diagnostics** — see the note under this table | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `PlayerJoined` in `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
+| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game, readable by anyone who has the six-digit game code (reading a game needs no login), and, once the game finishes, also listed in the public game history (`GET /api/games/history`, no login, and the `/history` page), which shows every finished game's display names, scores, winner and start/finish times and can be searched by name (`src/HotDice/Features/GetGameHistory/`, #391) | Game event stream in PostgreSQL (kept with the game). **Not sent to analytics or diagnostics** — see the note under this table | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `PlayerJoined` in `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
 | **Gameplay actions** (rolls, kept dice, scores, game code, seat number) | Yes | Game event stream. Diagnostics see each action only as a request (its URL carries the game code and seat number) | Yes | `src/HotDice/Domain/GameAggregate/GameEvents.cs`; routes in `src/HotDice/Features/*/` |
 | **Feedback** — free-text message, thumbs up/down, the route, the game code, the player's seat number and the game stage, plus the server's timestamp | Yes, only if the player sends feedback | `feedback-{sessionId}` event stream, and a read model of feedback indexed by game | **No — optional** | `src/HotDice/Domain/Feedback/FeedbackEvents.cs`, `src/HotDice/Features/Feedback/SubmitFeedbackEndpoint.cs`, `src/HotDice.Ui/Services/FeedbackService.cs`. **Written for the state after pull request #401 (issue #277) merges**: on `main` before it, the UI sends only the message, thumbs choice, game code and route. Because the seat number and game code travel with the message, feedback can be tied to a seat — and so to a display name — in that game |
 | **Feedback session id** — a random GUID generated in the app, kept in the WebView's local storage | Yes, only with feedback | Stream key of the feedback stream | No | `src/HotDice.Ui/Services/FeedbackService.cs` |
@@ -32,8 +32,9 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 `main` **nothing calls it** outside a unit test: the `GameTelemetryHandler` that `CLAUDE.md` describes
 does not exist. So today no domain event and no display name reaches Application Insights. Issue #242
 is restoring domain-event telemetry and has been told **not to send display names**. This inventory
-and the store answers are written for that state: names are stored with the game and visible to
-anyone with the game code, and are not used for analytics. If that work ever does send names, the
+and the store answers are written for that state: names are stored with the game, visible to
+anyone with the game code and, for finished games, in the public game history, and are not used
+for analytics. If that work ever does send names, the
 Play "Name" and Apple "User ID" rows gain the Analytics purpose and the policy must say so.
 
 **Not handled by the mobile app:**
