@@ -1,5 +1,6 @@
+using HotDice.ApiClient.Models;
+using HotDice.Domain.GameAggregate;
 using HotDice.WebTests.Harness;
-using Microsoft.Kiota.Abstractions;
 
 namespace HotDice.WebTests.Slices;
 
@@ -32,9 +33,10 @@ public class KeepDiceShould(AppFixture fixture) : IntegrationTest(fixture)
     var pass = await PassAsync(gameId, player1);
 
     // Player 1's dice — including the scoring die they kept — are still on the table.
-    var ex = await Assert.ThrowsAsync<ApiException>(
+    var problem = await Assert.ThrowsAsync<HttpValidationProblemDetails>(
       () => KeepAsync(gameId, pass!.CurrentPlayerId!.Value, [scorers[0]]));
-    Assert.Equal(400, ex.ResponseStatusCode);
+    Assert.Equal(400, problem.ResponseStatusCode);
+    Assert.Equal(nameof(DiceNotAllowedToBeKept), problem.Title);
   }
 
   private static int DieScore(int die) => die == 1 ? 100 : 50;
