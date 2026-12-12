@@ -209,7 +209,7 @@ done
 echo "$method $url" >> "$CALLS"
 [ -n "$data" ] && [ "${data#@}" = "$data" ] && echo "BODY $data" >> "$CALLS"
 if [ -n "${STUB_FAIL_ON:-}" ] && [[ "$url" == *"$STUB_FAIL_ON"* ]]; then
-  echo '{"error":{"code":403,"message":"APK specifies a version code that has already been used."}}'
+  echo "{\"error\":{\"code\":403,\"message\":\"${STUB_FAIL_MSG:-APK specifies a version code that has already been used.}\"}}"
   exit 22
 fi
 case "$method $url" in
@@ -261,6 +261,18 @@ run "$PLAY" "${PLAY_ENV[@]}" STUB_FAIL_ON=/bundles
 grep -q "already been used" <<<"$OUT"; check "prints Play's error message" "$?"
 grep -q "^DELETE .*/edits/edit-42$" "$WORK/calls"; check "deletes the open edit" "$?"
 ! grep -q ":commit" "$WORK/calls"; check "never commits" "$?"
+
+echo "Play 6: the app's first bundle (which the API cannot create) fails with the manual step spelled out"
+run "$PLAY" "${PLAY_ENV[@]}" STUB_FAIL_ON=/applications/com.davidacm.hotdice/edits STUB_FAIL_MSG="Package not found: com.davidacm.hotdice."
+[ "$RC" -ne 0 ]; check "exits non-zero" "$?"
+grep -qi "first" <<<"$OUT" && grep -q "Play Console" <<<"$OUT"; check "says the first bundle must be uploaded in the Play Console" "$?"
+grep -q "mobile-store-release.md" <<<"$OUT"; check "points at the runbook" "$?"
+
+echo "Play 7: a draft app tells you to set PLAY_RELEASE_STATUS=draft"
+run "$PLAY" "${PLAY_ENV[@]}" STUB_FAIL_ON=/tracks/ STUB_FAIL_MSG="Only releases with status draft may be created on draft app."
+[ "$RC" -ne 0 ]; check "exits non-zero" "$?"
+grep -q "PLAY_RELEASE_STATUS=draft" <<<"$OUT"; check "names the variable to set" "$?"
+grep -q "^DELETE .*/edits/edit-42$" "$WORK/calls"; check "abandons the edit" "$?"
 
 echo "Play 5: the access token never appears in the output"
 run "$PLAY" "${PLAY_ENV[@]}"
