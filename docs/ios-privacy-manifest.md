@@ -68,14 +68,16 @@ is silently ignored.
 
 The device build is the only place this can be proven (a Linux runner cannot build the iOS head).
 
-1. Download the `.ipa` artifact from a `CD - Mobile Device Builds` run.
+1. Download the `hotdice-ios-<version>` artifact from a **signed** `CD - Mobile Device Builds` run (the
+   iOS job publishes an `.ipa` only when the signing secrets are set; an unsigned run builds for the
+   simulator and uploads no `.ipa`).
 2. ```bash
-   unzip -l HotDice.ipa | grep -i PrivacyInfo.xcprivacy
+   unzip -l *.ipa | grep -i PrivacyInfo.xcprivacy
    ```
-   Expect `Payload/HotDice.Shell.app/PrivacyInfo.xcprivacy` — at the **root** of the `.app`, not in a
+   Expect `Payload/<app name>.app/PrivacyInfo.xcprivacy` — at the **root** of the `.app`, not in a
    subfolder.
 3. ```bash
-   unzip -p HotDice.ipa 'Payload/*.app/PrivacyInfo.xcprivacy' | plutil -lint -
+   unzip -p *.ipa 'Payload/*.app/PrivacyInfo.xcprivacy' | plutil -lint -
    ```
    (macOS) confirms it is a valid property list.
 4. After the first TestFlight upload, watch the owner's inbox: Apple emails a warning listing any

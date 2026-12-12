@@ -19,12 +19,13 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 
 | Data | Leaves the device? | Stored where | Required to play? | Evidence |
 |---|---|---|---|---|
-| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game | Game event stream in PostgreSQL (kept with the game); also appears in diagnostics because whole game events are logged | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `GameTelemetry.Log` in `src/HotDice/Application/GameTelemetry.cs` logs `{@GameEvent}` |
+| **Display name** the player types | Yes — to the HotDice server; shown to the other players in the game, and readable by anyone who has the six-digit game code (reading a game needs no login) | Game event stream in PostgreSQL (kept with the game); also appears in diagnostics because whole game events are logged | Yes | `JoinPlayerRequest` in `src/HotDice.Shared/Contracts/HttpRequests.cs`; `GameTelemetry.Log` in `src/HotDice/Application/GameTelemetry.cs` logs `{@GameEvent}` |
 | **Gameplay actions** (rolls, kept dice, scores, game code, seat number) | Yes | Game event stream; diagnostics | Yes | `src/HotDice/Domain/GameAggregate/GameEvents.cs` |
-| **Feedback** — free-text message, thumbs up/down, and the game/seat/stage/route it was sent from | Yes, only if the player sends feedback | `feedback-{sessionId}` event stream | **No — optional** | `src/HotDice/Domain/Feedback/FeedbackEvents.cs`, `src/HotDice/Features/Feedback/SubmitFeedbackEndpoint.cs` |
+| **Feedback** — free-text message, thumbs up/down, and the game code and route it was sent from (the API also accepts a seat and stage; the UI does not send them — `src/HotDice.Ui/Services/FeedbackService.cs`) | Yes, only if the player sends feedback | `feedback-{sessionId}` event stream | **No — optional** | `src/HotDice/Domain/Feedback/FeedbackEvents.cs`, `src/HotDice/Features/Feedback/SubmitFeedbackEndpoint.cs` |
 | **Feedback session id** — a random GUID generated in the app, kept in the WebView's local storage | Yes, only with feedback | Stream key of the feedback stream | No | `src/HotDice.Ui/Services/FeedbackService.cs` |
 | **Request diagnostics** — time, URL, status, duration of each API call, plus a city/country estimated from the IP address | Collected by the server about every request | Azure Application Insights / Log Analytics | Yes (cannot be turned off by the player) | `src/WebApp/Telemetry/`; IP handling per Microsoft: the address is used for a geolocation lookup and `0.0.0.0` is stored (<https://learn.microsoft.com/azure/azure-monitor/app/ip-collection>) — `infra/modules/workload.bicep` does not set `DisableIpMasking` |
-| **On-device state** — display name and seat for the current game; the feedback session id | No | WebView session/local storage inside the app sandbox | — | `src/HotDice.Ui/Pages/Game/Game.razor.cs` |
+| **Client description** — the `User-Agent` header the API client and the SignalR client attach to each request (library and runtime versions, operating system) | Yes, on every request | ⚠️ Not confirmed whether the diagnostics service stores it; treat as part of request diagnostics | Yes | Set by the Kiota and SignalR client libraries, not by HotDice code |
+| **On-device state** — display name and seat for the current game; the feedback session id | No (on Android, `android:allowBackup="true"` in the manifest means the device's own cloud backup may include it) | WebView session/local storage inside the app sandbox | — | `src/HotDice.Ui/Pages/Game/Game.razor.cs` |
 
 **Not handled by the mobile app:**
 
@@ -51,21 +52,25 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 Neither is loaded by the app's page (`src/HotDice.Shell/wwwroot/index.html`).
 
 **A dependency to keep in view — account email in logs.** `src/WebApp/Auth/RegisterEndpoint.cs` and
-`LoginEndpoint.cs` log the account email address on success, which reaches Application Insights. The
+`LoginEndpoint.cs` log the account email address — on successful registration and login, and on every
+**failed** login attempt — which reaches Application Insights. The
 mobile app never calls those endpoints today (no sign-in screen), so the app-side answers "no email
 collected" are true **either way** — whether or not that logging is later removed. They stop being
 true the day a sign-in screen ships in the shared UI: that change must add *Email address* (Google)
 and *Contact Info → Email Address* (Apple), revisit "linked to the user", and bring the stores'
 account-deletion requirements into force.
 
-> If any lane adds an SDK to the shell, a sign-in screen, the App Insights script to the app page, or
-> a new permission, this table and the three declarations are wrong until updated. Issue #277
-> (feedback icon and rage-click telemetry) is the most likely next change.
+> If any change adds an SDK to the shell, a sign-in screen, the App Insights script to the app page,
+> or a new permission, this table and the three declarations are wrong until updated. The feedback
+> widget's rage-click detection (issue #277) already ships in the shared UI and is inert in the app
+> only because the app's page does not load the `farkleRageClick` / `farkleTelemetry` helpers — it
+> becomes live, and declarable, the day that page loads them.
 
 ## What is missing today
 
 1. **There is no `/privacy` or `/support` page in the web app.** `src/HotDice.Ui/Pages/` has Home,
-   About, Scoring and Release notes only. The listing files already point at
+   About, Scoring, Release notes and the game page — plus two routable project-template leftovers,
+   `/counter` and `/weather`, which should be removed before a store review sees them. The listing files already point at
    `https://hotdice.davidacm.dev/privacy` and `/support`
    (`assets/appstore/en-US/privacy_url.txt`, `support_url.txt`, `assets/play/en-US/privacy_url.txt`).
    Adding the two pages is UI work in `src/HotDice.Ui` and was outside issue #341's docs-and-assets
@@ -79,7 +84,10 @@ account-deletion requirements into force.
 3. **The publisher's legal name** (`<PUBLISHER_NAME>` in the draft, `<LEGAL_NAME>` in
    `assets/appstore/en-US/copyright.txt`).
 4. **The backend must stay up.** `infra/OPERATIONS.md` describes a scheduled provision/teardown of the
-   workload resource group, and a teardown deletes the database. A store reviewer or tester who opens
+   workload resource group, and a teardown deletes the database. Separately, `hotdice.davidacm.dev`
+   appears only as `DefaultBackendUrl` in the shell — no custom-domain binding for it was found in
+   `infra/`, so whether that host survives a re-provision (which gives the app a new default address)
+   is **not verified**. The app and all three listing URLs depend on it. A store reviewer or tester who opens
    the app while the backend is down sees an app that cannot start a game — the most likely cause of
    a rejection — and the privacy/support URLs go dark with it. Before submitting to either store,
    either disable the teardown schedule (`LIFECYCLE_ENABLED`) or host the two pages somewhere that

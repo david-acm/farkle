@@ -43,7 +43,7 @@ the owner sign-off record. The listing text and asset manifest live in [`../asse
 | [`google-play-enrollment.md`](google-play-enrollment.md) | Google Play developer account |
 | [`apple-developer-enrollment.md`](apple-developer-enrollment.md) | Apple Developer Program membership, EU trader status |
 | [`play-app-signing.md`](play-app-signing.md) | Play App Signing, first manual upload, upload-key reset |
-| [`play-publisher-service-account.md`](play-publisher-service-account.md) | Service account for CI uploads to Google Play |
+| [`play-publisher-service-account.md`](play-publisher-service-account.md) | Keyless CI identity for uploads to Google Play (Workload Identity Federation) |
 | [`app-store-connect-api-key.md`](app-store-connect-api-key.md) | API key for CI uploads to TestFlight |
 | [`privacy-policy-and-support.md`](privacy-policy-and-support.md) | Privacy policy and support URLs; **the data inventory** |
 | [`play-data-safety.md`](play-data-safety.md) | ⚠️ Play Data safety declaration |

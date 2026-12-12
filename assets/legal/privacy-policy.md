@@ -4,7 +4,8 @@
 > the page both stores link to. Publishing steps, the values still to fill in
 > (`<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`) and the facts each statement rests on are in
 > [`docs/privacy-policy-and-support.md`](../../docs/privacy-policy-and-support.md). Do not paste this
-> into a console or onto the site until the sign-off block in that runbook is filled in.
+> into a console or onto the site until its row in the owner sign-off record in
+> [`docs/store-readiness.md`](../../docs/store-readiness.md) is filled in.
 
 **Effective date:** `<EFFECTIVE_DATE>`
 
@@ -21,27 +22,30 @@ HotDice is a free multiplayer dice game for iPhone, iPad, Android and the web, p
 ## What we handle, and why
 
 **Display name.** When you start or join a game you type a name. It is sent to our server, shown to
-the other players in that game, and stored with the game's history so the scoreboard works. Please
-do not use your full real name or anything else you would not want other players to see.
+everyone in that game, and stored with the game's history so the scoreboard works. A game is not
+private: anyone who has its game code can see the names in it. Please do not use your full real name
+or anything else you would not want other people to see.
 
 **Game activity.** Your rolls, the dice you keep, your scores and the game code are sent to our
 server and stored as the game's history. This is what makes the game work across everyone's devices.
 
 **Feedback you choose to send.** If you use the feedback button, we store the message you write, the
-thumbs-up or thumbs-down you pick, and where in the game you were when you sent it. A random
+thumbs-up or thumbs-down you pick, and which game and screen you sent it from. A random
 identifier generated on your device groups your feedback messages together; it is not connected to
 your name, your device's advertising identifier, or anything outside this game. Sending feedback is
 always optional.
 
 **Diagnostics.** Our server records technical information about the requests the game makes — such
-as the time, the address requested, whether it succeeded and how long it took — so we can find and
+as the time, the address requested, whether it succeeded, how long it took, and the app version and
+operating system your device reports — so we can find and
 fix problems. Your IP address is used by our hosting provider to deliver the service and to estimate
 a city and country for diagnostics; our diagnostics system is configured not to store the IP address
 itself. Game activity, including display names, also appears in these diagnostic records.
 
 **Information stored on your device.** The game keeps your display name and player number for the
 current game, and the random feedback identifier, in the app's own storage on your device so a game
-survives a reload. Uninstalling the app removes them.
+survives a reload. Uninstalling the app normally removes them, although your device's own backup
+feature may restore app data if you reinstall.
 
 **On the website only.** The web version of the game additionally uses a diagnostics script that
 sets cookies to tell one visit from another and records which buttons are used, and it loads fonts
@@ -55,7 +59,8 @@ information, health information, or advertising identifiers through the mobile a
 
 ## Who we share it with
 
-- **Other players in your game** see your display name, your dice and your scores.
+- **Other players in your game — and anyone else who has the game code —** can see your display name,
+  your dice and your scores.
 - **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf.
 - **Google Fonts** serves fonts to the website (not the mobile app).
 
@@ -63,8 +68,8 @@ We do not share information with advertisers or data brokers.
 
 ## How long we keep it
 
-Game history and feedback are kept for as long as the game service's database exists; we may delete
-old games at any time. Diagnostic records are kept for a limited period and then deleted
+Game history and feedback are kept for as long as the game service's database exists. We do not
+promise to keep them: the database may be reset, and old games deleted, at any time. Diagnostic records are kept for a limited period and then deleted
 automatically.
 
 ## Deleting your information

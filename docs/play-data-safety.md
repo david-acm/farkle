@@ -64,8 +64,12 @@ the app), installed apps, precise location.
    help page.
 3. **Deletion.** With no accounts, deletion is by request and by match on game code + name. If that
    is not something you will actually do within a reasonable time, answer **No** instead.
-4. **Data kept indefinitely.** Game streams are never deleted automatically today. That is compatible
-   with the form but should be true to the privacy policy's "How long we keep it" section.
+4. **Retention is whatever the infrastructure does.** Nothing in the application deletes game or
+   feedback streams, but the database lives in the disposable workload resource group and a teardown
+   (`infra/OPERATIONS.md`) deletes all of it. So data is neither kept for a promised period nor
+   deleted on a schedule a user could rely on. The form's deletion answer therefore rests on the
+   by-request process in point 3, **not** on automatic deletion, and the privacy policy's "How long we
+   keep it" section says the same.
 
 ## Steps
 

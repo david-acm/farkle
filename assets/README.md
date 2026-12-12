@@ -22,8 +22,9 @@ bash tests/scripts/store-assets.test.sh
 
 Needs only `python3`. It fails if a text is over its store limit, an image is not an accepted pixel
 size or has an alpha channel where the store forbids one, a console-required field has no manifest
-entry, a file under `assets/` is not listed, a placeholder's file has appeared without its status
-being updated, store text uses a name the naming decision excludes, or the manifest's app id and
+entry, a file under `assets/` is not listed, a screenshot folder holds anything but `.png` files, a
+placeholder's file has appeared without its status being updated, an asset marked `ready` still
+contains an unfilled `<PLACEHOLDER>`, the two stores' privacy URLs differ, store text uses a name the naming decision excludes, or the manifest's app id and
 display name drift from `src/HotDice.Shell/HotDice.Shell.csproj`. It is not wired into CI yet (none of
 the `tests/scripts/*.test.sh` scripts are) — run it before pasting anything into a console.
 
@@ -42,12 +43,12 @@ the `tests/scripts/*.test.sh` scripts are) — run it before pasting anything in
 | App icon — `appstore/images/icon-1024.png` | 1024 × 1024 PNG, square, opaque (no alpha), corners not pre-rounded | **Owner** — final brand art. The shell currently ships the .NET template icon (`src/HotDice.Shell/Resources/AppIcon/`); replacing it there is a follow-up shell change once the art exists |
 | Play icon — `play/images/icon-512.png` | 512 × 512, 32-bit PNG (alpha allowed), ≤ 1024 KB | **Owner** — same artwork, exported at 512 |
 | Play feature graphic — `play/images/feature-graphic-1024x500.png` | 1024 × 500 PNG, no alpha | **Owner** |
-| Play phone screenshots — `play/images/phone-screenshots/` | 1080 × 1920 PNG, portrait, no alpha; 3–8 files | Device evidence loop, then the owner picks |
+| Play phone screenshots — `play/images/phone-screenshots/` | 1080 × 1920 PNG, portrait, no alpha; this repo wants at least 3 (the store needs 2 to publish and allows 8) | Device evidence loop, then the owner picks |
 | Play 7-inch tablet — `play/images/tablet-7-screenshots/` | 1200 × 1920 PNG; 4–8 files (optional to publish) | Device evidence loop |
 | Play 10-inch tablet — `play/images/tablet-10-screenshots/` | 1600 × 2560 PNG; 4–8 files (optional to publish) | Device evidence loop |
-| iPhone, large display — `appstore/images/iphone-large-screenshots/` | 1320 × 2868 (or 1290 × 2796, 1260 × 2736) PNG, no alpha; 3–10 files | Device evidence loop |
-| iPhone, medium display — `appstore/images/iphone-medium-screenshots/` | 1206 × 2622 (or 1179 × 2556) PNG, no alpha; 3–10 files | Device evidence loop |
-| iPad 13-inch — `appstore/images/ipad-13-screenshots/` | 2064 × 2752 (or 2048 × 2732) PNG, no alpha; 3–10 files | Device evidence loop — **or** remove iPad from the shell's `UIDeviceFamily` (owner decision) |
+| iPhone, large display — `appstore/images/iphone-large-screenshots/` | 1320 × 2868 (or 1290 × 2796, 1260 × 2736) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop |
+| iPhone, medium display — `appstore/images/iphone-medium-screenshots/` | 1206 × 2622 (or 1179 × 2556) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop |
+| iPad 13-inch — `appstore/images/ipad-13-screenshots/` | 2064 × 2752 (or 2048 × 2732) PNG, no alpha; this repo wants at least 3 (the store accepts 1–10) | Device evidence loop — **or** remove iPad from the shell's `UIDeviceFamily` (owner decision) |
 | `<LEGAL_NAME>`, `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>` | Text placeholders in `appstore/en-US/copyright.txt` and `legal/privacy-policy.md` | **Owner** |
 
 When an asset lands: add the file at the listed path and change its `status` in `manifest.json` in the
@@ -81,7 +82,7 @@ and safe areas and are not the product being reviewed.
 | 1 | `01-roll` | Mid-turn, six dice just rolled, scoring dice visible |
 | 2 | `02-select` | Dice selected with the live selection score showing |
 | 3 | `03-scoreboard` | A multiplayer game with several named players on the scoreboard |
-| 4 | `04-lobby` | The lobby with the game code to share |
+| 4 | `04-lobby` | The lobby with the game code to share — **only once the lobby's Share button and QR code work inside the app** (they do not today; see `docs/app-store-privacy-and-age-rating.md`, section 3). Until then capture the scoring page instead |
 | 5 | `05-win` | The winner banner |
 
 Use obviously fictional player names in screenshots (Alice, Bob, Carol), never real people's.

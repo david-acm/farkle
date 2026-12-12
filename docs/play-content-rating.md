@@ -33,7 +33,7 @@ others). An authority may override its rating; the certificate email carries the
 | Controlled substances (alcohol, tobacco, drugs) | **No** | |
 | Gambling: real-money gambling, or cash/prize payouts | **No** | No money, stakes or prizes anywhere in the game |
 | Gambling: **simulated** gambling (casino games, betting with virtual currency) | **No** — ⚠️ read the question's own wording | HotDice has **no betting or wagering of any kind**, real or virtual: players roll for points and there is no currency, chips, stake or payout. It is a dice *scoring* game, not a casino game. If the questionnaire's wording asks about "dice games" irrespective of betting, stop and answer what it literally asks |
-| Users can interact or exchange content | **Yes** | Real-time multiplayer; each player's typed display name is shown to the others. There is **no chat** and no way to send free text to another player |
+| Users can interact or exchange content | **Yes** | Real-time multiplayer; each player's typed display name is shown to everyone in the game (and to anyone else who has the game code). There is **no chat** and no way to send free text to another player |
 | Shares the user's current location with other users | **No** | |
 | Allows purchase of digital goods | **No** | |
 | Unrestricted internet / browser | **No** | The About page links to GitHub, which opens in the system browser |
@@ -55,7 +55,7 @@ edit answers merely to lower a rating.
 |---|---|---|
 | Privacy policy | `https://hotdice.davidacm.dev/privacy` | `assets/play/en-US/privacy_url.txt` |
 | Ads | **No, my app does not contain ads** | No ad SDK; misdeclaring is itself a violation |
-| App access | **All functionality is available without special access** | No login. Add a reviewer note anyway: *"Multiplayer dice game, no login. Tap Start, enter any name and begin the game — one player is enough to play a full game. To see multiplayer, join the shown game code from a second device or from https://hotdice.davidacm.dev."* (A game can begin with one player: `HasMinimumPlayers.Minimum` in `src/HotDice/Domain/GameAggregate/GameValidator.cs`.) |
+| App access | **All functionality is available without special access** | No login. Add a reviewer note anyway: *"Multiplayer dice game, no login. On the home screen type any name, tap **Start New Game**, then tap **Start the game** in the lobby — one player is enough to play a full game. To see multiplayer, join the shown six-digit game code from a second device."* (A game can begin with one player: `HasMinimumPlayers.Minimum` in `src/HotDice/Domain/GameAggregate/GameValidator.cs`.) |
 | Data safety | See [`play-data-safety.md`](play-data-safety.md) | |
 | Government apps | **No** | |
 | Financial features | **None** | |

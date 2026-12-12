@@ -63,8 +63,8 @@ The app signing key, and therefore every installed copy of the app, is unaffecte
 
 ## What depends on this
 
-- [`play-publisher-service-account.md`](play-publisher-service-account.md) — the service account is
-  granted access to *this* app, so the app must exist first.
+- [`play-publisher-service-account.md`](play-publisher-service-account.md) — the CI publisher identity
+  is granted access to *this* app, so the app must exist first.
 - Issue #340 — CI uploads only work after the manual first upload in step 4.
 
 ## Sources

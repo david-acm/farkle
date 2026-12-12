@@ -16,7 +16,8 @@ drafts, because those are the same console sessions.
 - Both accounts active — [`google-play-enrollment.md`](google-play-enrollment.md), [`apple-developer-enrollment.md`](apple-developer-enrollment.md).
 - Identity confirmed — [`app-identity.md`](app-identity.md).
 - Signed artifacts from `CD - Mobile Device Builds`: `hotdice-android-<version>` (`.aab`) and
-  `hotdice-ios-<version>` (`.ipa`), which need the secrets in [`mobile-signing-secrets.md`](mobile-signing-secrets.md).
+  `hotdice-ios-<version>` (`.ipa` — the iOS job publishes one **only when the signing secrets are
+  set**), which need the secrets in [`mobile-signing-secrets.md`](mobile-signing-secrets.md).
 - The **backend is running and will stay running** for as long as testers or reviewers have the build
   (see "What is missing today" in [`privacy-policy-and-support.md`](privacy-policy-and-support.md)).
 - A list of tester email addresses. **Keep the list out of the repository** — it is personal data.
@@ -66,8 +67,8 @@ signals gambling content), and the contact email. **Save**; a draft does not nee
 4. After 14 days, **Apply for production access** from the dashboard and answer Google's questions
    about the test (who tested, what feedback you got, what you changed).
 
-Promotion to production itself is deliberately a human action in the console — the CI service
-account is not granted it ([`play-publisher-service-account.md`](play-publisher-service-account.md)).
+Promotion to production itself is deliberately a human action in the console — the CI identity
+is not granted it ([`play-publisher-service-account.md`](play-publisher-service-account.md)).
 
 ### Platform requirement to keep in view
 
@@ -78,13 +79,14 @@ target API in **App bundle explorer**, and heed any 16 KB warning the console sh
 
 ## Part A — Apple
 
-### A1. Register the bundle id and create the app record
+### A1. Create the app record
 
-1. <https://developer.apple.com/account> → **Certificates, Identifiers & Profiles → Identifiers → +**
-   → App IDs → App → bundle id **`com.davidacm.hotdice`** (explicit). No capabilities are needed.
-2. App Store Connect → **Apps → + → New App**: platform iOS, name from `assets/appstore/en-US/name.txt`
+The bundle id `com.davidacm.hotdice` was registered in
+[`apple-developer-enrollment.md`](apple-developer-enrollment.md) step 8.
+
+1. App Store Connect → **Apps → + → New App**: platform iOS, name from `assets/appstore/en-US/name.txt`
    (must be unique on the App Store — if it is taken, see `app-identity.md`), primary language English
-   (U.S.), the bundle id just registered, SKU `hotdice-ios`, full user access.
+   (U.S.), that bundle id, SKU `hotdice-ios`, full user access.
 
 ### A2. Save the listing draft
 

@@ -30,7 +30,7 @@ Neither store checks an identifier against domain ownership — it only has to b
 (`mobile-signing-secrets.md`) and the device tests (`mobile-device-testing.md`). The proposal is to
 **keep it**. ⚠️ **Owner decision, and the last chance to change it**: confirm before the first upload
 in [`play-app-signing.md`](play-app-signing.md) step 4 or the bundle-id registration in
-[`store-testing-tracks.md`](store-testing-tracks.md) step A1.
+[`apple-developer-enrollment.md`](apple-developer-enrollment.md) step 8.
 
 ## Name check — do this before creating either listing
 
@@ -54,7 +54,12 @@ below is legal advice.
    copy **does not use the word**: the game is described by genre ("push-your-luck dice game"), and
    `tests/scripts/store-assets.test.sh` fails if "Farkle" appears in any store text. Both stores also
    forbid other parties' trademarks in keywords and titles.
-4. **Keywords.** `assets/appstore/en-US/keywords.txt` contains the folk names `zilch`, `greedy` and
+4. **The name is still visible inside the app.** `src/HotDice.Ui/Pages/About.razor` shows the link
+   text `github.com/david-acm/farkle` (and still describes the backend as EventStoreDB, which is
+   stale). Keeping the word out of the store listing does not keep it out of the product a reviewer
+   opens. ⚠️ Owner decision: accept a repository URL as incidental, or change the About page / rename
+   the repository.
+5. **Keywords.** `assets/appstore/en-US/keywords.txt` contains the folk names `zilch`, `greedy` and
    `10000`. Check those three in the same trademark search and delete any that return a live mark in
    class 9 or 28.
 
@@ -64,6 +69,6 @@ Record the outcome (date, what was searched, the decision) in the sign-off table
 ## What depends on this
 
 - Every other runbook. In particular the identifiers are baked into the provisioning profile
-  (`mobile-signing-secrets.md`), the Play app record (`play-app-signing.md`) and the App Store app
-  record (`store-testing-tracks.md`).
+  (`mobile-signing-secrets.md`), the Play app record (`play-app-signing.md`), the registered App ID
+  (`apple-developer-enrollment.md`) and the App Store app record (`store-testing-tracks.md`).
 - `UITEST_BUNDLE_ID` in `mobile-device-testing.md`.

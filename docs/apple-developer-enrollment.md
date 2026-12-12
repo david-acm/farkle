@@ -57,11 +57,16 @@ it in [`store-readiness.md`](store-readiness.md).
 
    ⚠️ This is a legal self-assessment. **Owner decision and sign-off**; this runbook does not decide it.
 7. Record the **Team ID** (Membership details). It is not a secret; the signing and API-key runbooks need it.
+8. **Register the bundle id** — after confirming it in [`app-identity.md`](app-identity.md), because it
+   is permanent. <https://developer.apple.com/account> → **Certificates, Identifiers & Profiles →
+   Identifiers → +** → App IDs → App → explicit bundle id **`com.davidacm.hotdice`**. No capabilities
+   are needed. The provisioning profile in `mobile-signing-secrets.md` cannot be created until this exists.
 
 ## Verify
 
 - <https://developer.apple.com/account> shows an active membership with a renewal date.
 - App Store Connect opens and **Apps → +** offers **New App**.
+- `com.davidacm.hotdice` is listed under Identifiers.
 - The trader-status banner in App Store Connect is gone.
 
 ## What depends on this

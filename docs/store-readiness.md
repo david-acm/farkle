@@ -13,7 +13,7 @@ were ported from a private enterprise app (see [`mobile-practices-inventory.md`]
 | Can be done in a pull request | Only the owner can do |
 |---|---|
 | Runbooks, listing copy, the asset manifest, the privacy-policy text | Paying for and verifying the two developer accounts |
-| The `/privacy` and `/support` pages (a follow-up PR) | Creating keys and storing them as GitHub secrets |
+| The `/privacy` and `/support` pages (a follow-up PR) | Creating keys and cloud identities, and storing them as GitHub secrets, variables and environments |
 | The privacy-manifest file and `Info.plist` keys | Answering and submitting legal declarations (data safety, ratings, trader status) |
 | Screenshots captured by the device evidence loop | Final icon and feature-graphic art; recruiting testers |
 
@@ -26,41 +26,48 @@ Lead times are why the order matters: start the ⏳ items first.
 
 | # | Task | Runbook | Owner-only? | Blocks |
 |---|---|---|---|---|
-| 1 | Confirm identifiers and run the name/trademark check | [`app-identity.md`](app-identity.md) | Decision | Everything (identifiers are permanent) |
-| 2 | ⏳ Enrol in Google Play (US$25) | [`google-play-enrollment.md`](google-play-enrollment.md) | Yes | 5, 6, 9, 10, 12 |
-| 3 | ⏳ Enrol in / confirm the Apple Developer Program (US$99/yr) and declare EU trader status | [`apple-developer-enrollment.md`](apple-developer-enrollment.md) | Yes | 4, 7, 11, 12 |
-| 4 | Create signing material and store it as secrets | [`mobile-signing-secrets.md`](mobile-signing-secrets.md) | Yes | Signed builds → 5, 12 |
-| 5 | Create the Play app, enrol in Play App Signing, first manual upload | [`play-app-signing.md`](play-app-signing.md) | Yes | 6, issue #340 |
-| 6 | Create the Play publisher service account → secret | [`play-publisher-service-account.md`](play-publisher-service-account.md) | Yes | Issue #340 |
-| 7 | Create the App Store Connect API key → secrets | [`app-store-connect-api-key.md`](app-store-connect-api-key.md) | Yes | Issue #340 |
-| 8 | Publish the privacy policy and support page; settle backend availability | [`privacy-policy-and-support.md`](privacy-policy-and-support.md) | Sign-off + a PR | 9, 10, 11, any review |
-| 9 | ⚠️ Play Data safety | [`play-data-safety.md`](play-data-safety.md) | Yes, with sign-off | Closed test, production |
-| 10 | ⚠️ Play content rating, target audience, other declarations | [`play-content-rating.md`](play-content-rating.md) | Yes, with sign-off | Closed test, production |
-| 11 | ⚠️ App Privacy label, age rating; complete the privacy manifest | [`app-store-privacy-and-age-rating.md`](app-store-privacy-and-age-rating.md), [`ios-privacy-manifest.md`](ios-privacy-manifest.md) | Yes, with sign-off (+ a PR for the manifest) | External TestFlight, App Review |
-| 12 | Listing drafts, internal tracks, ⏳ the 14-day Play closed test | [`store-testing-tracks.md`](store-testing-tracks.md) | Yes | Production |
-| 13 | Final art and screenshots into `assets/` | [`../assets/README.md`](../assets/README.md) | Art: yes. Screenshots: device loop | Submitting for review |
+| 1 | Confirm identifiers and run the name/trademark check | [`app-identity.md`](app-identity.md) | Decision | 2, 3 (identifiers are permanent) |
+| 2 | ⏳ Enrol in Google Play (US$25) | [`google-play-enrollment.md`](google-play-enrollment.md) | Yes | 5, 9, 10 |
+| 3 | ⏳ Enrol in / confirm the Apple Developer Program (US$99/yr), declare EU trader status, register the bundle id | [`apple-developer-enrollment.md`](apple-developer-enrollment.md) | Yes | 4, 7, 11, 12 |
+| 4 | Create signing material and store it as secrets (the Android keystore needs no account; the iOS half needs 3) | [`mobile-signing-secrets.md`](mobile-signing-secrets.md) | Yes | 5, 12 |
+| 5 | Create the Play app, enrol in Play App Signing, first manual upload | [`play-app-signing.md`](play-app-signing.md) | Yes | 6, 12 |
+| 6 | Set up the keyless Play publisher identity (Workload Identity Federation) and the `google-play-internal` environment | [`play-publisher-service-account.md`](play-publisher-service-account.md) | Yes | Issue #340 |
+| 7 | Create the App Store Connect API key and the `testflight` environment | [`app-store-connect-api-key.md`](app-store-connect-api-key.md) | Yes | Issue #340 |
+| 8 | Publish the privacy policy and support page; settle backend availability | [`privacy-policy-and-support.md`](privacy-policy-and-support.md) | Sign-off + a PR | 9, 10, 11 |
+| 9 | ⚠️ Play Data safety | [`play-data-safety.md`](play-data-safety.md) | Yes, with sign-off | Closed test |
+| 10 | ⚠️ Play content rating, target audience, other declarations | [`play-content-rating.md`](play-content-rating.md) | Yes, with sign-off | Closed test |
+| 11 | ⚠️ App Privacy label, age rating; complete the privacy manifest | [`app-store-privacy-and-age-rating.md`](app-store-privacy-and-age-rating.md), [`ios-privacy-manifest.md`](ios-privacy-manifest.md) | Yes, with sign-off (+ a PR for the manifest) | App Review |
+| 12 | Listing drafts, internal tracks, ⏳ the 14-day Play closed test | [`store-testing-tracks.md`](store-testing-tracks.md) | Yes | Closed test, App Review |
+| 13 | Final art and screenshots into `assets/` | [`../assets/README.md`](../assets/README.md) | Art: yes. Screenshots: device loop | Play production, App Review |
+
+The same dependencies as a graph (each arrow is one "Blocks" entry above):
 
 ```mermaid
 flowchart LR
   ID[1 App identity] --> GP[2 Play enrollment]
-  ID --> AP[3 Apple enrollment]
+  ID --> AP[3 Apple enrollment + bundle id]
   AP --> SIGN[4 Signing secrets]
-  GP --> SIGN
-  SIGN --> PAS[5 Play App Signing + first upload]
-  PAS --> SA[6 Play service account]
+  GP --> PAS[5 Play App Signing + first upload]
+  SIGN --> PAS
+  PAS --> WIF[6 Keyless Play publisher identity]
   AP --> KEY[7 App Store Connect API key]
-  SA --> CD[Issue 340: CD to stores]
+  WIF --> CD[Issue 340: CD to stores]
   KEY --> CD
-  PP[8 Privacy policy + support pages] --> DS[9 Data safety]
-  PP --> CR[10 Content rating]
-  PP --> APL[11 App Privacy + age rating + manifest]
+  GP --> DS[9 Data safety]
+  GP --> CR[10 Content rating]
+  AP --> APL[11 App Privacy + age rating + manifest]
+  PP[8 Privacy policy + support pages] --> DS
+  PP --> CR
+  PP --> APL
   PAS --> TT[12 Listing drafts + testing tracks]
   AP --> TT
+  SIGN --> TT
   DS --> CT[Closed test, 14 days]
   CR --> CT
   TT --> CT
   CT --> PROD[Play production]
   APL --> REV[App Review]
+  TT --> REV
   ART[13 Final art + screenshots] --> PROD
   ART --> REV
 ```
@@ -68,16 +75,23 @@ flowchart LR
 **One afternoon** covers 1–7 and the drafts in 12, provided the two enrollments have already cleared.
 The declarations (9–11) are another sitting, after the privacy pages are live.
 
-## GitHub secrets these runbooks create
+## GitHub secrets, variables and environments these runbooks create
 
-Names only — values live in GitHub's encrypted store and the owner's password manager.
+Names only — secret values live in GitHub's encrypted store and the owner's password manager.
+Google Play publishing is **keyless**, so it has variables but no secret.
 
-| Secret | Created by | Consumed by |
-|---|---|---|
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `mobile-signing-secrets.md` | `mobile-android-build.yml` (exists) |
-| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64` | `mobile-signing-secrets.md` | `mobile-ios-build.yml` (exists) |
-| `PLAY_SERVICE_ACCOUNT_JSON` | `play-publisher-service-account.md` | Issue #340's release workflow (not yet written — name proposed here) |
-| `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY` | `app-store-connect-api-key.md` | Issue #340's release workflow (not yet written — names proposed here) |
+| Name | Kind | Created by | Consumed by |
+|---|---|---|---|
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Repository secrets | `mobile-signing-secrets.md` | `mobile-android-build.yml` (exists) |
+| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64` | Repository secrets | `mobile-signing-secrets.md` | `mobile-ios-build.yml` (exists) |
+| `ASC_API_KEY_P8` | **Environment secret** on `testflight` | `app-store-connect-api-key.md` | Issue #340's release workflow |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | Repository variables | `app-store-connect-api-key.md` | Issue #340's release workflow |
+| `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT_EMAIL`, `PLAY_PACKAGE_NAME` | Repository variables | `play-publisher-service-account.md` | Issue #340's release workflow |
+| `testflight`, `google-play-internal` | GitHub environments with required reviewers | the two runbooks above | Issue #340's release workflow (the approval gates) |
+
+The names in the last four rows are the ones agreed with issue #340 (branch
+`feature/340-store-release-cd`); that workflow is not merged yet, so re-check them against its
+release runbook when it lands.
 
 ## Owner sign-off record
 
@@ -93,6 +107,7 @@ details behind it.
 | Apple account type; seller name accepted as public | `apple-developer-enrollment.md` | | | |
 | EU DSA trader status | `apple-developer-enrollment.md` | | | |
 | Who holds console access (people and service identities) | both enrollment runbooks | | | |
+| The lobby Share button and QR code fixed in the app before review | `app-store-privacy-and-age-rating.md` | | | |
 | Privacy policy text and contact address | `privacy-policy-and-support.md` | | | |
 | Backend stays up during testing and review | `privacy-policy-and-support.md` | | | |
 | ⚠️ Play Data safety answers | `play-data-safety.md` | | | |
