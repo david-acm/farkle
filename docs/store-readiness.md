@@ -91,7 +91,9 @@ Google Play publishing is **keyless**, so it has variables but no secret.
 
 The names in the last four rows are the ones agreed with issue #340 (branch
 `feature/340-store-release-cd`); that workflow is not merged yet, so re-check them against its
-release runbook when it lands.
+release runbook when it lands. If Google Play rejects the keyless identity on the first approved run,
+the fallback adds one environment secret on `google-play-internal`
+(`play-publisher-service-account.md`, "Fallback").
 
 ## Owner sign-off record
 

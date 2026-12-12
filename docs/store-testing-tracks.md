@@ -123,7 +123,8 @@ mandatory** at that point — or iPad support is removed from the shell first (�
    Email**. Suggested description: *"Real-time multiplayer dice game. Start a game, share the code,
    roll. Please report anything that looks wrong on your device with the feedback button."*
 4. Upload the first build — by hand with **Transporter** on a Mac until issue #340's workflow exists.
-   Answer the export-compliance question (the app uses only the system's HTTPS; see
+   If asked the export-compliance question (it is answered in the app once issue #340's `Info.plist`
+   change is merged), the answer is that the app uses only the system's HTTPS; see
    [`app-store-privacy-and-age-rating.md`](app-store-privacy-and-age-rating.md), section 3).
 5. Builds stay testable for **90 days**.
 
