@@ -4,6 +4,7 @@ using System.Globalization;
 using HotDice.Ui.Services;
 using HotDice.WebTests.Harness;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace HotDice.WebTests.CrossCutting;
 
@@ -62,6 +63,32 @@ public class RealtimeTelemetryShould(AppFixture fixture) : IntegrationTest(fixtu
     var closed = await _telemetry.WaitForAsync("Realtime.Disconnected");
     closed["detail"].Should().Be("clean");
     long.Parse(closed["durationMs"]!, CultureInfo.InvariantCulture).Should().BeGreaterThanOrEqualTo(0);
+  }
+
+  [Fact]
+  public async Task StillDeliverBroadcastsToAClientBuiltBeforeTheSendTimeExisted()
+  {
+    // A web tab left open across a deploy (or an installed app) binds the payload and the trace id
+    // only. The send time must travel in a way such a client ignores, or SignalR drops the message.
+    var (gameId, player1, _) = await StartTwoPlayerGameAsync();
+    await using var old = new HubConnectionBuilder()
+      .WithUrl(new Uri(Host.Server.BaseAddress, "/hubs/game"), o =>
+      {
+        o.HttpMessageHandlerFactory = _ => Host.Server.CreateHandler();
+        o.Transports = HttpTransportType.LongPolling;
+      })
+      .Build();
+    var received = new TaskCompletionSource<HotDice.Contracts.HttpResponses.GameStateResponse>();
+    old.On<HotDice.Contracts.HttpResponses.GameStateResponse, string?>("DiceRolled",
+      (payload, _) => received.TrySetResult(payload));
+    await old.StartAsync();
+    await old.InvokeAsync("JoinGame", gameId);
+
+    await RollAsync(gameId, player1);
+
+    var payload = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    payload.GameId.Should().Be(gameId);
+    payload.TableCenter.Should().HaveCount(6);
   }
 
   private sealed class RecordingTelemetry : IUiTelemetry
