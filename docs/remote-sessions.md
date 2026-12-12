@@ -12,9 +12,11 @@ The remote-execution containers are **ephemeral and ship without the .NET SDK** 
 regeneration all fail until you install it.
 
 **Why it's missing:** the container is provisioned fresh from a clean clone with
-no SDK layer and **no SessionStart hook configured to install one**, so nothing
-puts `dotnet` on `PATH`. There is no evidence of a prior install in-session
-(no `~/.dotnet`, empty NuGet cache) — it was simply never present, not "lost".
+no SDK layer, so `dotnet` is not on `PATH` until something installs it. The
+repository's **SessionStart hook** (`.claude/hooks/session-start.sh`, wired in
+`.claude/settings.json`) now does that automatically in remote sessions — it runs
+the apt steps below and starts PostgreSQL — so a fresh session normally has the SDK
+by the first prompt.
 
 **Why the usual installer fails:** the environment's network policy is an
 allowlist. `https://dot.net/...` (the `dotnet-install.sh` host) and the SDK CDNs
@@ -41,10 +43,10 @@ This yields `dotnet 10.0.1xx` (satisfies `global.json`'s `10.0.0` +
 **lost when the container is reclaimed**). `dotnet restore`/`tool restore` then
 work against the allowlisted `api.nuget.org`.
 
-> To make this automatic for every web session, add a **SessionStart hook** that
-> runs the steps above (see the `session-start-hook` skill). Until then, run them
-> manually at the start of any web session that needs to build, test, or
-> regenerate the Kiota client / `swagger.json`.
+> These are the steps `.claude/hooks/session-start.sh` runs for you (it is a no-op
+> outside `CLAUDE_CODE_REMOTE=true`). Run them by hand only if that hook failed or
+> is disabled. Without the SDK, the test-on-edit Stop hook skips with a warning
+> rather than blocking.
 
 ## Chromium for Playwright (storyboard / E2E)
 
