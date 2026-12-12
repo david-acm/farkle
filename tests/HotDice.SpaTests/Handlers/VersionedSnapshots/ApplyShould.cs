@@ -195,6 +195,25 @@ public class ApplyShould : HandlerTestContext
     State.DiceInPlay.Select(d => (int)d.Value).Should().Equal(5, 3);
   }
 
+  // The host's own GameBegan broadcast can beat the BeginGame response; the response (same version)
+  // is then dropped, so the broadcast must leave the host ready to roll just as the response would.
+  [Fact]
+  public async Task LetTheHostRoll_WhenTheirGameBeganBroadcastBeatTheBeginResponse()
+  {
+    await RestoreAs(Alice, "Alice", Table(version: 3, current: Alice, turn: 0, center: [], stage: "WaitingForPlayers"));
+    var begin = new TaskCompletionSource<LobbyStateResponse>();
+    Mock.Get(GameService).Setup(s => s.BeginGameAsync(It.IsAny<int>(), It.IsAny<int>())).Returns(begin.Task);
+    var began = Lobby(4, new(Alice, "Alice"), new(Bob, "Bob")) with { Stage = "Rolling", TurnNumber = 1 };
+
+    var beginning = Sender.Send(new GameState.BeginGame.Action());
+    await Sender.Send(new GameState.RemoteGameBegan.Action(began));
+    begin.SetResult(began);
+    await beginning;
+
+    State.IsInLobby.Should().BeFalse();
+    State.CanRoll.Should().BeTrue("play begins with the first player awaiting a roll");
+  }
+
   // ── Version bookkeeping ──────────────────────────────────────────────────────────────────────
 
   // A server built before #422 sends no version (0): such a payload is applied as before.
