@@ -22,10 +22,13 @@ public partial class GameState
     {
       private GameState State => Store.GetState<GameState>();
 
+      // #417 — how many times a read may be overtaken by a broadcast before the resync gives up.
+      internal const int MaxReads = 3;
+
       public override async Task Handle(Action action, CancellationToken aCancellationToken)
       {
-        var snapshot = await service.GetGameStateAsync(State.GameId);
-        if (snapshot is null) return; // game gone — leave state empty, page handles fallback
+        var snapshot = await ReadNotOvertakenAsync();
+        if (snapshot is null) return; // game gone (or broadcasts are live) — leave state as it is
 
         var before = action.IsResync ? Shared(State) : null;
 
@@ -75,6 +78,24 @@ public partial class GameState
 
         if (before is not null)
           await TrackResyncAsync(before, Shared(State));
+      }
+
+      // #417 — the resync runs while this client is already in the game group, so a broadcast can be
+      // applied while the GET is in flight. The server read may predate that broadcast (Bob's resync
+      // reads the lobby, Alice begins, GameBegan lands, then the lobby snapshot arrives), and applying
+      // it would put the player back in the lobby, or off their turn, with nothing left to correct it.
+      // So when a broadcast landed during the read, read again: the new read starts after that
+      // broadcast was sent, so it is at least as new. If broadcasts keep overtaking every read they
+      // are clearly flowing, and they are what keeps the view current: keep it and stop.
+      private async Task<HotDice.Contracts.HttpResponses.GameStateResponse?> ReadNotOvertakenAsync()
+      {
+        for (var read = 0; read < MaxReads; read++)
+        {
+          var seen     = State.BroadcastsReceived;
+          var snapshot = await service.GetGameStateAsync(State.GameId);
+          if (snapshot is null || State.BroadcastsReceived == seen) return snapshot;
+        }
+        return null;
       }
 
       // #242 — missed-broadcast recovery. The parts of the view every player shares and only a

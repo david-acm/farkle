@@ -73,6 +73,12 @@ public partial class GameState : State<GameState>
   // the dice on the table are still theirs to keep (see TurnActionPolicy.CanSelectDice).
   internal int           DiceKeptThisTurn { get; set; }
 
+  // #417 — counts the SignalR broadcasts handed to the store. The resync (RestoreGameState) reads
+  // the server snapshot over HTTP while already in the game group, so a broadcast can land during
+  // that read; comparing this count before and after tells it the snapshot may be older than what
+  // the broadcast just applied, and it reads again rather than overwrite the newer view.
+  internal long BroadcastsReceived { get; set; }
+
   // Per-action validity from the shared policy, layered under "it's my turn" (off-turn or after
   // a win, everything is disabled). Bound by the Roll / Keep / Pass buttons.
   private ActionAvailability TurnActions =>

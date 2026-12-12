@@ -8,10 +8,15 @@ by the device-free tiers.
 
 - **Test project:** `tests/HotDice.DeviceTests` (kept out of `HotDice.sln`, like the shell).
 - **One-command local run:** `tests/scripts/device-happy-path.sh` (see below).
-- **CI gate:** `.github/workflows/mobile-device-uitest.yml` (Android per-PR; iOS + nightly breadth are
-  follow-ups on #339).
+- **Per-PR gate:** `.github/workflows/mobile-device-uitest.yml` (`CI - Mobile Device UI`) — one
+  default phone per platform: an Android emulator and an iOS simulator.
+- **Nightly breadth matrix:** `.github/workflows/mobile-device-nightly.yml`
+  (`CI - Mobile Device Nightly`) — older/newer OS, tablet and low-end shapes; reports on its own.
+- Both call the same two job definitions (`mobile-device-android.yml`, `mobile-device-ios.yml`), so a
+  fix lands in both. See [CI: the per-PR gate and the nightly matrix](#ci-the-per-pr-gate-and-the-nightly-matrix).
 - **Evidence on the PR:** the `deploy-device` job publishes the recording + per-state frames to
-  **GitHub Pages** (`runs/{run_id}/device.html`) and upserts a PR comment linking it. The video plays
+  **GitHub Pages** (`runs/{run_id}/device.html`, one section per platform) and upserts a PR comment
+  with a pass/fail row per platform. The video plays
   **inline in the browser** there — the CI artifact zip only previews images, so the `.mp4` never
   actually played from the download. Same mechanism as the web E2E videos and storyboard screenshots
   (one `runs/{id}/` tree, one root table with a 📱 Device column, the shared `gh-pages-publish` lock).
@@ -19,35 +24,57 @@ by the device-free tiers.
 ## Running it locally
 
 Everything is configured through `UITEST_*` environment variables, so the local run and CI run the
-same test binary. Boot a simulator/emulator first, then:
+same test binary. Start the backend on this machine with scripted dice, boot a simulator/emulator,
+then run the wrapper:
 
 ```bash
-# Android (a booted AVD + `adb` on PATH):
-UITEST_PLATFORM=android \
-UITEST_BACKEND_URL=http://10.0.2.2:5000/ \
-  bash tests/scripts/device-happy-path.sh
+# 1. The backend (Postgres from docker-compose), on plain http with deterministic dice:
+docker-compose up -d
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://0.0.0.0:5000 Dice__Scripted=true \
+  dotnet run --project src/WebApp/WebApp.csproj --no-launch-profile
 
-# iOS (a booted simulator + Xcode):
-UITEST_PLATFORM=ios \
-UITEST_BACKEND_URL=http://127.0.0.1:5000/ \
-  bash tests/scripts/device-happy-path.sh
+# 2a. Android (a booted AVD + `adb` on PATH):
+UITEST_PLATFORM=android bash tests/scripts/device-happy-path.sh
+
+# 2b. iOS (a booted simulator + Xcode; macOS only):
+UITEST_PLATFORM=ios bash tests/scripts/device-happy-path.sh
 ```
 
-The wrapper builds the app (unless `UITEST_APP_PATH` is set), resolves and **pins** the device UDID,
-starts an Appium server (unless `UITEST_APPIUM_URL` is set), records video, runs the one UI class in
-isolation, and drops all artifacts in `test-results/device/<platform>/`.
+On a Mac, port 5000 is usually taken by AirPlay Receiver — run the backend on another port and tell
+the wrapper: `UITEST_BACKEND_URL=http://localhost:5080/ UITEST_APP_BACKEND_URL=http://localhost:5080`.
+
+The wrapper builds the app with the right backend address baked in (unless `UITEST_APP_PATH` is
+set), resolves and **pins** the device UDID, starts an Appium server and waits for it (unless
+`UITEST_APPIUM_URL` is set), records video, runs the one UI class in isolation, and drops all
+artifacts in `test-results/device/<platform>/`:
+
+| File | What it is |
+|---|---|
+| `<platform>-happy-path.mp4` | the screen recording (the primary evidence; the run fails without it) |
+| `<platform>-NN-<state>.png` | a device-level screenshot per state (`launch`, `lobby`, `signalr-join`, …) |
+| `<platform>-NN-failure.html` | the WebView DOM at the moment of a failure |
+| `device-info.txt` | the device, OS and **System WebView version** that was driven |
+| `appium.log` | the Appium server log (on iOS it includes the WebDriverAgent `xcodebuild` output) |
+| `ios-app.log` / `android-logcat.txt` | the app's own log — where a launch crash or a blank WebView explains itself |
+| `backend.log` (CI) | the backend's log for the same run |
+| `device-happy-path.trx`, `dotnet-test.log` | the test result and console output |
+
+To choose the iOS simulator the way CI does: `bash tests/scripts/pick-ios-simulator.sh --family ipad`
+prints a `udid=` you can boot (`xcrun simctl boot <udid>`) and pass as `UITEST_UDID`.
 
 ### The `UITEST_*` variables
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `UITEST_PLATFORM` | `android` or `ios`. Unset ⇒ the test **skips**. | `android` (wrapper) |
-| `UITEST_APP_PATH` | Absolute path to the built app (`.apk`/`.app`). | built by the wrapper |
+| `UITEST_APP_PATH` | Path to the built app (`.apk`/`.app`). | built by the wrapper |
 | `UITEST_UDID` | Target device UDID/serial — **pin it** (see gotchas). | first booted device |
-| `UITEST_APPIUM_URL` | Appium server URL. | `http://127.0.0.1:4723/` |
-| `UITEST_BACKEND_URL` | Backend the app + the "second player" join hit. | `http://10.0.2.2:5000/` |
+| `UITEST_APPIUM_URL` | Appium server URL. | started by the wrapper on `http://127.0.0.1:4723/` |
+| `UITEST_BACKEND_URL` | The backend as seen **from this machine** — the test's "second player" join uses it. | `http://localhost:5000/` |
+| `UITEST_APP_BACKEND_URL` | The same backend as seen **from inside the device**, baked into the app when the wrapper builds it. | Android `http://10.0.2.2:5000`, iOS `http://localhost:5000` |
 | `UITEST_DIAG_DIR` | Screenshots/video/logs output dir. | `test-results/device/<platform>` |
 | `UITEST_BUNDLE_ID` | iOS bundle id for (re)launch. | `com.davidacm.hotdice` |
+| `UITEST_WDA_DERIVED_DATA` | iOS: derived-data directory of a prebuilt WebDriverAgent to start instead of compiling one. | unset (compile on demand) |
 
 ## Capture gotchas (symptom → cause → fix)
 
@@ -89,13 +116,37 @@ These are the reference app's hard-won lessons, ported because they each cost re
 ### The emulator boot dominates the wall clock (Android CI)
 - **Cause:** cold-booting an AVD every run is slow.
 - **Fix:** CI uses `reactivecircus/android-emulator-runner` with **KVM** and an **AVD snapshot cache**
-  keyed on the API level, so subsequent runs restore from snapshot. Budget is ≲15 min/platform
-  including boot + app build; if it drifts over, cut scope rather than raise the timeout (#339).
+  keyed on the API level, image target, hardware profile and RAM, so subsequent runs restore from
+  snapshot. Budget is ≲15 min/platform including boot + app build; if it drifts over, cut scope
+  rather than raise the timeout (#339).
+
+### The rendered Android app looks dated / an old-Chromium WebView
+- **Cause:** the emulator's **System WebView**, not the Android version. The app is Blazor Hybrid, so
+  that WebView renders the entire UI, and an emulator image has no Play Store to update it — it is
+  frozen at whatever the image shipped with. At API 34 that is **Chromium 113**.
+- **What does not fix it:** switching to the `google_apis` image. It was tried (#379): the run's own
+  `device-info.txt` reported `com.google.android.webview 113.0.5672.136` — the same Chromium 113 — and
+  on that image the emulator **screen stopped updating after launch**: the test passed, but all seven
+  frames and the video showed the landing page. CI therefore stays on the AOSP `default` image.
+- **Fix, if a newer WebView is ever needed:** install a current WebView APK into the emulator before
+  the run, or use a newer API level. Read `device-info.txt` first — it records the WebView package and
+  version of every run.
+- **Aside:** emulator images are `userdebug` builds, which is why Appium can attach to the WebView of
+  a **Release** APK there. A retail device (or a `google_apis_playstore` image) would refuse; build
+  with `-p:HotDiceDeviceTest=true` for those, as the iOS job does.
+
+### The test is green but every frame shows the same screen
+- **Cause:** the device's display stopped refreshing (seen on the `google_apis` emulator image). The
+  happy path drives and asserts on the **DOM**, so it passes anyway; the screenshots and the video
+  then show only the first screen.
+- **Fix:** the wrapper fails the run when five or more per-state frames contain fewer than three
+  distinct images. Treat that failure as "the evidence is worthless", not as a flaky check.
 
 ### The app can't reach the backend from the emulator
 - **Cause:** `localhost` inside the Android emulator is the emulator, not the host.
-- **Fix:** use `http://10.0.2.2:<port>/` for the host loopback (the wrapper's default). iOS simulators
-  share the host network, so `http://127.0.0.1:<port>/` works there.
+- **Fix:** the **app** uses `http://10.0.2.2:<port>` for the host loopback (`UITEST_APP_BACKEND_URL`,
+  the wrapper's default), while the **test process** on the host keeps using `localhost`
+  (`UITEST_BACKEND_URL`). iOS simulators share the host network, so both sides use `localhost` there.
 
 ### The app renders but nothing happens after "Start" (no lobby / stuck on the landing page)
 - **Cause:** the backend round-trip (`POST /api/games`) never completed — either the backend is
@@ -109,6 +160,74 @@ These are the reference app's hard-won lessons, ported because they each cost re
 - **Aside:** in Blazor Hybrid, navigation doesn't change the WebView's document URL — detect a page by
   its DOM (`[data-testid='lobby']`), never by `driver.Url`.
 
+### iOS: the build fails with "requires Xcode X.Y" (or MT7199, a missing scene manifest)
+- **Cause:** the .NET iOS SDK builds only with the Xcode whose **major.minor matches its own**, and
+  both sides move: `dotnet workload install` floats to the newest iOS SDK, and a runner image's
+  default Xcode changes on its own schedule. (This is what broke the iOS build on `main`: the
+  workload moved to the iOS 27 SDK while `macos-latest` still defaulted to Xcode 26.) Separately, an
+  app built with the iOS 27 SDK must use the **UIKit scene lifecycle** or it crashes at launch; the
+  build stops with **MT7199** if `UIApplicationSceneManifest` is missing from `Info.plist`.
+- **Fix:** iOS jobs run on the **`xcode-27`** runner image, and the `setup-maui` action reads the
+  required version from the installed SDK pack and selects that Xcode
+  (`.github/scripts/select-xcode.sh`). When the runner has no matching Xcode the step fails early and
+  lists what is installed — move to an image that ships it. The scene manifest and
+  `Platforms/iOS/SceneDelegate.cs` are in the shell; the iOS job asserts both are in the built bundle.
+
+### iOS: `No WEBVIEW context appeared`, although the app is plainly on screen
+- **Cause:** since iOS 16.4 a `WKWebView` is only visible to the Web Inspector — and therefore to
+  Appium — when the app marks it **inspectable**. MAUI does that only when the BlazorWebView developer
+  tools are on, which the shell enables only in Debug.
+- **Fix:** build the app under test with **`-p:HotDiceDeviceTest=true`** (the iOS job and the wrapper
+  do). That switch turns the developer tools on in a Release build; a store build never passes it, so
+  a shipped app stays non-inspectable. The harness also retries the context switch, because the
+  context can be listed a moment before it is attachable.
+
+### iOS: the app renders but nothing happens after "Start"
+- **Cause:** App Transport Security blocks cleartext `http://` by default, so the request to the
+  CI-local backend never leaves the app.
+- **Fix:** the same `HotDiceDeviceTest` switch merges a partial `Info.plist`
+  (`src/HotDice.Shell/DeviceTest/ios-local-networking.plist`) that sets `NSAllowsLocalNetworking` —
+  cleartext to **local** addresses only. It is the iOS counterpart of Android's
+  `network_security_config.xml`, except that it is absent from a normal build altogether.
+
+### iOS: the session takes minutes to start, or times out creating it
+- **Cause:** the first XCUITest session on a fresh machine compiles **WebDriverAgent** with
+  `xcodebuild`. On a CI runner that is minutes, far beyond the driver's 60 s default.
+- **Fix:** CI compiles the agent in its own step (`xcodebuild build-for-testing` on the driver's
+  `WebDriverAgent.xcodeproj`) and passes the result to the test as `UITEST_WDA_DERIVED_DATA`, which
+  the harness turns into `usePrebuiltWDA` + `derivedDataPath`. Without that variable the driver
+  compiles on demand; the harness allows for it with long `wdaLaunchTimeout`/`wdaConnectionTimeout`
+  and client timeouts, and sets `showXcodeLog` so the build output is in `appium.log`. Locally, the
+  second run reuses the built agent and starts in seconds.
+
+### iOS: the simulator "restarts with the window visible" and the recording stops
+- **Cause:** the XCUITest driver, finding a simulator booted without a window, shuts it down and
+  boots it again with one. On the hosted runner that took 3.5 minutes, and it ends the
+  `simctl recordVideo` that was already attached.
+- **Fix:** the harness sets the `isHeadless` capability, so a headless simulator is used as it is.
+
+### iOS CI: the job spends most of an hour before the test even starts
+- **Cause:** two silent steps, measured on the first run of the gate. A plain **Release** simulator
+  build sat in the trimmer/AOT step ("Optimizing assemblies for size") for **28 minutes**, and a
+  *second* `dotnet workload install` (for `wasm-tools`) spent **10 minutes** garbage-collecting packs
+  after its downloads had finished. Together they ran the job into its timeout.
+- **Fix:** the gate builds the simulator app with `-p:UseInterpreter=true -p:MtouchLink=None` — still
+  Release, but with no trimming and no AOT. Nothing is lost: a store build for a real device is fully
+  AOT-compiled and a simulator build never is, so a simulator cannot vouch for that step either way.
+  And `setup-maui` installs every workload in **one** command (`extra-workloads: wasm-tools`).
+
+### iOS CI: the backend is not on port 5000, and Postgres is not a container
+- **Cause:** macOS's AirPlay Receiver listens on port 5000, and macOS runners have no Docker.
+- **Fix:** the iOS job runs the backend on **5080** and installs Postgres with Homebrew, running it
+  as a plain process for the life of the job. Everything else about the backend is identical.
+
+### The simulator the job asked for does not exist
+- **Cause:** runner images replace simulator models and iOS runtimes every few weeks; a hard-coded
+  "iPhone 16 / iOS 18.5" breaks the day the image drops it.
+- **Fix:** jobs describe a **shape**, not a name — `tests/scripts/pick-ios-simulator.sh` picks a
+  family (`iphone`/`ipad`), optionally narrowed by a name pattern, on the `newest` or `oldest`
+  installed runtime, and prints what it chose. A miss fails with the list of what is installed.
+
 ## What the happy path proves
 
 Launch (no blank WebView) → enter a name → start a game → a **SignalR-pushed** lobby update (a second
@@ -117,3 +236,35 @@ banks). Die faces aren't in the DOM (a 3-D CSS cube) and Appium can't intercept 
 the way Playwright does, so Keep needs a guaranteed scoring die: the gate boots the backend with
 **`Dice:Scripted=true`** (a config-gated host seam — every roll is six 1s, so slot 0 always scores;
 production never sets it). The same flag is what #345's post-deploy check reuses.
+
+## CI: the per-PR gate and the nightly matrix
+
+| | `CI - Mobile Device UI` (per PR) | `CI - Mobile Device Nightly` |
+|---|---|---|
+| Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR when the `run-device-nightly` label is applied |
+| Android | API 34, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
+| iOS | an iPhone on the newest installed runtime | an iPhone on the **oldest** installed runtime, an iPad, the entry-level "e" iPhone |
+| A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`), except the one known-gap cell (Android API 31, #416) |
+| Reports to | one upserted PR comment (a row per platform) + a Pages page with both recordings | its own run status + the run summary (a section per cell and a roll-up); never a PR |
+| Evidence | Pages `runs/{run_id}/device.html`, artifacts `device-<platform>-<run_id>` | artifacts `device-nightly-<platform>-<cell>-<run_id>` |
+
+**Reading a nightly failure.** Open the run: the summary names the cell, the device, the OS and the
+WebView version. Download that cell's artifact and start with the video, then `appium.log` and the
+app log. A cell that fails every night for a platform reason (for example a System WebView too old to
+run Blazor) is a finding about what the app supports — record it and change the matrix, don't leave
+it red. GitHub disables scheduled workflows in a repository with no activity for 60 days; re-enable
+it from the Actions tab if the nightly has gone quiet.
+
+**The Android API 31 cell is a known gap (#416).** Its image ships System WebView Chromium 91, on
+which the app never gets past "Loading…". The cell still runs and reports, but is `blocking: false`
+until the owner sets the oldest WebView the app supports; flip it back when that is settled.
+
+**iOS breadth is limited to what the runner image installs** — currently three minor versions of one
+major iOS release. Covering an older *major* would mean downloading a multi-gigabyte simulator
+runtime on every run; it is deliberately not done.
+
+**Flipping the per-PR gate to required (#339's last box).** The gate stays non-blocking until it has
+been green on **both** platforms across a week of real PRs. When it has, make the flip one visible
+commit: set `blocking: true` on the `android` and `ios` jobs in `mobile-device-uitest.yml`, then mark
+the two `… / Happy path` checks required in the branch protection for `main`. If it turns flaky
+afterwards, fix the flake or flip it back in an equally visible commit — never skip the test.

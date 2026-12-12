@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into Info.plist ONLY for a device-test build (-p:HotDiceDeviceTest=true, see the csproj).
+  Lets the simulator app reach a backend running on the same machine over plain http. App Transport
+  Security stays on for every public host: NSAllowsLocalNetworking only exempts local addresses
+  (localhost, unqualified names, .local, IP literals). A store build never contains this key.
+-->
+<plist version="1.0">
+<dict>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+</dict>
+</plist>

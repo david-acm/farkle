@@ -35,6 +35,22 @@ public static class MauiProgram
         return DefaultBackendUrl;
     }
 
+    /// <summary>
+    /// True when the app was built with <c>-p:HotDiceDeviceTest=true</c> (the on-device UI gate,
+    /// #339). Store builds never pass it, so their web view stays non-inspectable.
+    /// </summary>
+    internal static bool IsDeviceTestBuild() =>
+        typeof(MauiProgram).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Any(a => a.Key == "HotDiceDeviceTest"
+                      && string.Equals(a.Value, "true", StringComparison.OrdinalIgnoreCase));
+
+#if DEBUG
+    private const bool IsDebugBuild = true;
+#else
+    private const bool IsDebugBuild = false;
+#endif
+
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
@@ -59,8 +75,13 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<MauiAppLifecycleBridge>();
 
+        // Developer tools make the web view inspectable. Debug builds always have them; a Release
+        // build gets them only when it was built for the on-device UI gate (see IsDeviceTestBuild),
+        // because Appium cannot attach to an iOS WKWebView that is not inspectable.
+        if (IsDebugBuild || IsDeviceTestBuild())
+            builder.Services.AddBlazorWebViewDeveloperTools();
+
 #if DEBUG
-        builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
 #endif
 

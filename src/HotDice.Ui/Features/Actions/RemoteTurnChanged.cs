@@ -17,6 +17,7 @@ public partial class GameState
 
             public override Task Handle(Action action, CancellationToken aCancellationToken)
             {
+                State.BroadcastsReceived++; // #417 — a resync in flight must not overwrite this
                 var p = action.Payload;
                 State.CurrentPlayerId = p.CurrentPlayerId;
                 State.TurnNumber = p.TurnNumber; // #244
