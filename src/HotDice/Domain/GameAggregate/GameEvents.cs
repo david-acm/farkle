@@ -51,6 +51,15 @@ public static class GameEvents
     public record GameAlreadyInPlay(GameStage Stage) : IErrorEvent;
 
     public record GameWon(int PlayerId, int Score);
+
+    // #392 — a player left a game in play. A valid action, not an error: GameState folds it by
+    // taking the player out of the rotation (and handing the turn on if it was theirs). In a
+    // two-player game the decider follows it with GameWon for the opponent.
+    public record PlayerAbandoned(int GameId, int PlayerId);
+
+    public record PlayerNotInGame(int PlayerId) : IErrorEvent;
+
+    public record GameNotInPlay(GameStage Stage) : IErrorEvent;
   }
 
   public static class V2

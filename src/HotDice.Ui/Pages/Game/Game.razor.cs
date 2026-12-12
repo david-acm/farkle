@@ -2,6 +2,7 @@ using System.Text.Json;
 using BlazorState;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using MudBlazor;
 using HotDice.Ui.Features;
 using HotDice.Ui.Services;
 using static HotDice.Contracts.HttpResponses;
@@ -20,6 +21,12 @@ public partial class Game : GameStateComponent, IAsyncDisposable
 
   [Inject]
   public IJSRuntime Js { get; set; } = null!;
+
+  [Inject]
+  public NavigationManager Navigation { get; set; } = null!;
+
+  [Inject]
+  public ISnackbar Snackbar { get; set; } = null!;
 
   [Parameter]
   public int ParameterGameId { get; set; } = 0;
@@ -126,6 +133,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnGameBegan    += HandleGameBegan;
     GameHubService.OnTableChanged += HandleTableChanged;
     GameHubService.OnDiceRolled   += HandleDiceRolled;
+    GameHubService.OnPlayerAbandoned += HandlePlayerAbandoned;
     await GameHubService.ConnectAsync(ParameterGameId, GameState.PlayerId.Value);
 
     // #236 — close the connect race. A broadcast (e.g. GameBegan) sent between our HTTP join and
@@ -259,6 +267,48 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     }
   }
 
+  // #392 — someone else abandoned the game: update the table and say who left, so a sudden win
+  // (the last opponent walked away) or a turn landing on this player is not a mystery.
+  private async void HandlePlayerAbandoned(PlayerAbandonedResponse payload, string? traceId)
+  {
+    try
+    {
+      await InvokeAsync(async () =>
+      {
+        var stillSeated = GameState.HasJoined && GameState.GameId.Value == payload.GameId;
+        await Mediator.Send(new GameState.RemotePlayerAbandoned.Action(payload, traceId));
+        if (stillSeated && !string.IsNullOrWhiteSpace(payload.PlayerName))
+          Snackbar.Add($"{payload.PlayerName} left the game", Severity.Info);
+      });
+    }
+    catch (Exception ex)
+    {
+      Logger.LogWarning(ex, "RemotePlayerAbandoned failed for game {GameId}", GameId);
+    }
+  }
+
+  // #392 — the local player confirmed "Abandon Game". Tell the server, then forget the seat in this
+  // browser (so a later visit to the game URL cannot restore it) and go back to the landing page;
+  // leaving the page disposes this component, which closes the realtime connection. If the server
+  // could not be reached nothing was abandoned, so the player stays put and is told why.
+  private async Task AbandonAsync()
+  {
+    var gameId = ParameterGameId;
+    await Mediator.Send(new GameState.AbandonGame.Action());
+
+    // BlazorState does not rethrow a failing handler — it rolls the store back to the pre-action
+    // state. The action resets the store on success, so "still joined" means it did not happen.
+    if (GameState.HasJoined)
+    {
+      Logger.LogWarning("AbandonGame failed for game {GameId}", gameId);
+      Snackbar.Add("Could not abandon the game. Check your connection and try again.", Severity.Error);
+      return;
+    }
+
+    await ClearSessionAsync(gameId);
+    Navigation.NavigateTo("/");
+  }
+
   public async ValueTask DisposeAsync()
   {
     GameHubService.OnTurnChanged -= HandleTurnChanged;
@@ -266,6 +316,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnGameBegan -= HandleGameBegan;
     GameHubService.OnTableChanged -= HandleTableChanged;
     GameHubService.OnDiceRolled -= HandleDiceRolled;
+    GameHubService.OnPlayerAbandoned -= HandlePlayerAbandoned;
     await GameHubService.DisconnectAsync();
   }
 }

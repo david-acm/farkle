@@ -93,6 +93,24 @@ public class GameService : IGameService
     return ToPassTurnResponse(response);
   }
 
+  public async Task AbandonGameAsync(int gameId, int playerId)
+  {
+    try
+    {
+      var response = await _client.Api.Games[gameId].Players[playerId].Abandon.PostAsync();
+      _logger.LogInformation("AbandonGame: game={GameId} player={PlayerId} stage={Stage}",
+        gameId, playerId, response?.Stage);
+    }
+    catch (ApiException ex) when (ex.ResponseStatusCode == 400)
+    {
+      // The server rejected the command: this player is not an active player of a game in play
+      // (they already abandoned, or the game just finished). Either way there is nothing left to
+      // abandon, so the caller proceeds to leave locally instead of showing an unactionable error.
+      _logger.LogInformation("AbandonGame: game={GameId} player={PlayerId} was already out of play",
+        gameId, playerId);
+    }
+  }
+
   public async Task<GameStateResponse?> GetGameStateAsync(int gameId)
   {
     KiotaModels.GameStateResponse? r;

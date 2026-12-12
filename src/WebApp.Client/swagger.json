@@ -5,6 +5,56 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/games/{gameId}/players/{playerId}/abandon": {
+      "post": {
+        "tags": [
+          "HotDice.Features.AbandonGame.AbandonGameEndpoint"
+        ],
+        "summary": "POST_api_games_gameId_players_playerId_abandon",
+        "description": "POST_api_games_gameId_players_playerId_abandon",
+        "operationId": "POST_api_games_gameId_players_playerId_abandon",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "playerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAbandonedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{gameId}/start": {
       "post": {
         "tags": [
@@ -970,6 +1020,59 @@
           }
         }
       },
+      "PlayerAbandonedResponse": {
+        "required": [
+          "gameId",
+          "playerId",
+          "playerName",
+          "stage",
+          "currentPlayerId",
+          "scoreboard",
+          "winner"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "currentPlayerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scoreboard": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerScore"
+            }
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WinnerResponse"
+              }
+            ]
+          },
+          "turnNumber": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "PlayerScore": {
         "required": [
           "playerId",
@@ -1186,6 +1289,9 @@
     }
   },
   "tags": [
+    {
+      "name": "HotDice.Features.AbandonGame.AbandonGameEndpoint"
+    },
     {
       "name": "HotDice.Features.BeginGame.BeginGameEndpoint"
     },

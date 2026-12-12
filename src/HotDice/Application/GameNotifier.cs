@@ -30,6 +30,9 @@ public sealed class GameNotifier(IQuerySession query, IHubContext<GameHub> hub)
   public Task TurnChangedAsync(int gameId, int playerId, CancellationToken ct) =>
     WithState(gameId, ct, s => Send(gameId, "TurnChanged", PassTurnMapper.ToPassTurnResponse(s, playerId), ct));
 
+  public Task PlayerAbandonedAsync(int gameId, int playerId, CancellationToken ct) =>
+    WithState(gameId, ct, s => Send(gameId, "PlayerAbandoned", AbandonGameMapper.ToPlayerAbandonedResponse(s, playerId), ct));
+
   private Task Send(int gameId, string message, object payload, CancellationToken ct) =>
     hub.Clients.Group($"game-{gameId}").SendAsync(message, payload, OriginatingTraceId(), ct);
 
