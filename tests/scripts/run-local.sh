@@ -12,7 +12,7 @@
 #   tests/scripts/run-local.sh <target> --dry-run      # print the plan, run nothing
 #   tests/scripts/run-local.sh <target> --scripted-dice # every roll is six 1s (Dice:Scripted, #339)
 #
-# Env: HOTDICE_PORT (5000) · HOTDICE_PG (Identity/Marten connection string; default = the
+# Env: HOTDICE_PORT (5000) · HOTDICE_PG_PORT (5432) · HOTDICE_PG (Identity/Marten connection string; default = the
 # docker-compose Postgres from appsettings.Development.json) · HOTDICE_DEVICE (pin a UDID/serial;
 # default = the only/first booted one) · HOTDICE_CONFIGURATION (Debug) · HOTDICE_READY_TIMEOUT (180 s)
 # · HOTDICE_DOTNET_ARGS (extra args for every dotnet call, e.g. -p:NuGetAudit=false).
@@ -26,8 +26,10 @@ DOTNET="${DOTNET:-dotnet}"; ADB="${ADB:-adb}"; XCRUN="${XCRUN:-xcrun}"
 DOCKER="${DOCKER:-docker}"; CURL="${CURL:-curl}"; UNAME_S="${UNAME_S:-$(uname -s)}"
 PORT="${HOTDICE_PORT:-5000}"
 CONFIGURATION="${HOTDICE_CONFIGURATION:-Debug}"
-READY_TIMEOUT="${HOTDICE_READY_TIMEOUT:-180}"
-DEV_PG="Host=localhost;Port=5432;Database=farkle_identity;Username=farkle;Password=farkle_dev_password"
+READY_TIMEOUT="${HOTDICE_READY_TIMEOUT:-180}"   # after the build — the build has no clock
+PG_PORT="${HOTDICE_PG_PORT:-5432}"
+PG_TIMEOUT="${HOTDICE_PG_TIMEOUT:-60}"
+DEV_PG="Host=localhost;Port=${HOTDICE_PG_PORT:-5432};Database=farkle_identity;Username=farkle;Password=farkle_dev_password"
 PG="${HOTDICE_PG:-$DEV_PG}"
 OUT_DIR="$REPO_ROOT/test-results/local"
 SHELL_CSPROJ="src/HotDice.Shell/HotDice.Shell.csproj"
@@ -97,15 +99,27 @@ trap 'exit 130' INT TERM
 healthy() { "$CURL" -sf -o /dev/null "http://localhost:$PORT/health/ready" 2>/dev/null; }
 
 # ── 1. Postgres. ─────────────────────────────────────────────────────────────────────────────
+pg_up() { (exec 3<>"/dev/tcp/127.0.0.1/$PG_PORT") 2>/dev/null; }
 if [ -n "${HOTDICE_PG:-}" ]; then
   log "Postgres: using HOTDICE_PG"
-elif (exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null; then
-  log "Postgres: something is already listening on :5432 — using it with the development credentials"
+elif pg_up; then
+  log "Postgres: something is already listening on :$PG_PORT — using it with the development credentials"
 else
   command -v "$DOCKER" >/dev/null 2>&1 \
-    || die "nothing on :5432 and docker is not installed — start Postgres or set HOTDICE_PG."
+    || die "nothing on :$PG_PORT and docker is not installed — start Postgres or set HOTDICE_PG."
   log "Postgres: starting the docker-compose service"
   run env POSTGRES_PASSWORD=farkle_dev_password "$DOCKER" compose up -d postgres
+  # Wait for TCP before booting the backend: Identity's Migrate() at startup has no retry, and the
+  # image's first-run initdb only listens on the unix socket until it has restarted.
+  if ! $DRY; then
+    waited=0
+    until pg_up; do
+      [ "$waited" -ge "$PG_TIMEOUT" ] \
+        && die "Postgres did not accept connections on :$PG_PORT within ${PG_TIMEOUT}s (docker compose logs postgres)."
+      sleep 1; waited=$((waited + 1))
+    done
+    log "Postgres: accepting connections"
+  fi
 fi
 
 # ── 2. Backend: reuse a healthy one (running this twice is fine), else boot the real WebApp. ───
@@ -119,11 +133,14 @@ else
   BACKEND_ENV=(ASPNETCORE_ENVIRONMENT=Development "ASPNETCORE_URLS=http://0.0.0.0:$PORT"
                "ConnectionStrings__Identity=$PG" Auth__RequireAuthorization=false)
   $SCRIPTED && BACKEND_ENV+=(Dice__Scripted=true)
+  # Build first, in the foreground with its output visible: a cold WebApp + WASM build can outlast
+  # any readiness timeout, so the clock below only covers startup.
+  run "$DOTNET" build src/WebApp/WebApp.csproj -v q --nologo ${EXTRA[@]+"${EXTRA[@]}"}
   if $DRY; then
-    run env "${BACKEND_ENV[@]}" "$DOTNET" run --project src/WebApp/WebApp.csproj --no-launch-profile ${EXTRA[@]+"${EXTRA[@]}"}
+    run env "${BACKEND_ENV[@]}" "$DOTNET" run --project src/WebApp/WebApp.csproj --no-launch-profile --no-build
   else
-    env "${BACKEND_ENV[@]}" "$DOTNET" run --project src/WebApp/WebApp.csproj --no-launch-profile \
-      ${EXTRA[@]+"${EXTRA[@]}"} > "$OUT_DIR/backend.log" 2>&1 &
+    env "${BACKEND_ENV[@]}" "$DOTNET" run --project src/WebApp/WebApp.csproj --no-launch-profile --no-build \
+      > "$OUT_DIR/backend.log" 2>&1 &
     BACKEND_PID=$!
     waited=0
     until healthy; do

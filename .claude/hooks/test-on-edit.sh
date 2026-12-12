@@ -9,6 +9,9 @@
 #   * Things the agent cannot fix from its change — no SDK, a NuGet restore/audit failure, a
 #     timeout — never block: exit 0 with a one-line `systemMessage` warning for the human.
 #
+# Environmental failures are judged per project: a restore error in one project never hides a red
+# test in another. One deadline (HOTDICE_TEST_ON_EDIT_TIMEOUT) covers the whole run.
+#
 # Loop guards: a red result is reported once per tree state (an unchanged tree never re-blocks); a
 # failure identical to the one just reported is not re-blocked; and while Claude is already
 # continuing because of this hook (`stop_hook_active`) it blocks at most MAX_BLOCKS times in a row.
@@ -71,6 +74,7 @@ changed_files() {
 relevant() {
   case "$1" in
     *.cs|*.razor|*.cshtml|*.csproj|*.props|*.targets|global.json|*.runsettings|*/appsettings*.json) return 0 ;;
+    NuGet.config|nuget.config) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -164,7 +168,7 @@ read_lines PROJECTS < <(affected ${FILES[@]+"${FILES[@]}"})
 # ── Tree fingerprint over the relevant changes: an unchanged tree is never re-run or re-blocked. ──
 fingerprint() {
   local f
-  { printf '%s\n' "${PROJECTS[@]}"
+  { printf '%s\n' "${PROJECTS[@]}" "args:${HOTDICE_TEST_ON_EDIT_ARGS:-}" "exclude:$EXCLUDE"
     for f in "${FILES[@]}"; do
       relevant "$f" || continue
       printf '%s\n' "$f"
@@ -176,68 +180,99 @@ TREE="$(fingerprint)"
 LAST_TREE="$(cat "$STATE_DIR/last-tree" 2>/dev/null || true)"
 [ "$TREE" = "$LAST_TREE" ] && exit 0
 
-# One run at a time per worktree; a concurrent turn just skips rather than queueing behind it.
+# One run at a time per worktree; a concurrent turn just skips rather than queueing behind it. The
+# lock records its owner's pid, so a run that was killed (e.g. by the hook timeout) never wedges it.
 LOCK="$STATE_DIR/lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
-  # A lock older than the timeout is a crashed run — reclaim it.
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +$(( TIMEOUT_S / 60 + 2 )) 2>/dev/null)" ]; then
-    rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || exit 0
-  else
-    exit 0
-  fi
+  owner="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then exit 0; fi
+  rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null || exit 0
 fi
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+echo $$ > "$LOCK/pid"
+CHILD=""
+# kill_tree <pid> — the process and all its descendants (dotnet test → testhost, build nodes).
+kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done; kill -TERM "$1" 2>/dev/null; }
+trap '[ -n "$CHILD" ] && kill_tree "$CHILD"; rm -rf "$LOCK"' EXIT
+trap 'exit 143' TERM INT
 
 if ! command -v "$DOTNET" >/dev/null 2>&1; then
   echo "$TREE" > "$STATE_DIR/last-tree"
   warn "skipped — the .NET SDK is not on PATH, so the fast tests for your change were not run (see docs/remote-sessions.md)."
 fi
 
-# ── Run the affected fast projects, one after another (parallel builds collide on shared obj/). ──
+# ── Run the affected fast projects one after another (parallel builds collide on shared obj/),
+#    under ONE deadline for the whole run — kept below the hook timeout in .claude/settings.json so
+#    the hook always gets to report. Implemented here rather than with timeout(1), which macOS lacks.
 LOG="$STATE_DIR/last-run.log"; : > "$LOG"
+rm -f "$STATE_DIR"/project-*.log
 names="$(for p in "${PROJECTS[@]}"; do basename "$p" .csproj; done | paste -sd, - | sed 's/,/, /g')"
-TIMER=(); command -v timeout >/dev/null 2>&1 && TIMER=(timeout "$TIMEOUT_S")
 EXTRA=(); [ -n "${HOTDICE_TEST_ON_EDIT_ARGS:-}" ] && read -r -a EXTRA <<< "$HOTDICE_TEST_ON_EDIT_ARGS"
-status=0
+DEADLINE=$(( $(date +%s) + TIMEOUT_S ))
+
+# run_one <project> <log> — its exit code, or 124 when the deadline passed (the tree is killed).
+run_one() {
+  "$DOTNET" test "$1" --nologo ${EXTRA[@]+"${EXTRA[@]}"} > "$2" 2>&1 &
+  CHILD=$!
+  while kill -0 "$CHILD" 2>/dev/null; do
+    if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+      kill_tree "$CHILD"; wait "$CHILD" 2>/dev/null; CHILD=""; return 124
+    fi
+    sleep 0.5
+  done
+  wait "$CHILD"; local rc=$?; CHILD=""; return $rc
+}
+
+# Per-project verdicts: pass | broken (compile) | red (tests) | env (restore/SDK — not the change).
+ENV_RE=': error (NU[0-9]+|NETSDK[0-9]+|MSB4236)|compatible \.NET SDK was not found|global\.json file:'
+COMPILE_RE=': error (CS|RZ|BL|MSB)[0-9]+'
+broken=""; red=""; env_errors=""; timed_out=false; i=0
 for p in "${PROJECTS[@]}"; do
-  echo "=== dotnet test $p" >> "$LOG"
-  ${TIMER[@]+"${TIMER[@]}"} "$DOTNET" test "$p" --nologo ${EXTRA[@]+"${EXTRA[@]}"} >> "$LOG" 2>&1
-  rc=$?
-  if [ $rc -eq 124 ]; then status=124; break; fi
-  [ $rc -ne 0 ] && status=1
+  i=$((i + 1)); plog="$STATE_DIR/project-$i.log"
+  run_one "$p" "$plog"; rc=$?
+  { echo "=== dotnet test $p (exit $rc)"; cat "$plog"; } >> "$LOG"
+  [ $rc -eq 124 ] && { timed_out=true; break; }
+  [ $rc -eq 0 ] && continue
+  compile="$(grep -E "$COMPILE_RE" "$plog" | grep -Ev "$ENV_RE" || true)"
+  if [ -n "$compile" ]; then broken="$broken$compile"$'\n'
+  elif grep -Eq '^[[:space:]]*Failed [^!]|^Failed! +- ' "$plog"; then red="$red$plog"$'\n'
+  elif grep -Eq "$ENV_RE" "$plog"; then env_errors="$env_errors$(grep -E "$ENV_RE" "$plog")"$'\n'
+  else red="$red$plog"$'\n'
+  fi
 done
 
-if [ $status -eq 0 ]; then
-  echo "$TREE" > "$STATE_DIR/last-tree"; rm -f "$STATE_DIR/blocks" "$STATE_DIR/last-failure"
+if [ -z "$broken$red" ]; then
+  echo "$TREE" > "$STATE_DIR/last-tree"
+  $timed_out && warn "fast tests timed out after ${TIMEOUT_S}s ($names) — not blocking; run them yourself. Log: $LOG"
+  if [ -n "$env_errors" ]; then
+    first="$(printf '%s' "$env_errors" | head -n1 | sed -E 's/ \[[^]]*\]$//; s/^.*: error ([A-Z]+[0-9]+): /\1 /' | cut -c1-160)"
+    case "$env_errors" in
+      *": error NU"*) hint="set HOTDICE_TEST_ON_EDIT_ARGS=-p:NuGetAudit=false to test locally" ;;
+      *) hint="install the SDK global.json asks for (docs/remote-sessions.md)" ;;
+    esac
+    warn "not run — the environment failed before any test ran (e.g. $first). That is not your change; $hint. Log: $LOG"
+  fi
+  rm -f "$STATE_DIR/blocks" "$STATE_DIR/last-failure"
   warn "fast tests green for your uncommitted changes ($names)."
 fi
-if [ $status -eq 124 ]; then
-  echo "$TREE" > "$STATE_DIR/last-tree"
-  warn "fast tests timed out after ${TIMEOUT_S}s ($names) — not blocking; run them yourself. Log: $LOG"
-fi
 
-# ── Classify the failure. Restore/audit errors are environmental: warn, don't block. ────────────
-compile_errors="$(grep -E ': error (CS|RZ|BL|MSB|NETSDK)[0-9]+' "$LOG" | sed -E 's/ \[[^]]*\]$//' | sort -u | head -n 25)"
-restore_errors="$(grep -E ': error NU[0-9]+' "$LOG" | sed -E 's/ \[[^]]*\]$//' | sort -u)"
-if [ -z "$compile_errors" ] && [ -n "$restore_errors" ]; then
-  echo "$TREE" > "$STATE_DIR/last-tree"
-  first="$(printf '%s\n' "$restore_errors" | head -n1 | sed -E 's/^.*: error (NU[0-9]+): /\1 /' | cut -c1-160)"
-  warn "not run — NuGet restore failed ($(printf '%s\n' "$restore_errors" | wc -l | tr -d ' ') errors, e.g. $first). That is the environment, not your change; set HOTDICE_TEST_ON_EDIT_ARGS=-p:NuGetAudit=false to test locally. Log: $LOG"
-fi
-
-if [ -n "$compile_errors" ]; then
+if [ -n "$broken" ]; then
   kind="the build is broken"
-  summary="$compile_errors"
+  summary="$(printf '%s' "$broken" | sed -E 's/ \[[^]]*\]$//' | sort -u | head -n 25)"
 else
   kind="tests failed"
-  # VSTest console: "  Failed <Name> [12 ms]" then "  Error Message:" and its lines up to the stack.
-  summary="$(awk '
-    /^[[:space:]]*Failed [^!]/ { print; grab=1; n=0; next }
-    grab && /Stack Trace:/ { grab=0; next }
-    grab && n < 6 { print; n++ }
-    /^(Failed!|Passed!) +- / { print }
-  ' "$LOG" | head -n 60)"
-  [ -n "$summary" ] || summary="$(tail -n 40 "$LOG")"
+  summary=""
+  while IFS= read -r plog; do
+    [ -n "$plog" ] || continue
+    # VSTest console: "  Failed <Name> [12 ms]" then "  Error Message:" and its lines up to the stack.
+    part="$(awk '
+      /^[[:space:]]*Failed [^!]/ { print; grab=1; n=0; next }
+      grab && /Stack Trace:/ { grab=0; next }
+      grab && n < 6 { print; n++ }
+      /^(Failed!|Passed!) +- / { print }
+    ' "$plog" | head -n 60)"
+    [ -n "$part" ] || part="$(tail -n 40 "$plog")"
+    summary="$summary$part"$'\n'
+  done <<< "$red"
 fi
 
 # ── Loop guards. ────────────────────────────────────────────────────────────────────────────

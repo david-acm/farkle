@@ -20,12 +20,13 @@ What it does, in order:
 
 1. **Postgres.** Uses `HOTDICE_PG` if set; otherwise anything already listening on `:5432` with the
    development credentials from `appsettings.Development.json`; otherwise starts the compose service
-   (`docker compose up -d postgres`, password `farkle_dev_password` to match).
+   (`docker compose up -d postgres`, password `farkle_dev_password` to match) and waits until it accepts
+   TCP connections (`HOTDICE_PG_TIMEOUT`, default 60 s) — the backend's startup migration has no retry.
 2. **Backend.** Reuses a backend that already answers `GET /health/ready` on `HOTDICE_PORT` (default
-   5000), so running the script twice is safe. Otherwise it boots the real WebApp with
-   `dotnet run --no-launch-profile` on plain http, with the same environment as the CI device gate
+   5000), so running the script twice is safe. Otherwise it builds the WebApp (in the foreground, no clock — a cold
+   WASM build is slow), then boots it with `dotnet run --no-launch-profile --no-build` on plain http, with the same environment as the CI device gate
    (`Development`, `http://0.0.0.0:5000`, auth off), and waits for readiness (`HOTDICE_READY_TIMEOUT`,
-   default 180 s). If the backend dies or never becomes ready, the last 30 log lines are printed.
+   default 180 s of startup, after the build). If the backend dies or never becomes ready, the last 30 log lines are printed.
 3. **The app.** For `android`/`ios`, `dotnet build -t:Run` builds, installs and launches the shell
    with the backend's address **baked in** (`-p:HotDiceBackendUrl=…`, #336). A device cannot read the
    host's `HOTDICE_BACKEND_URL` environment variable, so the value has to be baked in.

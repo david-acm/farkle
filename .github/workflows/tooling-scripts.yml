@@ -13,6 +13,8 @@ on:
       - 'tests/scripts/test-on-edit*'
       - 'tests/scripts/run-local*'
       - '.github/workflows/tooling-scripts.yml'
+      # Test 20 checks the real ProjectReference graph, so a reference change must re-run it.
+      - '**/*.csproj'
 
 permissions:
   contents: read

@@ -39,7 +39,7 @@ case "$mode" in
            done
            echo "/r/src/A/Y.cs(1,1): error CS2001: Source file '/r/src/A/Gone.cs' could not be found. No such file [/r/tests/A.Tests/A.Tests.csproj]"
            exit 1 ;;
-  restore) echo "/r/src/A/A.csproj : error NU1903: Warning As Error: Package 'Some.Pkg' 1.0.0 has a known high severity vulnerability [/r/tests/A.Tests/A.Tests.csproj]"
+  restore)            echo "/r/src/A/A.csproj : error NU1903: Warning As Error: Package 'Some.Pkg' 1.0.0 has a known high severity vulnerability [/r/tests/A.Tests/A.Tests.csproj]"
            exit 1 ;;
   hang)    echo $$ >> "$STUB_LOG.pids"; sleep "${STUB_HANG:-5}"; exit 0 ;;
   sdk)     echo "/usr/lib/dotnet/sdk/9.0.100/Microsoft.NET.TargetFrameworkInference.targets(166,5): error NETSDK1045: The current .NET SDK does not support targeting .NET 10.0. [/r/tests/A.Tests/A.Tests.csproj]"
@@ -217,7 +217,7 @@ new_repo; echo '<configuration/>' > "$R/NuGet.config"; hook
 echo "Test 27: changing the dotnet args re-runs an unchanged tree"
 new_repo; echo '// edit' >> "$R/src/B/Y.cs"; STUB_MODE=restore hook
 HOTDICE_TEST_ON_EDIT_ARGS='-p:NuGetAudit=false' hook
-[ "$(calls)" = 1 ] && grep -q 'NuGetAudit=false' "$WORK/calls"; check "re-ran with the new args" "$?"
+[ "$(calls)" = 2 ] && tail -n1 "$WORK/calls" | grep -q NuGetAudit=false; check "re-ran with the new args" "$?"
 
 echo "Test 21: the hook is wired as a Stop hook in the tracked settings"
 grep -q '"Stop"' "$REPO_ROOT/.claude/settings.json" && grep -q 'test-on-edit.sh' "$REPO_ROOT/.claude/settings.json"
