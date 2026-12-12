@@ -213,7 +213,7 @@ production never sets it). The same flag is what #345's post-deploy check reuses
 
 | | `CI - Mobile Device UI` (per PR) | `CI - Mobile Device Nightly` |
 |---|---|---|
-| Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR that edits the nightly workflow file itself |
+| Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR when the `run-device-nightly` label is applied |
 | Android | API 34 `google_apis`, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
 | iOS | an iPhone on the newest installed runtime | an iPhone on the **oldest** installed runtime, an iPad, the entry-level "e" iPhone |
 | A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`) |

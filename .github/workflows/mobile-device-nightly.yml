@@ -24,13 +24,13 @@ on:
     # 07:23 UTC daily — off the hour, and outside the busiest window for hosted runners.
     - cron: '23 7 * * *'
   workflow_dispatch:
-  # Also run when THIS file changes, so an edit to the matrix is proven before it merges rather
-  # than discovered the following night. (Edits to the shared job definitions are exercised by the
-  # per-PR gate; they don't re-run the whole matrix.)
+  # On demand for a pull request: apply the `run-device-nightly` label and the whole matrix runs
+  # against that PR's head, so a change to the matrix (or to the happy path) can be proven before
+  # it merges rather than discovered the following night. Deliberately NOT automatic on every
+  # push — seven device jobs, three of them on macOS, is too much to spend per commit.
   pull_request:
     branches: [main]
-    paths:
-      - '.github/workflows/mobile-device-nightly.yml'
+    types: [labeled]
 
 concurrency:
   group: mobile-device-nightly-${{ github.ref }}
@@ -42,6 +42,7 @@ permissions:
 jobs:
   android:
     name: Android / ${{ matrix.cell }}
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly'
     strategy:
       fail-fast: false   # every cell reports; one bad profile must not hide the others
       matrix:
@@ -78,6 +79,7 @@ jobs:
 
   ios:
     name: iOS / ${{ matrix.cell }}
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly'
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +112,7 @@ jobs:
   report:
     name: Nightly report
     needs: [android, ios]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.label.name == 'run-device-nightly')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

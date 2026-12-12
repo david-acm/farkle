@@ -75,6 +75,15 @@
         <PartialAppManifest Include="DeviceTest\ios-local-networking.plist" />
     </ItemGroup>
 
+    <!-- Enforcement: a device-test build must never become a store artifact. The store builds are an
+         Android App Bundle (AndroidPackageFormat=aab) and an archived iOS build for a real device
+         (ArchiveOnBuild / RuntimeIdentifier=ios-arm64); combining any of those with the switch is a
+         build error here, in the project, so no workflow or local command can produce one. -->
+    <Target Name="RejectDeviceTestSwitchInStoreBuilds" BeforeTargets="BeforeBuild"
+            Condition="'$(HotDiceDeviceTest)' == 'true' And ('$(AndroidPackageFormat)' == 'aab' Or '$(ArchiveOnBuild)' == 'true' Or '$(RuntimeIdentifier)' == 'ios-arm64')">
+        <Error Text="HotDiceDeviceTest=true (inspectable web view, local cleartext http) is only for emulator/simulator builds driven by the device UI gate. It cannot be combined with a store build (aab, ArchiveOnBuild, or RuntimeIdentifier=ios-arm64)." />
+    </Target>
+
     <ItemGroup>
         <!-- App Icon -->
         <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
