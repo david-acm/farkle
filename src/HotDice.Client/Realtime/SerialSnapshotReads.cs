@@ -2,7 +2,7 @@ namespace HotDice.Client.Realtime;
 
 /// <summary>
 /// Runs snapshot reads one at a time; a trigger that arrives while a read is in flight joins the
-/// next read instead of starting its own (#422).
+/// next read for the same game instead of starting its own (#422).
 /// </summary>
 /// <remarks>
 /// Page load, the hub connect, an automatic reconnect and an app resume can each ask for a fresh
@@ -12,25 +12,41 @@ namespace HotDice.Client.Realtime;
 /// flight and then shares one follow-up read with every trigger that arrived meanwhile: at most one
 /// read runs, and every caller gets a result read after it asked.
 /// </remarks>
-public sealed class SerialSnapshotReads<T>
+public sealed class SerialSnapshotReads<TKey, T> where TKey : notnull
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
-    private long _requested;   // tickets handed out, one per call
-    private long _servedUpTo;  // every ticket up to this one has a result read after it was issued
-    private T _latest = default!;
+    private readonly object _gate = new();
+    private readonly Dictionary<TKey, Shared> _byKey = [];
 
-    public async Task<T> ReadAsync(Func<Task<T>> read)
+    // Reads are shared only between triggers for the same key (the game): a trigger for another
+    // game — the player navigated away while a read was in flight — waits its turn and reads its own.
+    private sealed class Shared
     {
-        var ticket = Interlocked.Increment(ref _requested);
+        public long Requested;   // tickets handed out for this key, one per call
+        public long ServedUpTo;  // every ticket up to this one has a result read after it was issued
+        public T Latest = default!;
+    }
+
+    public async Task<T> ReadAsync(TKey key, Func<Task<T>> read)
+    {
+        Shared shared;
+        long ticket;
+        lock (_gate)
+        {
+            if (!_byKey.TryGetValue(key, out shared!)) _byKey[key] = shared = new Shared();
+            ticket = ++shared.Requested;
+        }
+
         await _turn.WaitAsync();
         try
         {
-            if (_servedUpTo >= ticket) return _latest; // a read that started after this call finished
+            if (shared.ServedUpTo >= ticket) return shared.Latest; // a read that started after this call finished
 
-            var covers = Interlocked.Read(ref _requested); // this read starts after all of these
+            long covers;
+            lock (_gate) covers = shared.Requested; // this read starts after all of these
             var result = await read();
-            _latest     = result;
-            _servedUpTo = covers;
+            shared.Latest     = result;
+            shared.ServedUpTo = covers;
             return result;
         }
         finally

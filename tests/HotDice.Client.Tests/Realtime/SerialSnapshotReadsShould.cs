@@ -123,8 +123,9 @@ public class SerialSnapshotReadsShould
 
     private static async Task WaitUntil(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++)
-            await Task.Yield();
+        // Continuations run on the thread pool: poll (bounded) rather than assume a few yields suffice.
+        for (var i = 0; i < 2_000 && !condition(); i++)
+            await Task.Delay(1);
         condition().Should().BeTrue();
     }
 }

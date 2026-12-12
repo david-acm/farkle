@@ -34,7 +34,7 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     Services.AddMudServices();
     // The store's actions/handlers live in the shared UI library, not in the WASM host.
     Services.AddBlazorState(o => o.Assemblies = [typeof(ClientServiceExtensions).Assembly]);
-    Services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<HotDice.Contracts.HttpResponses.GameStateResponse?>>();
+    Services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<int, HotDice.Contracts.HttpResponses.GameStateResponse?>>();
   }
 
   protected void JoinGame<TComponent>(IRenderedComponent<TComponent> cut, string playerName = "Tester", int assignedPlayerId = 1)

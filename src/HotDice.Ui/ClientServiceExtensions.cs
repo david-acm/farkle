@@ -33,7 +33,7 @@ public static class ClientServiceExtensions
     services.AddScoped<IGameService, GameService>();
     services.AddScoped<IGameHubService, GameHubService>();
     // #422 — one game-snapshot read at a time per client (RestoreGameState); scoped = per store.
-    services.TryAddScoped<SerialSnapshotReads<HttpResponses.GameStateResponse?>>();
+    services.TryAddScoped<SerialSnapshotReads<int, HttpResponses.GameStateResponse?>>();
     // #242 — the client clock the hub service measures latency and connection durations with.
     services.TryAddSingleton(TimeProvider.System);
     services.AddScoped<IShareService, ShareService>();

@@ -20,7 +20,7 @@ public partial class GameState
     // only a resync can recover a missed broadcast, so only it is measured (#242).
     public record Action(int PlayerId, string PlayerName, bool IsResync = false) : IAction;
 
-    public class Handler(IStore store, IGameService service, IUiTelemetry telemetry, SerialSnapshotReads<GameStateResponse?> reads)
+    public class Handler(IStore store, IGameService service, IUiTelemetry telemetry, SerialSnapshotReads<int, GameStateResponse?> reads)
       : ActionHandler<Action>(store)
     {
       private GameState State => Store.GetState<GameState>();
@@ -30,8 +30,10 @@ public partial class GameState
         // #422 — one read at a time: a restore triggered while another is in flight (page load, hub
         // connect, reconnect, app resume) waits for it and shares one follow-up read.
         var gameId   = State.GameId.Value;
-        var snapshot = await reads.ReadAsync(() => service.GetGameStateAsync(gameId));
+        var snapshot = await reads.ReadAsync(gameId, () => service.GetGameStateAsync(gameId));
         if (snapshot is null) return; // game gone — leave state as it is
+        // The player opened another game while this read was in flight: it is not this view's.
+        if (State.GameId.Value != 0 && snapshot.GameId != State.GameId.Value) return;
 
         var before = action.IsResync ? Shared(State) : null;
 

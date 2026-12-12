@@ -236,7 +236,7 @@ public class ApplyShould : HandlerTestContext
     await Sender.Send(new GameState.LeaveGame.Action());
     await Sender.Send(new GameState.SetGameId.Action(new GameId(43)));
 
-    await RestoreAs(Carol, "Carol", Table(version: 4, current: Bob, turn: 1, center: [], stage: "Rolling"));
+    await RestoreAs(Carol, "Carol", Table(version: 4, current: Bob, turn: 1, center: [], stage: "Rolling") with { GameId = 43 });
 
     State.CurrentPlayerId.Should().Be(Bob);
     State.TurnNumber.Should().Be(1);
@@ -270,7 +270,7 @@ public class ApplyShould : HandlerTestContext
     await RestoreAs(Carol, "Carol", Table(version: 30, current: Alice, turn: 9, center: [1]));
     await Sender.Send(new GameState.SetGameId.Action(new GameId(43)));
 
-    await RestoreAs(Carol, "Carol", Table(version: 4, current: Bob, turn: 1, center: [], stage: "Rolling"));
+    await RestoreAs(Carol, "Carol", Table(version: 4, current: Bob, turn: 1, center: [], stage: "Rolling") with { GameId = 43 });
 
     State.CurrentPlayerId.Should().Be(Bob);
   }

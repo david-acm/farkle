@@ -28,7 +28,7 @@ public abstract class HandlerTestContext : IDisposable
     services.AddScoped(_ => Telemetry.Object);
     services.AddLogging(b => b.AddDebug());
     services.AddBlazorState(o => o.Assemblies = [typeof(GameState).Assembly]);
-    services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<HotDice.Contracts.HttpResponses.GameStateResponse?>>();
+    services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<int, HotDice.Contracts.HttpResponses.GameStateResponse?>>();
 
     var provider = services.BuildServiceProvider();
     _scope = provider.CreateScope();
