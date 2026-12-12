@@ -44,14 +44,14 @@ def png_info(path):
 # Every field the two consoles will not let a listing be saved without (plus the ones the
 # release runbooks reference). Removing one from the manifest must be a deliberate, reviewed act.
 REQUIRED_IDS = [
-    "play.title", "play.short-description", "play.full-description",
+    "play.title", "play.short-description", "play.full-description", "play.privacy-policy-url",
     "play.icon", "play.feature-graphic", "play.phone-screenshots",
     "play.tablet-7-screenshots", "play.tablet-10-screenshots",
     "appstore.name", "appstore.subtitle", "appstore.promotional-text",
     "appstore.description", "appstore.keywords", "appstore.release-notes",
     "appstore.support-url", "appstore.marketing-url", "appstore.privacy-policy-url",
     "appstore.copyright", "appstore.icon",
-    "appstore.iphone-screenshots", "appstore.ipad-screenshots",
+    "appstore.iphone-screenshots", "appstore.iphone-medium-screenshots", "appstore.ipad-screenshots",
     "legal.privacy-policy",
 ]
 STATUSES = {"ready", "draft", "placeholder"}
@@ -93,7 +93,9 @@ for e in (x for x in entries if x.get("kind") == "text"):
         text = f.read().rstrip("\n")
     check(f"{e['id']}: is not empty", len(text.strip()) > 0)
     if "maxLength" in e:
-        check(f"{e['id']}: {len(text)} ≤ {e['maxLength']} characters", len(text) <= e["maxLength"])
+        unit = e.get("limitUnit", "characters")
+        size = len(text.encode("utf-8")) if unit == "bytes" else len(text)
+        check(f"{e['id']}: {size} ≤ {e['maxLength']} {unit}", size <= e["maxLength"])
     if e.get("singleLine"):
         check(f"{e['id']}: is a single line", "\n" not in text)
 
@@ -154,8 +156,9 @@ for dirpath, _, filenames in os.walk(assets):
 check("orphan scan completed", True)
 
 print("Test 6: listing copy keeps to the naming decision (docs/app-identity.md)")
-# 'Farkle' is another company's registered trademark for dice games in several markets; the listing
-# describes the genre instead. See docs/app-identity.md before changing this.
+# The listing describes the genre instead of using the name 'Farkle', which is widely reported to be
+# another company's trademark for dice games (not verified here — the owner's check and decision are
+# recorded in docs/app-identity.md). Read that before changing this.
 for e in (x for x in entries if x.get("kind") == "text" and x.get("store") in ("play", "appstore")):
     path = os.path.join(assets, e["path"])
     if os.path.isfile(path):
