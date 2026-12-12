@@ -77,6 +77,14 @@ replays nothing missed while away. So `GameSessionLifecycle` (in the core) owns 
 `MauiAppLifecycleBridge` in the shell maps `Window.Activated/Deactivated/Resumed/Stopped` onto those
 calls and contains no logic. If it ever grows a branch, that branch belongs on the core side.
 
+*Wiring (#419).* The shell's window lives at the root of the container, but the game page, its
+scoped hub and therefore its `GameSessionLifecycle` live in the BlazorWebView's scope; a lifecycle
+resolved at the root would reconnect a hub nobody listens to. So the bridge raises a root singleton,
+`AppLifecycleSignal` (core), on every window `App.CreateWindow` creates, and the game page listens
+to it and drives its own scoped lifecycle — starting and ending its session through it, which also
+owns the resync after an automatic reconnect (through `RestoreGameState`, so #422's ordering holds).
+On the web nothing raises the signal.
+
 ### 5. The mobile client consumes the generated API client
 
 `HotDiceApiConnection` builds the Kiota `HotDiceApiClient` over an **injected `HttpMessageHandler`**

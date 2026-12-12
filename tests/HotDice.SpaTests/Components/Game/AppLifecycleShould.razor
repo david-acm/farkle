@@ -1,0 +1,103 @@
+@inherits GameBunitContext
+@using Moq
+@using HotDice.Client.Lifecycle
+@using HotDice.Ui.Pages.Game
+
+@code {
+  // #419 — on a phone the OS drops the socket while the app is in the background, and SignalR
+  // replays nothing it missed. The shell raises AppLifecycleSignal from MAUI's window events; the
+  // game page drives its own session (GameSessionLifecycle, in the page's scope) from it, so the
+  // hub it reconnects is the one the page listens to. On the web nothing raises the signal.
+
+  private AppLifecycleSignal Signal => Services.GetRequiredService<AppLifecycleSignal>();
+
+  private IRenderedComponent<Game> JoinedGame()
+  {
+    var cut = Render<Game>(p => p.Add(g => g.ParameterGameId, 42));
+    JoinLobby(cut, "Bob", assignedPlayerId: 2, hostPlayerId: 1);
+    cut.WaitForAssertion(() =>
+      Mock.Get(GameService).Verify(s => s.GetGameStateAsync(It.IsAny<int>()), Times.AtLeastOnce()));
+    Mock.Get(GameService).Invocations.Clear();
+    return cut;
+  }
+
+  [Fact]
+  public async Task DisconnectTheHub_WhenTheAppIsBackgrounded()
+  {
+    var cut = JoinedGame();
+
+    await cut.InvokeAsync(Signal.RaiseBackgroundedAsync);
+
+    HubService.IsConnected.Should().BeFalse();
+  }
+
+  [Fact]
+  public async Task ReconnectAndResyncOnce_WhenTheAppReturnsToTheForeground()
+  {
+    var cut = JoinedGame();
+    await cut.InvokeAsync(Signal.RaiseBackgroundedAsync);
+
+    await cut.InvokeAsync(Signal.RaiseForegroundedAsync);
+
+    HubService.IsConnected.Should().BeTrue();
+    HubService.Connects.Should().HaveCount(2).And.AllBeEquivalentTo((42, 2));
+    cut.WaitForAssertion(() =>
+      Mock.Get(GameService).Verify(s => s.GetGameStateAsync(42), Times.Once()));
+  }
+
+  [Fact]
+  public async Task NotResync_WhenForegroundedWhileStillConnected()
+  {
+    var cut = JoinedGame();
+
+    await cut.InvokeAsync(Signal.RaiseForegroundedAsync);
+
+    HubService.Connects.Should().ContainSingle();
+    Mock.Get(GameService).Verify(s => s.GetGameStateAsync(It.IsAny<int>()), Times.Never());
+  }
+
+  [Fact]
+  public async Task IgnoreTheApp_BeforeThePlayerHasJoined()
+  {
+    var cut = Render(@<Game ParameterGameId="42"></Game>);
+
+    await cut.InvokeAsync(Signal.RaiseBackgroundedAsync);
+    await cut.InvokeAsync(Signal.RaiseForegroundedAsync);
+
+    HubService.Connects.Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task StopListening_OnceThePageIsGone()
+  {
+    JoinedGame();
+    await DisposeComponentsAsync();
+
+    await Signal.RaiseForegroundedAsync();
+
+    HubService.IsConnected.Should().BeFalse("a page that is gone must not reopen the connection");
+  }
+
+  [Fact]
+  public async Task SurviveAFailingDisconnect_WhenTheAppIsBackgrounded()
+  {
+    var cut = JoinedGame();
+    HubService.FailDisconnect = true;
+
+    var background = () => cut.InvokeAsync(Signal.RaiseBackgroundedAsync);
+
+    // The shell raises the signal from an async void event handler, where a throw would crash the app.
+    await background.Should().NotThrowAsync();
+  }
+
+  [Fact]
+  public void EndTheSession_WhenThePageMovesToAnotherGame()
+  {
+    var cut = JoinedGame();
+
+    cut.Render(p => p.Add(g => g.ParameterGameId, 43));
+
+    HubService.Disconnects.Should().Be(1, "the previous game's session ends before the next one starts");
+    HubService.IsConnected.Should().BeFalse();
+  }
+}
