@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using System;
 using System.Linq;
 using Wolverine.Http;
+using Wolverine.Runtime;
 
 namespace Internal.Generated.WolverineHandlers
 {
@@ -14,23 +15,34 @@ namespace Internal.Generated.WolverineHandlers
     {
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
         private readonly HotDice.Application.IGameCreator _gameCreator;
+        private readonly Wolverine.Runtime.IWolverineRuntime _wolverineRuntime;
 
-        public POST_api_games(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, HotDice.Application.IGameCreator gameCreator) : base(wolverineHttpOptions)
+        public POST_api_games(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, HotDice.Application.IGameCreator gameCreator, Wolverine.Runtime.IWolverineRuntime wolverineRuntime) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
             _gameCreator = gameCreator;
+            _wolverineRuntime = wolverineRuntime;
         }
 
 
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
+            var messageContext = new Wolverine.Runtime.MessageContext(_wolverineRuntime);
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "HotDice.Features.StartGame.StartGameEndpoint");
             
             // The actual HTTP request handler execution
-            var okOfStartGameResponse = await HotDice.Features.StartGame.StartGameEndpoint.Post(_gameCreator, httpContext.RequestAborted).ConfigureAwait(false);
+            (var okOfStartGameResponse, var gameCreated) = await HotDice.Features.StartGame.StartGameEndpoint.Post(_gameCreator, httpContext.RequestAborted).ConfigureAwait(false);
+
+            
+            // Outgoing, cascaded message
+            await messageContext.EnqueueCascadingAsync(gameCreated).ConfigureAwait(false);
 
             await okOfStartGameResponse.ExecuteAsync(httpContext).ConfigureAwait(false);
+            
+            // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
+            await messageContext.FlushOutgoingMessagesAsync().ConfigureAwait(false);
+
         }
 
     }

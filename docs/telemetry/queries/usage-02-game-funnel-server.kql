@@ -1,8 +1,8 @@
 // Usage — the game funnel, measured on the server from the command endpoints.
 // One row per command: how many succeeded and how many distinct games reached that step.
 // StartGame carries no game id in its URL (the id is in the response body), so each successful
-// StartGame counts as one game. A finished game (GameWon) is NOT visible here — see the
-// "Known gaps" section of docs/telemetry/README.md and dormant-02.
+// StartGame counts as one game. A finished game (GameWon) is not visible in requests — the
+// domain-event funnel (usage-08 / usage-09 / usage-11) has it.
 // Source: src/HotDice/Features/*/*Endpoint.cs (the [WolverinePost]/[WolverineGet] routes)
 // Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (UseAzureMonitor collects the requests)
 let GameRequests = requests

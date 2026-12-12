@@ -81,7 +81,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            (var resultsOfOkOfPlayerAbandonedResponseAndProblemHttpResult, var events, var playerAbandoned) = HotDice.Features.AbandonGame.AbandonGameEndpoint.Post(gameId, playerId, stream_state.Aggregate);
+            (var resultsOfOkOfPlayerAbandonedResponseAndProblemHttpResult, var events, var playerAbandoned, var commandRejected) = HotDice.Features.AbandonGame.AbandonGameEndpoint.Post(gameId, playerId, stream_state.Aggregate);
 
             if (events != null)
             {
@@ -94,6 +94,10 @@ namespace Internal.Generated.WolverineHandlers
             
             // Outgoing, cascaded message
             await messageContext.EnqueueCascadingAsync(playerAbandoned).ConfigureAwait(false);
+
+            
+            // Outgoing, cascaded message
+            await messageContext.EnqueueCascadingAsync(commandRejected).ConfigureAwait(false);
 
             
             // Save all pending changes to this Marten session

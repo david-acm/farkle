@@ -84,7 +84,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            (var resultsOfOkOfRollDiceResponseAndProblemHttpResult, var events, var diceRolled) = HotDice.Features.RollDice.RollDiceEndpoint.Post(gameId, playerId, stream_state.Aggregate, _random);
+            (var resultsOfOkOfRollDiceResponseAndProblemHttpResult, var events, var diceRolled, var commandRejected) = HotDice.Features.RollDice.RollDiceEndpoint.Post(gameId, playerId, stream_state.Aggregate, _random);
 
             if (events != null)
             {
@@ -97,6 +97,10 @@ namespace Internal.Generated.WolverineHandlers
             
             // Outgoing, cascaded message
             await messageContext.EnqueueCascadingAsync(diceRolled).ConfigureAwait(false);
+
+            
+            // Outgoing, cascaded message
+            await messageContext.EnqueueCascadingAsync(commandRejected).ConfigureAwait(false);
 
             
             // Save all pending changes to this Marten session

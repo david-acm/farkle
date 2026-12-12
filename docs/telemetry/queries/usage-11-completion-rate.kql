@@ -1,6 +1,5 @@
-// DORMANT — returns no rows today (see dormant-01). Completion rate: of the games that started,
-// how many reached GameWon. This is the one usage figure that cannot be derived from today's
-// telemetry at all, because a win is only visible in a response body.
+// Usage — completion rate: of the games that began, how many reached GameWon. Lit up by the
+// domain-event telemetry of #242 (was dormant-02); usage-09 adds abandonment to the same funnel.
 // Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
 // Source: src/HotDice/Domain/GameAggregate/GameEvents.cs (GameStarted, GamePlayStarted, GameWon)
 customEvents

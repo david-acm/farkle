@@ -510,13 +510,13 @@ the owner can supply (operator, contact email, jurisdiction, region, retention, 
 date) live in `OwnerDetails.cs`; while any is `null` the page shows highlighted placeholders and a
 draft notice. These pages may scroll vertically (the no-scroll rule is for game screens).
 
-### Observability / Telemetry (#33, #216, #305)
+### Observability / Telemetry (#33, #216, #305, #242)
 Telemetry goes to Application Insights via the **Azure Monitor OpenTelemetry distro**, keyed off `APPLICATIONINSIGHTS_CONNECTION_STRING` (injected in Azure from `infra/modules/workload.bicep`); absent locally → console only, **no crash** (`AddHotDiceTelemetry` in `src/WebApp/Telemetry/` is a no-op without it).
 1. **Traces + metrics** — `UseAzureMonitor(...)` collects HTTP requests, HttpClient + Npgsql dependencies, and the **Marten + Wolverine trace sources and meters**. Wolverine carries the trace context through the outbox, so the async broadcast/telemetry handlers correlate back to the request that produced the event.
-2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. `DomainEventLogProcessor` promotes any log record tagged `EventType` to an AI **`customEvents`** row named `HotDice.<EventType>` — but **nothing emits those records today**: the Eventuous `GameTelemetryHandler` was removed and not re-wired (ADR 0004, "Domain-event telemetry deferred").
+2. **Logs** — Serilog owns the console; `UseSerilog(..., writeToProviders: true)` forwards to the OTel logging provider → AI. Domain-event logs (from `GameTelemetryHandler`, tagged `EventType`) are promoted to AI **`customEvents`** named `HotDice.<EventType>` by `DomainEventLogProcessor`.
 3. **Browser/UI** — the AI JavaScript SDK is rendered into `src/WebApp/Components/App.razor` when the connection string is present.
 
-The pure `GameTelemetry.Log` shape (`src/HotDice/Application/`) is kept and unit-tested for that re-wiring. **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
+`GameTelemetryHandler` (`src/HotDice/Application/`) is a Wolverine handler on the committed notifications: `SliceOutcome` stamps each with the stream versions the command appended (`GameState.Version`), and the handler re-reads exactly those events and logs them through the pure, unit-tested `GameTelemetry.Log`; a rejected command cascades `CommandRejected` and is logged under its rule name (#242). The real-time client signals (skew-corrected broadcast latency, connection health, resync recovery) and their saved queries are in [`docs/telemetry/realtime-signals.md`](docs/telemetry/realtime-signals.md). **Always use structured properties** (`{gameId}`, `{playerId}`, `{@GameEvent}`) — never string interpolation — and **never log passwords or tokens**.
 
 **Reading it (#224):** the saved usage / diagnostics / performance KQL lives in [`docs/telemetry/`](docs/telemetry/README.md) and is provisioned as the *HotDice telemetry* Azure Monitor Workbook by `infra/modules/telemetry-workbook.bicep`, which loads those same `.kql` files. The catalogue lists every emitted signal with its source file and the known gaps. `tests/scripts/telemetry-queries.test.sh` keeps queries, catalogue and workbook in step.
 
