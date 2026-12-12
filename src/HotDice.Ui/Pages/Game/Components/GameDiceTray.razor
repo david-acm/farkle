@@ -5,7 +5,7 @@
    DiceTray and turns its callbacks into BlazorState actions. The reusable tray (layout,
    tap handling, selected visual) lives in Blazor.Dice; the game semantics stay here. *@
 <DiceTray Dice="GameState.DiceInPlay"
-          ReadOnly="!GameState.IsMyTurn"
+          ReadOnly="!GameState.CanSelectDice"
           OnToggle="ToggleAsync"
           OnDieAnimated="ConsumeRollAnimationAsync">
 </DiceTray>

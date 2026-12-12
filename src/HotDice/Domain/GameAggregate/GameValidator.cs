@@ -51,28 +51,26 @@ internal class PlayerHasThoseDice : Validator
   }
 }
 
-// #159 — a die can be set aside only if a not-yet-set-aside copy is still on the table
-// (multiset semantics: setting aside is a non-destructive overlay on TableCenter).
-internal class DieIsAvailableToSetAside : Validator
+// #409 — the dice must all come from the current turn's latest roll and not be kept yet
+// (GameState.KeepableDice, multiset semantics). Shared by KeepDice and SetDiceAside so the server
+// accepts exactly the selections and keeps the client's tray and Keep button allow.
+internal class DiceAreKeepableFromCurrentRoll : Validator
 {
-  private readonly GameState _state;
-  private readonly int       _playerId;
-  private readonly int       _die;
+  private readonly GameState             _state;
+  private readonly IEnumerable<DieValue> _dice;
+  private readonly IErrorEvent           _rejection;
 
-  public DieIsAvailableToSetAside(GameState state, int playerId, int die)
+  public DiceAreKeepableFromCurrentRoll(GameState state, IEnumerable<DieValue> dice, IErrorEvent rejection)
   {
-    _state    = state;
-    _playerId = playerId;
-    _die      = die;
+    _state     = state;
+    _dice      = dice;
+    _rejection = rejection;
   }
 
   public override ValidationResult IsSatisfied()
   {
-    var die        = DieValue.FromValue(_die);
-    var onTable    = _state.TableCenter.Count(d => d == die);
-    var alreadySet = _state.DiceSetAside.Count(d => d == die);
-    return new ValidationResult(onTable > alreadySet,
-      new DieNotAvailableToSetAside(_playerId, _die));
+    var keepable = _state.KeepableDice.ToList();
+    return new ValidationResult(_dice.All(keepable.Remove), _rejection);
   }
 }
 
