@@ -31,6 +31,16 @@
     menu.WaitForAssertion(() => PlayHref(menu).Should().Be($"games/{GameCode}"));
   }
 
+  // #391 — the game history is reachable from the navigation.
+  [Fact]
+  public void LinkToTheGameHistory()
+  {
+    var menu = Render<NavMenu>();
+
+    menu.FindAll("a").Single(a => a.TextContent.Trim() == "History").GetAttribute("href")
+      .Should().Be("history");
+  }
+
   // The store listings point at /privacy and /support; both must be reachable from the menu.
   [Theory]
   [InlineData("Privacy", "privacy")]

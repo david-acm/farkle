@@ -129,6 +129,32 @@ public class GameService : IGameService
       TurnNumber: r.TurnNumber ?? 0);
   }
 
+  public async Task<GameHistoryResponse> GetGameHistoryAsync(int page, int pageSize, string? player = null)
+  {
+    var r = await _client.Api.Games.History.GetAsync(c =>
+    {
+      c.QueryParameters.Page = page;
+      c.QueryParameters.PageSize = pageSize;
+      c.QueryParameters.Player = string.IsNullOrWhiteSpace(player) ? null : player.Trim();
+    });
+
+    return new GameHistoryResponse(
+      r?.Page ?? page,
+      r?.PageSize ?? pageSize,
+      r?.TotalCount ?? 0,
+      (r?.Games ?? [])
+        .Select(g => new GameHistoryEntry(
+          g.GameId ?? 0,
+          g.StartedAt ?? default,
+          g.FinishedAt ?? default,
+          (g.Players ?? [])
+            .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
+            .ToArray(),
+          g.WinnerPlayerId,
+          g.TopScore ?? 0))
+        .ToArray());
+  }
+
   private static PassTurnResponse ToPassTurnResponse(KiotaModels.PassTurnResponse? r)
   {
     var scoreboard = r?.Scoreboard?
