@@ -95,8 +95,8 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
             "Realtime.Disconnected", error is null ? "clean" : error.GetType().Name, NowMs - _connectedAtMs);
 
         await _connection.StartAsync(ct);
-        await _connection.InvokeAsync("JoinGame", gameId, ct);
         _connectedAtMs = NowMs;
+        await _connection.InvokeAsync("JoinGame", gameId, ct);
         await SyncClockAsync(ct);
         await TrackConnectionAsync("Realtime.Connected"); // #242
     }
@@ -124,9 +124,10 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
                 _broadcastClock.Record(sent, server, NowMs);
             }
         }
-        catch (HubException)
+        catch (Exception ex) when (ex is HubException or InvalidOperationException or IOException)
         {
-            // A server without ServerTime — leave the clock unsynced.
+            // A server without ServerTime, or the connection dropped mid-sync: leave the clock as it
+            // was. Never let a telemetry measurement fail the connect itself.
         }
     }
 

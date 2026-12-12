@@ -77,10 +77,11 @@ public partial class GameState
       // #242 — missed-broadcast recovery. The parts of the view every player shares and only a
       // broadcast changes; if the server snapshot moved any of them, this client had missed a
       // broadcast and the resync healed it. Dice and turn score are left out: a spectator's are
-      // reset by every restore, so they would always look "recovered".
+      // reset by every restore, so they would always look "recovered". The stage is reduced to lobby
+      // vs. play: the client keeps GameStage current only for that, never for Rolling ↔ Keeping.
       private static IReadOnlyDictionary<string, string> Shared(GameState s) => new Dictionary<string, string>
       {
-        ["stage"]         = s.GameStage,
+        ["phase"]         = s.IsInLobby ? "lobby" : "play",
         ["currentPlayer"] = s.CurrentPlayerId.ToString(),
         ["turn"]          = s.TurnNumber.ToString(),
         ["roster"]        = s.Roster.Count.ToString(),
