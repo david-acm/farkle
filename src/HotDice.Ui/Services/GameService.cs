@@ -137,8 +137,7 @@ public class GameService : IGameService
       Scoreboard: (r.Scoreboard ?? [])
         .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
         .ToArray(),
-      // The nullable WinnerResponse is emitted as a oneOf, so Kiota nests it under WinnerResponse.
-      Winner: r.Winner?.WinnerResponse is not { } w
+      Winner: r.Winner is not { } w
         ? null
         : new WinnerResponse(w.PlayerId ?? 0, w.Name ?? "", w.Score ?? 0),
       TableCenter: (r.TableCenter ?? []).Select(v => v ?? 0).ToArray(),
@@ -178,7 +177,7 @@ public class GameService : IGameService
     var scoreboard = r?.Scoreboard?
       .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
       .ToArray();
-    var winner = r?.Winner?.WinnerResponse is not { } w ? null
+    var winner = r?.Winner is not { } w ? null
       : new WinnerResponse(w.PlayerId ?? 0, w.Name ?? "", w.Score ?? 0);
     return new PassTurnResponse(
       r?.GameId ?? 0, r?.PlayerId ?? 0, r?.NewScore ?? 0,

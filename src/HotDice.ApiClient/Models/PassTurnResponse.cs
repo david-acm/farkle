@@ -35,10 +35,10 @@ namespace HotDice.ApiClient.Models
         /// <summary>The winner property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner? Winner { get; set; }
+        public global::HotDice.ApiClient.Models.WinnerResponse? Winner { get; set; }
 #nullable restore
 #else
-        public global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner Winner { get; set; }
+        public global::HotDice.ApiClient.Models.WinnerResponse Winner { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.PassTurnResponse"/> and sets the default values.
@@ -71,7 +71,7 @@ namespace HotDice.ApiClient.Models
                 { "playerId", n => { PlayerId = n.GetIntValue(); } },
                 { "scoreboard", n => { Scoreboard = n.GetCollectionOfObjectValues<global::HotDice.ApiClient.Models.PlayerScore>(global::HotDice.ApiClient.Models.PlayerScore.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "turnNumber", n => { TurnNumber = n.GetIntValue(); } },
-                { "winner", n => { Winner = n.GetObjectValue<global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner>(global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner.CreateFromDiscriminatorValue); } },
+                { "winner", n => { Winner = n.GetObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>(global::HotDice.ApiClient.Models.WinnerResponse.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -87,83 +87,8 @@ namespace HotDice.ApiClient.Models
             writer.WriteIntValue("playerId", PlayerId);
             writer.WriteCollectionOfObjectValues<global::HotDice.ApiClient.Models.PlayerScore>("scoreboard", Scoreboard);
             writer.WriteIntValue("turnNumber", TurnNumber);
-            writer.WriteObjectValue<global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner>("winner", Winner);
+            writer.WriteObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>("winner", Winner);
             writer.WriteAdditionalData(AdditionalData);
-        }
-        /// <summary>
-        /// Composed type wrapper for classes <see cref="global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1"/>, <see cref="global::HotDice.ApiClient.Models.WinnerResponse"/>
-        /// </summary>
-        [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-        public partial class PassTurnResponse_winner : IComposedTypeWrapper, IParsable
-        {
-            /// <summary>Composed type representation for type <see cref="global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1"/></summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-            public global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1? PassTurnResponseWinnerMember1 { get; set; }
-#nullable restore
-#else
-            public global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1 PassTurnResponseWinnerMember1 { get; set; }
-#endif
-            /// <summary>Composed type representation for type <see cref="global::HotDice.ApiClient.Models.WinnerResponse"/></summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-            public global::HotDice.ApiClient.Models.WinnerResponse? WinnerResponse { get; set; }
-#nullable restore
-#else
-            public global::HotDice.ApiClient.Models.WinnerResponse WinnerResponse { get; set; }
-#endif
-            /// <summary>
-            /// Creates a new instance of the appropriate class based on discriminator value
-            /// </summary>
-            /// <returns>A <see cref="global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner"/></returns>
-            /// <param name="parseNode">The parse node to use to read the discriminator value and create the object</param>
-            public static global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner CreateFromDiscriminatorValue(IParseNode parseNode)
-            {
-                if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-                var mappingValue = parseNode.GetChildNode("")?.GetStringValue();
-                var result = new global::HotDice.ApiClient.Models.PassTurnResponse.PassTurnResponse_winner();
-                if("".Equals(mappingValue, StringComparison.OrdinalIgnoreCase))
-                {
-                    result.PassTurnResponseWinnerMember1 = new global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1();
-                }
-                else if("WinnerResponse".Equals(mappingValue, StringComparison.OrdinalIgnoreCase))
-                {
-                    result.WinnerResponse = new global::HotDice.ApiClient.Models.WinnerResponse();
-                }
-                return result;
-            }
-            /// <summary>
-            /// The deserialization information for the current model
-            /// </summary>
-            /// <returns>A IDictionary&lt;string, Action&lt;IParseNode&gt;&gt;</returns>
-            public virtual IDictionary<string, Action<IParseNode>> GetFieldDeserializers()
-            {
-                if(PassTurnResponseWinnerMember1 != null)
-                {
-                    return PassTurnResponseWinnerMember1.GetFieldDeserializers();
-                }
-                else if(WinnerResponse != null)
-                {
-                    return WinnerResponse.GetFieldDeserializers();
-                }
-                return new Dictionary<string, Action<IParseNode>>();
-            }
-            /// <summary>
-            /// Serializes information the current object
-            /// </summary>
-            /// <param name="writer">Serialization writer to use to serialize this model</param>
-            public virtual void Serialize(ISerializationWriter writer)
-            {
-                if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
-                if(PassTurnResponseWinnerMember1 != null)
-                {
-                    writer.WriteObjectValue<global::HotDice.ApiClient.Models.PassTurnResponse_winnerMember1>(null, PassTurnResponseWinnerMember1);
-                }
-                else if(WinnerResponse != null)
-                {
-                    writer.WriteObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>(null, WinnerResponse);
-                }
-            }
         }
     }
 }

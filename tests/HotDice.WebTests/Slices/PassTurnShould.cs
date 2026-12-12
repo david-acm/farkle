@@ -1,3 +1,5 @@
+using FluentAssertions;
+using ContractWinner = HotDice.Contracts.HttpResponses.WinnerResponse;
 using HotDice.ApiClient.Models;
 using HotDice.Features;
 using HotDice.WebTests.Harness;
@@ -82,6 +84,18 @@ public class PassTurnShould(AppFixture fixture) : IntegrationTest(fixture)
     var msg = tracked.Executed.SingleMessage<GameNotifications.TurnChanged>();
     Assert.Equal(gameId, msg.GameId);
     Assert.Equal(player1, msg.PlayerId);       // the passing player
+  }
+
+  // The winner must survive the trip through the generated Kiota client into the UI's GameService
+  // (what the PassTurn action reads), not only arrive via the SignalR push.
+  [Fact]
+  public async Task AnnounceTheWinnerThroughTheClient()
+  {
+    var (gameId, player1, _) = await StartGameOnePassFromAWinAsync();
+
+    var pass = await UiGameService.PassTurnAsync(gameId, player1);
+
+    pass.Winner.Should().BeEquivalentTo(new ContractWinner(player1, "David", 5_000));
   }
 
   // Rolls for player 1 and keeps every scoring die (1s and 5s), returning the resulting turn score.

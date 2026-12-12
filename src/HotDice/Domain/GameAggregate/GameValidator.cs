@@ -97,7 +97,7 @@ internal class DieIsSetAside : Validator
 
 public record GameAlreadyStarted(int Id);
 
-public record GameHasNotStarted(GameStage GameStage);
+public record GameHasNotStarted(GameStage GameStage) : IErrorEvent;
 
 public record DiceNotAllowedToBeKept(string Reason, IEnumerable<int> Dice) : IErrorEvent;
 

@@ -1,0 +1,63 @@
+@inherits GameBunitContext
+@using Moq
+@using HotDice.Ui.Pages.Game
+
+@code {
+  // A join the server rejects (the game is already in play → 400 GameAlreadyInPlay) must tell the
+  // player why, through the shared error modal, and leave them on the join form — not fail silently.
+
+  [Fact]
+  public void ExplainThatTheGameHasAlreadyStarted()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()))
+      .ThrowsAsync(new HotDice.ApiClient.Models.HttpValidationProblemDetails
+      {
+        Title = "GameAlreadyInPlay", ResponseStatusCode = 400,
+      });
+    var cut = Render(@<div><MudPopoverProvider /><Game></Game></div>);
+
+    cut.Find("[placeholder='Your name']").Input("Mallory");
+    cut.FindAll("button").First(b => b.TextContent.Contains("Join")).Click();
+
+    cut.WaitForAssertion(() =>
+      cut.Markup.Should().Contain("This game has already started"));
+    cut.Markup.Should().Contain("Enter your name to join", "the player stays on the join form");
+  }
+
+  [Fact]
+  public void ExplainAnUnexpectedJoinFailure()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()))
+      .ThrowsAsync(new HttpRequestException("network down"));
+    var cut = Render(@<div><MudPopoverProvider /><Game></Game></div>);
+
+    cut.Find("[placeholder='Your name']").Input("Mallory");
+    cut.FindAll("button").First(b => b.TextContent.Contains("Join")).Click();
+
+    cut.WaitForAssertion(() =>
+      cut.Markup.Should().Contain("Couldn't join the game"));
+  }
+
+  // A rejected join must not carry on as if it had worked: no hub connection and no stored session
+  // under player id 0 (a refresh would otherwise try to restore that phantom seat).
+  [Fact]
+  public void NotConnectOrRememberASessionAfterARejectedJoin()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()))
+      .ThrowsAsync(new HotDice.ApiClient.Models.HttpValidationProblemDetails
+      {
+        Title = "GameAlreadyInPlay", ResponseStatusCode = 400,
+      });
+    var cut = Render(@<div><MudPopoverProvider /><Game></Game></div>);
+
+    cut.Find("[placeholder='Your name']").Input("Mallory");
+    cut.FindAll("button").First(b => b.TextContent.Contains("Join")).Click();
+    cut.WaitForAssertion(() => cut.Markup.Should().Contain("This game has already started"));
+
+    HubService.IsConnected.Should().BeFalse();
+    JSInterop.Invocations.Should().NotContain(i => i.Identifier == "sessionStorage.setItem");
+  }
+}
