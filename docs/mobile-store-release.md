@@ -13,8 +13,14 @@ merge to main
        └─ workflow_run ─▶ CD - Mobile Store Release (mobile-release.yml)
             plan            ungated · resolve the build run · check the .aab signature · release/skip per store
             ├─ testflight   environment `testflight`            ⏸ required reviewer ▶ altool → App Store Connect → TestFlight
-            └─ google-play  environment `google-play-internal`  ⏸ required reviewer ▶ Android Publisher API → internal track
+            │                 └─ then: wait until App Store Connect has processed it for testers   (#345)
+            ├─ google-play  environment `google-play-internal`  ⏸ required reviewer ▶ Android Publisher API → internal track
+            │                 └─ then: read the track back — this versionCode is on it            (#345)
+            │    └─ released-android-smoke   emulator happy path on the released .aab, vs production (#345)
+            └─ released-report               one summary table of the checks above (report-only)
 ```
+
+Release-channel checks (#345) are described in [their own section](#release-channel-checks-345).
 
 - **Additive to web CD.** `app-release.yml` / `infra-deploy.yml` deploy the web app to Azure; this
   workflow only talks to the stores. Different trigger, different environments, its own
@@ -49,6 +55,9 @@ bash tests/scripts/mobile-release.test.sh
 | `PLAY_SERVICE_ACCOUNT_EMAIL` | variable | repository | the publisher service account, e.g. `play-publisher@<project>.iam.gserviceaccount.com` |
 | `PLAY_PACKAGE_NAME` | variable (optional) | repository | defaults to `com.davidacm.hotdice` |
 | `PLAY_RELEASE_STATUS` | variable (optional) | repository | `completed` (default) or `draft` — see *Version & track model* |
+| `ASC_PROCESSING_TIMEOUT_SECONDS` | variable (optional) | repository | how long the TestFlight check waits for Apple's processing; default `1800` |
+| `IOS_BUNDLE_ID` | variable (optional) | repository | defaults to `com.davidacm.hotdice` |
+| `HOTDICE_PUBLIC_URL` | variable (optional) | repository | the backend the store build talks to (`MauiProgram.DefaultBackendUrl`); defaults to `https://hotdice.davidacm.dev`. The released-app smoke waits on its `/health/ready` and drives it. |
 
 Why the ids are **variables**, not secrets: the `plan` job runs *before* the approval gate and has
 to see whether a store is configured; key ids and the WIF provider path are identifiers, not
@@ -165,6 +174,57 @@ Only the repository owner can do these. They need the store accounts from #341.
 Artifacts are kept **14 days**; older builds are skipped with a notice, so cut a new build instead
 (re-run *CD - Mobile Device Builds*; it gets a new, higher version code).
 
+## Release-channel checks (#345)
+
+An upload that `altool` or the Publisher API accepted is not yet a build testers can install. After
+each upload, the release run checks the channel itself:
+
+| Check | Where | Proves |
+|---|---|---|
+| **App Store Connect processing** (`.github/scripts/asc-build-check.sh`) | `testflight` job, after the upload | The build (`CFBundleVersion` = version code) reached `processingState=VALID` and TestFlight reports it `READY_FOR_BETA_TESTING`/`IN_BETA_TESTING`. Polls up to `ASC_PROCESSING_TIMEOUT_SECONDS` with a 20-minute ES256 token minted from the same API key. |
+| **Play track** (`.github/scripts/play-track-check.sh`) | `google-play` job, after the commit | The uploaded versionCode is on the `internal` track with the expected status (`completed`, or `draft` when `PLAY_RELEASE_STATUS=draft`). It reads inside a throwaway edit and never commits. |
+| **Happy path on the released artifact** | `released-android-smoke` (reusable `mobile-device-android.yml`) | The *same* `.aab` that went to Play is converted to a universal APK with Google's `bundletool` (pinned, checksum-verified), which is what Play serves testers. The job installs it on an emulator, waits on the production backend's `/health/ready`, and drives the device happy path against it (launch → game → SignalR join → roll → keep). Evidence: artifact `released-device-android-<run id>`. |
+
+Everything is **report-only**: a failed check turns the run red and lists it in the
+*Release-channel checks* summary, but nothing is rolled back. A store build cannot be unshipped (see
+*Rollback posture*), so stopping it is a human decision.
+
+**Store-free until configured.** With no store variables the upload jobs are skipped, and so is
+every check: there is nothing to check. The scripts are tested store-free in
+`tests/scripts/mobile-release-check.test.sh`, and the job wiring in
+`tests/scripts/mobile-workflow-wiring.test.sh`. Both run in `CI - Mobile Scripts`. They first run
+for real on the first approved release after the owner finishes the checklist above.
+
+**Not covered: the happy path on the released iOS build.** A store `.ipa` is built for physical
+devices (`iphoneos`) and cannot run on a simulator. GitHub runners have no physical iPhone, so iOS
+gets the processing check only. The iOS happy path itself is proven per PR on a simulator build
+(`CI - Mobile Device UI (iOS)`, #339). Closing this gap needs a device farm, and that is tracked on #345.
+
+### Release-channel check failed — what a human does
+
+1. **Open the run's *Release-channel checks* summary** to see which row is ❌, then the failing job's log.
+2. **TestFlight processing failed / timed out:**
+   - `INVALID`/`FAILED`: Apple emails the reason to the account holder. Fix it, merge, and ship a new build.
+   - *"still PROCESSING after …"*: Apple is slow, not necessarily broken. Check TestFlight in App
+     Store Connect. If the build shows up later, there is nothing to do. Don't re-run the release:
+     the build number is already used.
+   - `MISSING_EXPORT_COMPLIANCE`: answer the question in App Store Connect for this build, then fix
+     `ITSAppUsesNonExemptEncryption` in the shell's `Info.plist` for the next one.
+3. **Play track check failed** (*"not on the 'internal' track"*, or an unexpected `draft`/`halted`):
+   look at Play Console → Internal testing. A draft needs **Review release → Start rollout**. A
+   versionCode that is missing means the commit did not land, so re-run *CD - Mobile Store Release*
+   for that build. The version code is unused if the commit failed; if Play says it is used, cut a
+   new build.
+4. **Released-app happy path failed:** download `released-device-android-<run id>`. Watch the video
+   and read `dotnet-test.log`, `failure-page-source` and the backend's `/health/ready` result in the
+   log. The device runbook's symptom table applies ([`mobile-device-testing.md`](mobile-device-testing.md)).
+   - **Production was not ready** (*"Deployment not ready … after 240s"*): this is a backend problem,
+     not the build. See `infra/OPERATIONS.md`, then re-run just this job.
+   - **The app itself is broken for testers:** stop it reaching more people. On Play, open Internal
+     testing → **Create release** with the previous bundle (*Add from library*). In TestFlight,
+     **Expire Build**. Then ship the fix the normal way. Post the run link on the PR that introduced it.
+   - **The check flaked** (e.g. the emulator never booted): re-run the failed job. Don't touch the stores.
+
 ## Version & track model
 
 - `version_code = github.run_number` of the build workflow (`mobile-version.sh`). It is strictly
@@ -214,4 +274,7 @@ A store build cannot be "unshipped": a version code, once uploaded, is burned fo
 | altool: *"bundle version must be higher"* | That build number was already uploaded. Cut a new build. |
 | altool says `--upload-app` is not supported | Apple has removed the deprecated command. Switch `testflight-upload.sh` to `--upload-package` and update its test. |
 | `plan` warns *"Approval gate missing"* | The store's environment does not exist or has no required reviewer. Fix it (checklist 1–2). The check fails closed on purpose. |
+| *Verify the build reached TestFlight* times out | Apple's processing is slow. See [Release-channel check failed](#release-channel-check-failed--what-a-human-does), step 2. Raise `ASC_PROCESSING_TIMEOUT_SECONDS` if it happens often. |
+| *Verify the build is on the internal track* fails | The commit did not land or the release is a draft or halted. See step 3 of the same section. |
+| *Happy path on the released .aab* fails | Step 4 of the same section. |
 | Upload job stuck in *Waiting* | It needs approval (see step 3). The environment's required reviewer must approve it. |
