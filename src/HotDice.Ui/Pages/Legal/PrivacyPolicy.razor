@@ -39,8 +39,8 @@
     <MudText Typo="Typo.h6" HtmlTag="h2">The name you play under</MudText>
     <MudText Typo="Typo.body2">
       To start or join a game you type a display name. It is stored with that game on our server
-      and shown to the other players. Anyone who has the game's code can see the names in that game,
-      so use a nickname rather than your full name.
+      and shown to the other players. Anyone who has the game's code can see the names, dice and scores
+      in that game, so use a nickname rather than your full name.
     </MudText>
   </section>
 
@@ -82,7 +82,8 @@
     <MudText Typo="Typo.h6" HtmlTag="h2">Diagnostics and usage data</MudText>
     <MudText Typo="Typo.body2">
       To keep the game working we use Microsoft Application Insights. Our server records the requests
-      it handles, how long they took, errors, and its own logs. These are tagged with the game code and
+      it handles (including the kind of browser or app and operating system that sent them), how long
+      they took, errors, and its own logs. These are tagged with the game code and
       a player number within that game (for example "g123456-p2") — not with your name.
     </MudText>
     <MudText Typo="Typo.body2" Class="mt-2">
@@ -91,7 +92,8 @@
       script errors, and a few in-game actions such as rolling or keeping dice and bursts of rapid
       clicking that suggest something is stuck. Once you join a game, this data is tagged with the
       game code and your player number in it, not your name. Microsoft receives your IP address when this data is
-      sent and uses it to estimate a rough location.
+      sent and uses it to estimate a rough location (city and country); by default it does not keep the
+      address itself.
     </MudText>
   </section>
 
@@ -105,7 +107,10 @@
       <li><MudText Typo="Typo.body2"><code>ai_authUser</code> (cookie, website only) — the game code and your player number in it, so diagnostics can be grouped by game.</MudText></li>
       <li><MudText Typo="Typo.body2"><code>AI_buffer</code> and <code>AI_sentBuffer</code> (session storage, website only) — diagnostics waiting to be sent to Application Insights.</MudText></li>
     </ul>
-    <MudText Typo="Typo.body2">We use no advertising or cross-site tracking cookies.</MudText>
+    <MudText Typo="Typo.body2">
+      We use no advertising or cross-site tracking cookies. On Android, your phone's own backup may
+      include the app's storage.
+    </MudText>
   </section>
 
   <section data-testid="privacy-third-parties">
@@ -123,7 +128,8 @@
     <MudText Typo="Typo.h6" HtmlTag="h2">What we don't collect</MudText>
     <MudText Typo="Typo.body2">
       No precise location, contacts, photos, microphone or camera, payment details, or advertising
-      identifiers. There are no in-app purchases and no ads.
+      identifiers. There are no in-app purchases and no ads. Connections between the app and our
+      server are encrypted (HTTPS).
     </MudText>
   </section>
 
