@@ -1,0 +1,11 @@
+// Diagnostics — requests the server failed (HTTP 5xx), newest first, with the operation id to open
+// the end-to-end transaction. A 500 on a POST /api/games/... route after the three in-process
+// retries usually means a Marten optimistic-concurrency conflict that never settled.
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (UseAzureMonitor collects the requests)
+// Source: src/WebApp/Program.cs (the ConcurrencyException retry middleware)
+requests
+| where client_Type != "Browser"
+| where toint(resultCode) >= 500
+| project timestamp, name, resultCode, DurationMs = round(duration, 0), url, operation_Id
+| order by timestamp desc
+| take 200

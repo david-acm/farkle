@@ -40,4 +40,15 @@
     menu.FindAll("a").Single(a => a.TextContent.Trim() == "History").GetAttribute("href")
       .Should().Be("history");
   }
+
+  // The store listings point at /privacy and /support; both must be reachable from the menu.
+  [Theory]
+  [InlineData("Privacy", "privacy")]
+  [InlineData("Support", "support")]
+  public void LinkToThePublicDocumentPages(string label, string href)
+  {
+    var menu = Render<NavMenu>();
+
+    menu.FindAll("a").Single(a => a.TextContent.Trim() == label).GetAttribute("href").Should().Be(href);
+  }
 }

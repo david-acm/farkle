@@ -1,6 +1,7 @@
 using BlazorState;
 using Blazor.Dice;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using MudBlazor.Services;
@@ -32,6 +33,9 @@ public static class ClientServiceExtensions
     services.AddScoped<IShareService, ShareService>();
     services.AddScoped<IUiTelemetry, UiTelemetry>();
     services.AddScoped<IFeedbackService, FeedbackService>();
+    // #277 — the clock behind rage-click detection. A seam so tests drive time by hand; TryAdd so a
+    // host that already registered one keeps it.
+    services.TryAddSingleton(TimeProvider.System);
 
     // The BlazorState actions/handlers live in this RCL, not in whichever host is running it —
     // the WASM site and the MAUI shell both get the same store from here.

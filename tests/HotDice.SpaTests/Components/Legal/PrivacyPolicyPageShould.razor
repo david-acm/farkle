@@ -1,0 +1,124 @@
+@inherits BunitContext
+@using MudBlazor.Services
+@using HotDice.Ui.Pages.Legal
+
+@code {
+  // The privacy policy is the public URL both app stores require. It must describe what the code
+  // actually collects (each section below maps to a data flow in the app), and every fact only the
+  // owner can supply must stay visibly flagged until it is filled in (OwnerDetails).
+
+  private IRenderedComponent<PrivacyPolicy> RenderPage()
+  {
+    JSInterop.Mode = JSRuntimeMode.Loose;
+    Services.AddMudServices();
+    return Render<PrivacyPolicy>();
+  }
+
+  [Theory]
+  [InlineData("privacy-who")]
+  [InlineData("privacy-player-names")]
+  [InlineData("privacy-gameplay")]
+  [InlineData("privacy-feedback")]
+  [InlineData("privacy-accounts")]
+  [InlineData("privacy-telemetry")]
+  [InlineData("privacy-storage")]
+  [InlineData("privacy-third-parties")]
+  [InlineData("privacy-not-collected")]
+  [InlineData("privacy-retention")]
+  [InlineData("privacy-rights")]
+  [InlineData("privacy-children")]
+  [InlineData("privacy-changes")]
+  public void HaveASectionFor(string section)
+  {
+    var cut = RenderPage();
+
+    cut.FindAll($"[data-testid='{section}']").Should().ContainSingle();
+  }
+
+  [Fact]
+  public void NameTheBrowserStorageKeysAndCookiesTheAppUses()
+  {
+    var storage = RenderPage().Find("[data-testid='privacy-storage']").TextContent;
+
+    storage.Should().Contain("farkle:feedbackSessionId")
+      .And.Contain("farkle:game:")
+      .And.Contain("ai_user")
+      .And.Contain("ai_session")
+      .And.Contain("ai_authUser")
+      .And.Contain("AI_buffer");
+  }
+
+  [Fact]
+  public void SayThatAccountEmailsAreNotLogged()
+  {
+    // The auth endpoints log the Identity user id, never the email (AuthLoggingShould in WebTests).
+    var accounts = RenderPage().Find("[data-testid='privacy-accounts']").TextContent;
+
+    accounts.Should().Contain("not written to our logs").And.NotContain("recorded in our server logs");
+  }
+
+  [Fact]
+  public void ListEveryFieldStoredWithFeedback()
+  {
+    var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
+
+    // FeedbackService sends message, sentiment, route and — in a game — game code, player id (seat)
+    // and stage (#277, PR 401); the server adds the time.
+    feedback.Should().Contain("message").And.Contain("thumbs").And.Contain("page")
+      .And.Contain("code").And.Contain("player number").And.Contain("stage").And.Contain("time");
+  }
+
+  [Fact]
+  public void DescribeLiveConnectionTimingsAndGameMovesInDiagnostics()
+  {
+    // #242 (PR 406): server logs each game move (no display name); the website measures
+    // live-update delivery and connection health.
+    var telemetry = RenderPage().Find("[data-testid='privacy-telemetry']").TextContent;
+
+    telemetry.Should().Contain("each game move").And.Contain("live game updates");
+  }
+
+  [Fact]
+  public void SayFeedbackCanBeLinkedToTheDisplayNameInThatGame()
+  {
+    // Game code + player number identify the seat, and the game history holds that seat's name.
+    var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
+
+    feedback.Should().Contain("display name");
+  }
+
+  [Fact]
+  public void NameEveryThirdPartyThatReceivesData()
+  {
+    var parties = RenderPage().Find("[data-testid='privacy-third-parties']").TextContent;
+
+    parties.Should().Contain("Microsoft Azure")
+      .And.Contain("Application Insights")
+      .And.Contain("Google Fonts");
+  }
+
+  [Fact]
+  public void FlagEveryOwnerSuppliedFactThatIsStillMissing()
+  {
+    var cut = RenderPage();
+
+    var notices = cut.FindAll("[data-testid='privacy-draft-notice']");
+    if (OwnerDetails.Missing.Count == 0)
+    {
+      notices.Should().BeEmpty();
+      cut.FindAll("[data-testid='owner-placeholder']").Should().BeEmpty();
+      return;
+    }
+
+    notices.Should().ContainSingle();
+    foreach (var item in OwnerDetails.Missing)
+      notices[0].TextContent.Should().Contain(item);
+    cut.FindAll("[data-testid='owner-placeholder']").Should().NotBeEmpty();
+  }
+
+  [Fact]
+  public void LinkToTheSupportPage()
+  {
+    RenderPage().Find("a[href='support']").Should().NotBeNull();
+  }
+}

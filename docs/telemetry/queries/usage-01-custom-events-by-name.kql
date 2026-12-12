@@ -1,0 +1,11 @@
+// Usage — every custom event by name over time.
+// Today these are the browser events: UI.<Action> (one per dispatched BlazorState action),
+// Realtime.<State> (SignalR connection health) and UI.RageClick. Server-side HotDice.<Event>
+// domain events appear here too once they are re-wired (see dormant-01).
+// Source: src/HotDice.Ui/Telemetry/UiTelemetryBehavior.cs (UI.<Action>, via window.farkleTelemetry in src/WebApp/Components/App.razor)
+// Source: src/HotDice.Ui/Services/GameHubService.cs (Realtime.*)
+// Source: src/HotDice.Ui/Layout/FeedbackWidget.razor.cs (UI.RageClick)
+customEvents
+| summarize Events = count() by name, bin(timestamp, 1h)
+| order by timestamp asc, name asc
+| render timechart

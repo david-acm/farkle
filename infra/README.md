@@ -24,6 +24,8 @@ Created/destroyed each lifecycle cycle; references the persistent stack by outpu
 | Resource | AVM module | Notes |
 |---|---|---|
 | Log Analytics workspace | `operational-insights/workspace` | Container Apps logs |
+| Application Insights | `insights/component` | workspace-based; the WebApp's traces, logs and browser telemetry |
+| Telemetry workbook | — (native `Microsoft.Insights/workbooks`; no AVM module exists) | `modules/telemetry-workbook.bicep` — usage / diagnostics / performance, loading the saved KQL in [`docs/telemetry/queries`](../docs/telemetry/README.md) |
 | PostgreSQL Flexible Server | `db-for-postgre-sql/flexible-server` | the single stateful store (ADR 0004): Marten's event store + Identity, DB `farkle_identity` |
 | Container Apps environment | `app/managed-environment` | wired to Log Analytics |
 | WebApp container app | `app/container-app` | external `:8080`, pulls **privately** from the persistent ACR via the persistent identity; health probes |

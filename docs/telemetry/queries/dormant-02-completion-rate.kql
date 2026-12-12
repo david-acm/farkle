@@ -1,0 +1,12 @@
+// DORMANT — returns no rows today (see dormant-01). Completion rate: of the games that started,
+// how many reached GameWon. This is the one usage figure that cannot be derived from today's
+// telemetry at all, because a win is only visible in a response body.
+// Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
+// Source: src/HotDice/Domain/GameAggregate/GameEvents.cs (GameStarted, GamePlayStarted, GameWon)
+customEvents
+| where name in ("HotDice.GameStarted", "HotDice.GamePlayStarted", "HotDice.GameWon")
+| extend GameId = tostring(customDimensions.GameId)
+| summarize Created = dcountif(GameId, name == "HotDice.GameStarted"),
+            Begun = dcountif(GameId, name == "HotDice.GamePlayStarted"),
+            Won = dcountif(GameId, name == "HotDice.GameWon")
+| extend CompletionPercent = iff(Begun > 0, round(100.0 * Won / Begun, 1), real(null))

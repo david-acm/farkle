@@ -27,6 +27,17 @@
               Icon="@Icons.Material.Filled.NewReleases">
     Release notes
   </MudNavLink>
+  @* The app-store listings link these public pages (Refs #341). *@
+  <MudNavLink Href="support"
+              Match="NavLinkMatch.Prefix"
+              Icon="@Icons.Material.Filled.HelpOutline">
+    Support
+  </MudNavLink>
+  <MudNavLink Href="privacy"
+              Match="NavLinkMatch.Prefix"
+              Icon="@Icons.Material.Filled.PrivacyTip">
+    Privacy
+  </MudNavLink>
 </MudNavMenu>
 
 @code {

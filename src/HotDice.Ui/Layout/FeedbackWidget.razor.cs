@@ -1,23 +1,20 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
+using HotDice.Ui.Features;
 using HotDice.Ui.Services;
 
 namespace HotDice.Ui.Layout;
 
-// #277 — global floating feedback widget (rendered in MainLayout, so it's on every page). Clicking
-// it opens a small text + 👍/👎 form that posts to /api/feedback. A client-side rage-click burst
-// (detected by the window.farkleRageClick JS helper) pulses the icon, surfaces a hint, and records
-// a UI.RageClick custom event — no backend call. This is the repo's first [JSInvokable] callback.
-public partial class FeedbackWidget : IAsyncDisposable
+// #277 — global floating feedback widget (rendered in MainLayout, so it's on every page). Tapping
+// it opens a small text + 👍/👎 form that posts to /api/feedback with the game context attached.
+// A rage-click burst (detected by RageClickBoundary, which wraps the page in MainLayout) pulses the
+// icon, surfaces a hint, and records a UI.RageClick custom event — no backend call.
+public partial class FeedbackWidget : GameStateComponent
 {
   private const string Up   = "Up";
   private const string Down = "Down";
-  private const int    RageClickThreshold = 4;
-  private const int    RageWindowMs       = 1000;
 
   [Inject] public IFeedbackService         Feedback  { get; set; } = null!;
   [Inject] public IUiTelemetry             Telemetry { get; set; } = null!;
-  [Inject] public IJSRuntime               Js        { get; set; } = null!;
   [Inject] public NavigationManager        Nav       { get; set; } = null!;
   [Inject] public ILogger<FeedbackWidget>  Logger    { get; set; } = null!;
 
@@ -26,26 +23,12 @@ public partial class FeedbackWidget : IAsyncDisposable
   private bool   _hint;
   private bool   _sending;
   private bool   _sent;
+  private bool   _failed;
   private string _message   = string.Empty;
   private string _sentiment = Up;
 
-  private DotNetObjectReference<FeedbackWidget>? _selfRef;
-
-  protected override async Task OnAfterRenderAsync(bool firstRender)
-  {
-    if (!firstRender) return;
-    _selfRef = DotNetObjectReference.Create(this);
-    try
-    {
-      await Js.InvokeVoidAsync("farkleRageClick.start", _selfRef, RageClickThreshold, RageWindowMs);
-    }
-    catch (JSException ex)            { Logger.LogDebug(ex, "Rage-click detection unavailable"); }
-    catch (InvalidOperationException) { /* prerender — best-effort */ }
-  }
-
-  // Invoked from JS once per debounced rapid-click burst. Records a UI.RageClick custom event
-  // (for the funnel/abandonment analysis) and nudges the user toward the feedback form.
-  [JSInvokable]
+  // Called by MainLayout once per rage burst. Records a UI.RageClick custom event (for the
+  // funnel/abandonment analysis) and nudges the user toward the feedback form.
   public async Task OnRageBurst(int clickCount)
   {
     await Telemetry.TrackIntentAsync("UI.RageClick", new Dictionary<string, string?>
@@ -66,7 +49,11 @@ public partial class FeedbackWidget : IAsyncDisposable
     _open    = !_open;
     _pulsing = false;
     _hint    = false;
-    if (_open) _sent = false;
+    if (_open)
+    {
+      _sent   = false;
+      _failed = false;
+    }
   }
 
   private void Close()
@@ -80,14 +67,17 @@ public partial class FeedbackWidget : IAsyncDisposable
   {
     if (_sending || string.IsNullOrWhiteSpace(_message)) return;
     _sending = true;
+    _failed  = false;
     try
     {
-      await Feedback.SubmitFeedbackAsync(_message.Trim(), _sentiment, CurrentGameId(), CurrentRoute());
+      await Feedback.SubmitFeedbackAsync(_message.Trim(), _sentiment, CurrentContext());
       _sent    = true;
       _message = string.Empty;
     }
     catch (Exception ex)
     {
+      // Keep the text so the user can retry; say so rather than failing silently.
+      _failed = true;
       Logger.LogWarning(ex, "Submitting feedback failed");
     }
     finally
@@ -96,22 +86,31 @@ public partial class FeedbackWidget : IAsyncDisposable
     }
   }
 
+  private FeedbackContext CurrentContext()
+  {
+    var joined = GameState.HasJoined;
+    return new FeedbackContext(
+      GameId:   CurrentGameId(),
+      PlayerId: joined ? GameState.PlayerId.Value : null,
+      Stage:    joined ? CurrentStage() : null,
+      Route:    CurrentRoute());
+  }
+
+  // The stage as the player experiences it. The store's lobby string is only refreshed by lobby
+  // events, so once play begins the locally tracked play stage is the truthful one.
+  private string CurrentStage() =>
+    GameState.IsGameOver ? nameof(SharedKernel.Turns.GameStage.Finished)
+    : GameState.IsInLobby ? GameState.GameStage
+    : GameState.PlayStage.ToString();
+
   private string CurrentRoute() => new Uri(Nav.Uri).AbsolutePath;
 
-  // /games/{id} → id (best-effort triage context); null elsewhere.
+  // /games/{id} → id; elsewhere (scoring, about, …) the game the player is still joined to, if any.
   private int? CurrentGameId()
   {
     var segments = new Uri(Nav.Uri).AbsolutePath.Trim('/').Split('/');
-    return segments.Length >= 2 && segments[0] == "games" && int.TryParse(segments[1], out var id)
-      ? id
-      : null;
-  }
-
-  public async ValueTask DisposeAsync()
-  {
-    try { await Js.InvokeVoidAsync("farkleRageClick.stop"); }
-    catch (JSException)              { /* circuit gone — best-effort */ }
-    catch (InvalidOperationException) { /* prerender — best-effort */ }
-    _selfRef?.Dispose();
+    if (segments.Length >= 2 && segments[0] == "games" && int.TryParse(segments[1], out var id))
+      return id;
+    return GameState.HasJoined && GameState.GameId.Value != 0 ? GameState.GameId.Value : null;
   }
 }

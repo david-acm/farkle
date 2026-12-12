@@ -1,0 +1,64 @@
+@page "/support"
+@* Public support page — the support URL both app stores require (Refs #341). *@
+
+<PageTitle>HotDice support</PageTitle>
+
+<LegalDocument>
+  <MudText Typo="Typo.h4" HtmlTag="h1" Class="mt-2">Support</MudText>
+  <MudText Typo="Typo.body1">
+    Stuck, found a bug, or have an idea? Here's how to reach us. You don't need an account for any
+    of it.
+  </MudText>
+
+  <section data-testid="support-feedback">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Send feedback from the game</MudText>
+    <MudText Typo="Typo.body2">
+      Tap the feedback button in the corner of any screen, write what happened, and pick thumbs up or
+      down. If you're in a game we automatically include its code, which helps us find the problem.
+    </MudText>
+  </section>
+
+  <section data-testid="support-issues">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Report a bug or request a feature</MudText>
+    <MudText Typo="Typo.body2">
+      HotDice is open source. You can
+      <MudLink Href="https://github.com/david-acm/farkle/issues" Target="_blank">open an issue on GitHub</MudLink>
+      (a free GitHub account is needed). Please include the version shown below and, if it was during
+      a game, the game code.
+    </MudText>
+  </section>
+
+  <section data-testid="support-contact">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Email</MudText>
+    <MudText Typo="Typo.body2">
+      For account or privacy questions, or anything you'd rather not post publicly, email
+      <OwnerValue Value="@OwnerDetails.ContactEmail" Label="@OwnerDetails.ContactEmailLabel" IsEmail="true" />.
+    </MudText>
+  </section>
+
+  <section data-testid="support-faq">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Common questions</MudText>
+    <MudText Typo="Typo.subtitle2" HtmlTag="h3">How do friends join my game?</MudText>
+    <MudText Typo="Typo.body2">
+      Share the six-digit game code (or the share link) from the lobby. They enter it under
+      "Join Existing Game" on the home screen.
+    </MudText>
+    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-2">I refreshed or lost connection — is my game gone?</MudText>
+    <MudText Typo="Typo.body2">
+      No. Reopen the same game link in the same tab and you'll be put back in your seat; the game
+      itself is saved on our server.
+    </MudText>
+    <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mt-2">How is scoring worked out?</MudText>
+    <MudText Typo="Typo.body2">
+      See the <MudLink Href="scoring">scoring table</MudLink>, generated from the game's own rules.
+    </MudText>
+  </section>
+
+  <MudText Typo="Typo.body2" Class="mt-3">
+    How we handle your data: <MudLink Href="privacy">privacy policy</MudLink>.
+  </MudText>
+
+  <MudText Typo="Typo.caption" Class="mt-3" data-testid="app-version">
+    Version @AppVersion.Current
+  </MudText>
+</LegalDocument>

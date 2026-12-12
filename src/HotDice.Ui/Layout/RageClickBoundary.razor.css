@@ -1,0 +1,5 @@
+/* #277 — the click-listening wrapper must be invisible to layout: no box of its own, so the
+   MudLayout inside it sizes exactly as if the wrapper were not there. */
+.rage-click-boundary {
+    display: contents;
+}

@@ -1,4 +1,5 @@
 using Ardalis.SmartEnum.SystemTextJson;
+using HotDice.Application;
 using HotDice.Domain.GameAggregate;
 using HotDice.Features.GetGameHistory;
 using JasperFx.Events;
@@ -50,6 +51,11 @@ public static class CritterStackServiceExtensions
         // #391 — the game-history read model, Inline beside the snapshot so a finished game is listed
         // as soon as it commits. Rebuild it (`projections rebuild`) to back-fill older streams.
         opts.Projections.Add<GameSummaryProjection>(ProjectionLifecycle.Inline);
+
+        // #277 — feedback read model: one FeedbackView row per FeedbackSubmitted, written in the
+        // same transaction as the append. Indexed on GameId, the one question triage asks of it.
+        opts.Projections.Add(new FeedbackViewProjection(), ProjectionLifecycle.Inline);
+        opts.Schema.For<FeedbackView>().Index(x => x.GameId);
 
         // Spike-verified: STJ + the SmartEnum value converter is required for GameState to round-trip
         // as a stored document (ImmutableArray<DieValue> otherwise fails to serialize). ImmutableArray<T>
