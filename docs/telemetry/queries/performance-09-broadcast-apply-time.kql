@@ -1,0 +1,15 @@
+// Performance — the client half of broadcast→render latency: how long each player's client took to
+// apply a broadcast to its store (receive → state applied; the re-render follows), p50 / p95 per
+// UI update. Measured on the client's own monotonic clock, so clock skew does not enter. Add it to
+// performance-08's transit for the end-to-end figure.
+// Source: src/HotDice.Ui/Telemetry/UiTelemetryBehavior.cs (applyMs on ICausedByBroadcast actions)
+// Source: src/HotDice.Ui/Features/Actions/Remote*.cs (RemotePlayerJoined, RemoteGameBegan, RemoteTableChanged, RemoteTurnChanged)
+customEvents
+| where name startswith "UI.Remote"
+| extend ApplyMs = todouble(customDimensions.applyMs)
+| where isnotnull(ApplyMs)
+| summarize Updates = count(),
+            P50Ms = percentile(ApplyMs, 50),
+            P95Ms = percentile(ApplyMs, 95)
+        by ScreenUpdate = name
+| order by P95Ms desc

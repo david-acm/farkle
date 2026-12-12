@@ -92,6 +92,9 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     try
     {
       await Mediator.Send(new GameState.JoinPlayer.Action(new(_playerName)));
+      // A rejected join leaves the player unjoined (the handler shows why): nothing to remember
+      // and no game group to subscribe to.
+      if (!HasJoined) return;
       await PersistSessionAsync();
       await ConnectHubAsync();
     }
@@ -144,7 +147,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     // subsequent broadcast keeps us current.
     if (HasJoined)
       await Mediator.Send(new GameState.RestoreGameState.Action(
-        GameState.PlayerId.Value, GameState.PlayerName.Value));
+        GameState.PlayerId.Value, GameState.PlayerName.Value, IsResync: true));
 
     // #216 — by now PlayerId is set (via join or restore); tag browser telemetry with the player/game.
     await SetTelemetryUserAsync();

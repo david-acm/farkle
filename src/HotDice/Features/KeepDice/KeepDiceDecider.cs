@@ -6,7 +6,7 @@ namespace HotDice.Features.KeepDice;
 
 // Pure decision for the KeepDice slice: move scoring dice from the table into the hand and update
 // the turn score. Validation-as-events: must be in turn, actually hold those dice, and they must
-// score. Emits V1.DiceKept, which the slice endpoint appends to the game-{id} stream.
+// score, and (#409) come from the current roll's unkept dice. Emits V1.DiceKept, which the slice endpoint appends to the game-{id} stream.
 internal static class KeepDiceDecider
 {
   public static IEnumerable<object> Decide(KeepDiceCommand command, GameState state)
@@ -15,6 +15,8 @@ internal static class KeepDiceDecider
 
     var validation = new PlayerIsInTurn(state, command.PlayerId)
       .And(new PlayerHasThoseDice(dice, state))
+      .And(new DiceAreKeepableFromCurrentRoll(state, dice.DiceValues,
+        new DiceNotAllowedToBeKept("Dice are not from the current roll", dice.DiceValues.ToPrimitiveArray())))
       .And(new CanKeepDice(dice))
       .IsSatisfied();
 

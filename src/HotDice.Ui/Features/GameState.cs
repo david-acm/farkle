@@ -69,17 +69,26 @@ public partial class GameState : State<GameState>
   internal GameStageEnum PlayStage        { get; set; } = GameStageEnum.Rolling;
   // Whether the in-turn player has already rolled or kept this turn — gates Pass.
   internal bool          HasActedThisTurn { get; set; }
+  // #409 — how many dice the in-turn player has kept this turn; with the stage it tells whether
+  // the dice on the table are still theirs to keep (see TurnActionPolicy.CanSelectDice).
+  internal int           DiceKeptThisTurn { get; set; }
 
   // Per-action validity from the shared policy, layered under "it's my turn" (off-turn or after
   // a win, everything is disabled). Bound by the Roll / Keep / Pass buttons.
   private ActionAvailability TurnActions =>
     IsMyTurn && !IsGameOver
-      ? TurnActionPolicy.Evaluate(PlayStage, HasActedThisTurn, SelectionPreview.CanKeep)
+      ? TurnActionPolicy.Evaluate(PlayStage, HasActedThisTurn, SelectionPreview.CanKeep, DiceKeptThisTurn)
       : new ActionAvailability(false, false, false);
 
   public bool CanRoll => TurnActions.CanRoll;
   public bool CanKeep => TurnActions.CanKeep;
   public bool CanPass => TurnActions.CanPass;
+
+  // #409 — whether the dice on the table are the in-turn player's to select: the unkept dice of
+  // their latest roll (the same shared rule the server's KeepDice / SetDiceAside validate with).
+  // Binds the tray's read-only state.
+  public bool CanSelectDice =>
+    IsMyTurn && !IsGameOver && TurnActionPolicy.CanSelectDice(PlayStage, HasActedThisTurn, DiceKeptThisTurn);
 
   // #286/#288 — parses a server snapshot's stage string (GameStage.ToString()) back into the
   // shared GameStage enum, for restoring the local gating after a refresh / reconnect.
@@ -88,7 +97,6 @@ public partial class GameState : State<GameState>
 
   public  string    ErrorMessage     { get; private set; } = string.Empty;
   public  bool      ShowError        { get; private set; }
-  public  object    LastErrorMessage { get; private set; } = string.Empty;
 
   public override void Initialize()
   {
@@ -104,6 +112,7 @@ public partial class GameState : State<GameState>
     Roster          = [];
     PlayStage        = GameStageEnum.Rolling;
     HasActedThisTurn = false;
+    DiceKeptThisTurn = 0;
   }
 }
 

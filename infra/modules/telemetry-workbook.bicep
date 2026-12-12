@@ -72,7 +72,7 @@ func tabLink(tab string, label string) object => {
 // --- The three jobs -------------------------------------------------------------------------------
 
 var usageItems = [
-  textItem('usage-intro', 'Who is playing and how far they get. Server figures come from the command endpoints; browser figures from the `UI.*` intent events. **A finished game (GameWon) is not in telemetry today** — see *Known gaps* in `docs/telemetry/README.md`.')
+  textItem('usage-intro', 'Who is playing and how far they get. Server figures come from the command endpoints; browser figures from the `UI.*` intent events. Games, their outcome and the completion rate come from the server-side `HotDice.*` domain events.')
   kqlItem('usage-01', 'Custom events by name over time', loadTextContent('../../docs/telemetry/queries/usage-01-custom-events-by-name.kql'), 'timechart')
   kqlItem('usage-02', 'Game funnel — server (command endpoints)', loadTextContent('../../docs/telemetry/queries/usage-02-game-funnel-server.kql'), 'table')
   kqlItem('usage-03', 'Game funnel — browser (UI intents)', loadTextContent('../../docs/telemetry/queries/usage-03-game-funnel-ui.kql'), 'table')
@@ -80,16 +80,23 @@ var usageItems = [
   kqlItem('usage-05', 'Games and players per day', loadTextContent('../../docs/telemetry/queries/usage-05-games-and-players-per-day.kql'), 'table')
   kqlItem('usage-06', 'Page views by route', loadTextContent('../../docs/telemetry/queries/usage-06-page-views.kql'), 'table')
   kqlItem('usage-07', 'Feedback submissions per day', loadTextContent('../../docs/telemetry/queries/usage-07-feedback-submissions.kql'), 'table')
+  kqlItem('usage-08', 'Game funnel — per game, with outcome', loadTextContent('../../docs/telemetry/queries/usage-08-game-funnel-per-game.kql'), 'table')
+  kqlItem('usage-09', 'Game funnel — completion and abandonment rates', loadTextContent('../../docs/telemetry/queries/usage-09-game-funnel-rates.kql'), 'table')
+  kqlItem('usage-10', 'Domain events by name over time', loadTextContent('../../docs/telemetry/queries/usage-10-domain-events-by-name.kql'), 'timechart')
+  kqlItem('usage-11', 'Completion rate', loadTextContent('../../docs/telemetry/queries/usage-11-completion-rate.kql'), 'table')
 ]
 
 var diagnosticsItems = [
-  textItem('diagnostics-intro', 'What went wrong, for players and for the server. Rejected commands are counted by endpoint and status code; the name of the broken rule is only in the response body.')
+  textItem('diagnostics-intro', 'What went wrong, for players and for the server. Rejected commands are counted by endpoint and status code, and by the name of the rule that rejected them.')
   kqlItem('diagnostics-01', 'Rejected commands (HTTP 4xx)', loadTextContent('../../docs/telemetry/queries/diagnostics-01-rejected-commands.kql'), 'table')
   kqlItem('diagnostics-02', 'Server failures (HTTP 5xx)', loadTextContent('../../docs/telemetry/queries/diagnostics-02-server-failures.kql'), 'table')
   kqlItem('diagnostics-03', 'Exceptions — server and browser', loadTextContent('../../docs/telemetry/queries/diagnostics-03-exceptions.kql'), 'table')
   kqlItem('diagnostics-04', 'UI actions that threw', loadTextContent('../../docs/telemetry/queries/diagnostics-04-failed-ui-intents.kql'), 'table')
   kqlItem('diagnostics-05', 'Real-time connection health', loadTextContent('../../docs/telemetry/queries/diagnostics-05-realtime-connection-health.kql'), 'table')
   kqlItem('diagnostics-06', 'Rage clicks by page', loadTextContent('../../docs/telemetry/queries/diagnostics-06-rage-clicks.kql'), 'table')
+  kqlItem('diagnostics-07', 'Connection health per player', loadTextContent('../../docs/telemetry/queries/diagnostics-07-connection-health-by-player.kql'), 'table')
+  kqlItem('diagnostics-08', 'Missed-broadcast recoveries', loadTextContent('../../docs/telemetry/queries/diagnostics-08-missed-broadcast-recoveries.kql'), 'timechart')
+  kqlItem('diagnostics-09', 'Rejected rules by name', loadTextContent('../../docs/telemetry/queries/diagnostics-09-rejected-rules.kql'), 'table')
 ]
 
 var performanceItems = [
@@ -101,6 +108,8 @@ var performanceItems = [
   kqlItem('performance-05', 'Command to other players\' screens', loadTextContent('../../docs/telemetry/queries/performance-05-command-to-other-screens.kql'), 'table')
   kqlItem('performance-06', 'API latency seen by the browser', loadTextContent('../../docs/telemetry/queries/performance-06-browser-api-calls.kql'), 'table')
   kqlItem('performance-07', 'Wolverine messaging metrics', loadTextContent('../../docs/telemetry/queries/performance-07-wolverine-messaging.kql'), 'table')
+  kqlItem('performance-08', 'Broadcast transit latency (skew-corrected)', loadTextContent('../../docs/telemetry/queries/performance-08-broadcast-transit-latency.kql'), 'table')
+  kqlItem('performance-09', 'Broadcast apply time on the client', loadTextContent('../../docs/telemetry/queries/performance-09-broadcast-apply-time.kql'), 'table')
 ]
 
 var workbookContent = {

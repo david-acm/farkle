@@ -14,9 +14,11 @@ public partial class GameState
   // which the page uses to fall back to the join form and clear the stale session.
   public static class RestoreGameState
   {
-    public record Action(int PlayerId, string PlayerName) : IAction;
+    // IsResync marks the reconcile after (re)joining the hub (#236) as opposed to a page restore:
+    // only a resync can recover a missed broadcast, so only it is measured (#242).
+    public record Action(int PlayerId, string PlayerName, bool IsResync = false) : IAction;
 
-    public class Handler(IStore store, IGameService service) : ActionHandler<Action>(store)
+    public class Handler(IStore store, IGameService service, IUiTelemetry telemetry) : ActionHandler<Action>(store)
     {
       private GameState State => Store.GetState<GameState>();
 
@@ -24,6 +26,8 @@ public partial class GameState
       {
         var snapshot = await service.GetGameStateAsync(State.GameId);
         if (snapshot is null) return; // game gone — leave state empty, page handles fallback
+
+        var before = action.IsResync ? Shared(State) : null;
 
         State.GameId          = new GameId(snapshot.GameId);
         State.PlayerId        = new PlayerId(action.PlayerId);
@@ -60,11 +64,43 @@ public partial class GameState
           (State.PlayStage == HotDice.SharedKernel.Turns.GameStage.Keeping
            || snapshot.TurnScore > 0
            || snapshot.DiceKept.Count > 0);
+        // #409 — with the stage and has-acted flag, lets the shared policy tell a leftover of the
+        // current roll from the previous player's dice or a hot-dice echo on the restored table.
+        State.DiceKeptThisTurn = myTurn ? snapshot.DiceKept.Count : 0;
         State.DiceInPlay = myTurn
           ? snapshot.TableCenter
               .Select((v, i) => DiceInfo.Unselected(i, DieValue.FromValue(v)))
               .ToList()
           : [];
+
+        if (before is not null)
+          await TrackResyncAsync(before, Shared(State));
+      }
+
+      // #242 — missed-broadcast recovery. The parts of the view every player shares and only a
+      // broadcast changes; if the server snapshot moved any of them, this client had missed a
+      // broadcast and the resync healed it. Dice and turn score are left out: a spectator's are
+      // reset by every restore, so they would always look "recovered". The stage is reduced to lobby
+      // vs. play: the client keeps GameStage current only for that, never for Rolling ↔ Keeping.
+      private static IReadOnlyDictionary<string, string> Shared(GameState s) => new Dictionary<string, string>
+      {
+        ["phase"]         = s.IsInLobby ? "lobby" : "play",
+        ["currentPlayer"] = s.CurrentPlayerId.ToString(),
+        ["turn"]          = s.TurnNumber.ToString(),
+        ["roster"]        = s.Roster.Count.ToString(),
+        ["winner"]        = s.WinnerName is null ? "" : "set",
+      };
+
+      private Task TrackResyncAsync(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
+      {
+        var drift = before.Keys.Where(k => before[k] != after[k]).ToList();
+        return telemetry.TrackIntentAsync("Realtime.Resynced", new Dictionary<string, string?>
+        {
+          ["GameId"]    = State.GameId.Value.ToString(),
+          ["PlayerId"]  = State.PlayerId.Value.ToString(),
+          ["recovered"] = drift.Count > 0 ? "true" : "false",
+          ["drift"]     = string.Join(",", drift),
+        });
       }
     }
   }

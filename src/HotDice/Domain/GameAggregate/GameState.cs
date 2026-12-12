@@ -19,6 +19,12 @@ public record GameState
   // from it). 0 until a GameStarted event assigns the real code (#32's GameId.None sentinel).
   public int       Code      { get; init; }
 
+  // Stream version of the last event folded into this snapshot. Marten stamps it on every Inline
+  // snapshot write (and on FetchForWriting), so the write path knows which versions a command is
+  // about to append — the range the post-commit domain-event telemetry re-reads (#242). The pure
+  // Fold never touches it: deciders and tests do not depend on it. Settable because Marten assigns it.
+  public long      Version   { get; set; }
+
   public GameStage GameStage { get; init; }
   public Player?   Winner    { get; init; }
   public Score     TurnScore { get; init; } = new(0);
@@ -53,6 +59,16 @@ public record GameState
 
   // How many dice the next roll throws: the six minus whatever is already kept this turn.
   internal int DiceToRoll => 6 - DiceKept.Length % 6;
+
+  // #409 — the dice of the current turn's latest roll that are not kept yet: the only dice the
+  // in-turn player may set aside or keep. TableCenter alone can't say this (at turn start it holds
+  // the previous player's dice; after a hot-dice keep it echoes the kept set), so the shared
+  // TurnActionPolicy decides from the stage and what has been kept. Derived from existing state,
+  // not stored, so snapshots written before #409 need no rebuild.
+  internal ImmutableArray<DieValue> KeepableDice =>
+    TurnActionPolicy.CanSelectDice(GameStage, HasActedThisTurn, DiceKept.Length)
+      ? TableCenter
+      : ImmutableArray<DieValue>.Empty;
 
   // ── Marten self-aggregation conventions (ADR 0004) ──
   // Create builds the initial document from the stream's first event; Apply folds each subsequent

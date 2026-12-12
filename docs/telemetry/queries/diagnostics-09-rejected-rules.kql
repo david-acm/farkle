@@ -1,0 +1,18 @@
+// Diagnostics — which game rules reject commands, by name (#242): HotDice.PlayedOutOfTurn,
+// RolledTwice, PassedWithoutRolling, … — the rule the 400's ProblemDetails title names, now logged
+// as a custom event at the point the slice maps it, since a rejection appends nothing.
+// Source: src/HotDice/Features/SliceOutcome.cs (CommandRejected cascaded on an IErrorEvent)
+// Source: src/HotDice/Application/GameTelemetry.cs (LogRejected; EventType = the rule)
+// Source: src/HotDice/Domain/GameAggregate/GameEvents.cs (the IErrorEvent records)
+customEvents
+// Rejections carry no position, but how an absent dimension is stored is the exporter's choice, so
+// match the rule names themselves (every IErrorEvent the deciders return).
+| where name in ("HotDice.PlayedOutOfTurn", "HotDice.RolledTwice", "HotDice.PassedWithoutRolling",
+                 "HotDice.DieNotAvailableToSetAside", "HotDice.DieNotSetAside",
+                 "HotDice.OnlyHostCanStartGame", "HotDice.NotEnoughPlayers", "HotDice.GameAlreadyInPlay",
+                 "HotDice.PlayerNotInGame", "HotDice.GameNotInPlay")
+| summarize Rejections = count(),
+            Games = dcount(tostring(customDimensions.GameId)),
+            Players = dcount(strcat(tostring(customDimensions.GameId), "-", tostring(customDimensions.PlayerId)))
+        by Rule = substring(name, strlen("HotDice."))
+| order by Rejections desc

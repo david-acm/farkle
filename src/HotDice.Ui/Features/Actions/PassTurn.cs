@@ -30,6 +30,7 @@ public partial class GameState
         // #286 — a fresh turn starts awaiting a roll with nothing committed yet.
         State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
         State.HasActedThisTurn = false;
+        State.DiceKeptThisTurn = 0;
       }
     }
   }

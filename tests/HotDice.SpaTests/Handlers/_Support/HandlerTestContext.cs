@@ -18,12 +18,14 @@ public abstract class HandlerTestContext : IDisposable
   private readonly IServiceScope _scope;
 
   protected readonly IGameService GameService;
+  protected readonly Mock<IUiTelemetry> Telemetry = new();
 
   protected HandlerTestContext()
   {
     var services = new ServiceCollection();
     GameService = Mock.Of<IGameService>();
     services.AddScoped<IGameService>(_ => GameService);
+    services.AddScoped(_ => Telemetry.Object);
     services.AddLogging(b => b.AddDebug());
     services.AddBlazorState(o => o.Assemblies = [typeof(GameState).Assembly]);
 

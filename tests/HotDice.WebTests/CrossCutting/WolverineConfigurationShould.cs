@@ -26,6 +26,11 @@ public class WolverineConfigurationShould(AppFixture fixture)
     finally
     {
       await HotDiceTestHost.StopTolerantlyAsync(host);
+      // The codegen command sets this process-wide flag, and Wolverine boots every LATER host in
+      // mediator-only mode while it is on — so a host started after this test (the scripted-id
+      // collection) could not publish a cascaded message and answered 500. Reset it so this test
+      // leaves the process as it found it.
+      JasperFx.CodeGeneration.DynamicCodeBuilder.WithinCodegenCommand = false;
     }
   }
 }

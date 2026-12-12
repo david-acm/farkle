@@ -30,6 +30,8 @@ public static class ClientServiceExtensions
     });
     services.AddScoped<IGameService, GameService>();
     services.AddScoped<IGameHubService, GameHubService>();
+    // #242 — the client clock the hub service measures latency and connection durations with.
+    services.TryAddSingleton(TimeProvider.System);
     services.AddScoped<IShareService, ShareService>();
     services.AddScoped<IUiTelemetry, UiTelemetry>();
     services.AddScoped<IFeedbackService, FeedbackService>();
