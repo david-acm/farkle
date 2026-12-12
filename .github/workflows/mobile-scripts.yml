@@ -15,6 +15,7 @@ on:
       - '.github/workflows/mobile-release.yml'
       - '.github/workflows/mobile-scripts.yml'
       - 'tests/scripts/mobile-*.test.sh'
+      - 'src/HotDice.Shell/Platforms/iOS/Info.plist'
   workflow_dispatch:
 
 permissions:

@@ -139,10 +139,19 @@ make_bundle "$WORK/aab/signed/com.davidacm.hotdice-Signed.aab";  sign_bundle "$W
 make_bundle "$WORK/aab/debug/com.davidacm.hotdice-Signed.aab";   sign_bundle "$WORK/aab/debug/com.davidacm.hotdice-Signed.aab" "CN=Android Debug,O=Android,C=US"
 make_bundle "$WORK/aab/unsigned/com.davidacm.hotdice.aab"
 
+gated_env() { # gated_env <name> <reviewer-rule-count>
+  local rules='[]'
+  [ "$2" -gt 0 ] && rules='[{"type":"required_reviewers","reviewers":[{"type":"User"}]},{"type":"branch_policy"}]'
+  [ "$2" -eq 0 ] && rules='[{"type":"branch_policy"}]'
+  gh_answer "repos/$REPO/environments/$1" "{\"name\":\"$1\",\"protection_rules\":$rules}"
+}
+gated_env testflight 1
+gated_env google-play-internal 1
+
 ASC_ON=(ASC_KEY_ID=ABC123DEFG ASC_ISSUER_ID=69a6de70-0000-47e3-e053-5b8c7c11a4d1)
 PLAY_ON=(PLAY_WORKLOAD_IDENTITY_PROVIDER=projects/1/locations/global/workloadIdentityPools/gh/providers/gh
          PLAY_SERVICE_ACCOUNT_EMAIL=play-publisher@hotdice.iam.gserviceaccount.com)
-ARTS=(IOS_ARTIFACT=hotdice-ios-1.0.20261212.42 ANDROID_ARTIFACT=hotdice-android-1.0.20261212.42)
+ARTS=(REPO="$REPO" IOS_ARTIFACT=hotdice-ios-1.0.20261212.42 ANDROID_ARTIFACT=hotdice-android-1.0.20261212.42)
 
 echo "Plan 1: nothing configured → both stores skip cleanly with a notice, and nothing fails"
 run "$PLAN" "${ARTS[@]}" AAB_DIR="$WORK/aab/signed"
@@ -168,7 +177,7 @@ run "$PLAN" PLAY_SERVICE_ACCOUNT_EMAIL=sa@x.iam.gserviceaccount.com "${ARTS[@]}"
 [ "$RC" -ne 0 ]; check "a Play service account without the provider exits non-zero" "$?"
 
 echo "Plan 4: configured but the build was unsigned → skip with a notice (store would reject it)"
-run "$PLAN" "${ASC_ON[@]}" "${PLAY_ON[@]}" IOS_ARTIFACT= ANDROID_ARTIFACT=hotdice-android-1.0.20261212.42 AAB_DIR="$WORK/aab/unsigned"
+run "$PLAN" "${ASC_ON[@]}" "${PLAY_ON[@]}" REPO="$REPO" IOS_ARTIFACT= ANDROID_ARTIFACT=hotdice-android-1.0.20261212.42 AAB_DIR="$WORK/aab/unsigned"
 check "exits 0" "$RC"
 has_output "ios_ready=false"; check "no .ipa artifact → iOS not ready" "$?"
 has_output "android_ready=false"; check "unsigned .aab → Android not ready" "$?"
@@ -190,6 +199,18 @@ run "$PLAN" "${ASC_ON[@]}" "${PLAY_ON[@]}" "${ARTS[@]}" AAB_DIR="$WORK/aab/signe
 echo "Plan 7: the signed .aab path is handed to the upload job"
 run "$PLAN" "${PLAY_ON[@]}" "${ARTS[@]}" AAB_DIR="$WORK/aab/signed"
 has_output "android_aab=com.davidacm.hotdice-Signed.aab"; check "outputs the bundle file name" "$?"
+
+echo "Plan 8: fail closed when a store's environment is not gated by a required reviewer"
+gated_env testflight 0
+rm -f "$WORK/gh/$(echo "repos/$REPO/environments/google-play-internal" | sed 's/[^A-Za-z0-9]/_/g').json"
+run "$PLAN" "${ASC_ON[@]}" "${PLAY_ON[@]}" "${ARTS[@]}" AAB_DIR="$WORK/aab/signed"
+check "exits 0 (a skip, not a red build)" "$RC"
+has_output "ios_ready=false"; check "testflight without required reviewers → not ready" "$?"
+has_output "android_ready=false"; check "a missing google-play-internal environment → not ready" "$?"
+grep -q "::warning.*testflight.*required reviewer" <<<"$OUT"; check "warns that testflight is ungated" "$?"
+grep -q "google-play-internal" <<<"$OUT"; check "names the missing environment" "$?"
+gated_env testflight 1
+gated_env google-play-internal 1
 
 # ── stub: curl (Google Play Android Publisher API) ──────────────────────────────────────────────
 # Logs "METHOD URL" per call and answers by URL shape. STUB_FAIL_ON=<substring> makes the matching
