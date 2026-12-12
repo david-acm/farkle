@@ -111,25 +111,10 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
             deliver(payload, traceId);
         });
 
-    // NTP-style offset between this client's clock and the server's (BroadcastClock). Best effort:
-    // without it the latency samples are still counted, just without a transit time.
-    private async Task SyncClockAsync(CancellationToken ct)
-    {
-        try
-        {
-            for (var i = 0; i < ClockSamples; i++)
-            {
-                var sent = NowMs;
-                var server = await _connection!.InvokeAsync<long>("ServerTime", ct);
-                _broadcastClock.Record(sent, server, NowMs);
-            }
-        }
-        catch (Exception ex) when (ex is HubException or InvalidOperationException or IOException)
-        {
-            // A server without ServerTime, or the connection dropped mid-sync: leave the clock as it
-            // was. Never let a telemetry measurement fail the connect itself.
-        }
-    }
+    // NTP-style offset between this client's clock and the server's (BroadcastClock), refreshed on
+    // every (re)connect. Best effort: it never fails the connect.
+    private Task SyncClockAsync(CancellationToken ct) =>
+        _broadcastClock.SyncAsync(() => _connection!.InvokeAsync<long>("ServerTime", ct), () => NowMs, ClockSamples);
 
     public async Task DisconnectAsync(CancellationToken ct = default)
     {

@@ -34,6 +34,30 @@ public sealed class BroadcastClock
         OffsetMs    = serverMs - (clientSentMs + clientReceivedMs) / 2;
     }
 
+    /// <summary>
+    /// Takes <paramref name="samples"/> round trips to the server clock (<paramref name="askServer"/>,
+    /// the hub's ServerTime) and keeps the tightest. Best effort: an older server without the method,
+    /// or the connection dropping mid-sync, leaves the clock as it was and never fails the caller,
+    /// which is the connect itself.
+    /// </summary>
+    public async Task SyncAsync(Func<Task<long>> askServer, Func<long> nowMs, int samples)
+    {
+        try
+        {
+            for (var i = 0; i < samples; i++)
+            {
+                var sent = nowMs();
+                var server = await askServer();
+                Record(sent, server, nowMs());
+            }
+        }
+        catch (Exception ex) when (ex is Microsoft.AspNetCore.SignalR.HubException
+                                      or InvalidOperationException or IOException)
+        {
+            // Unsynced samples are still counted, just without a transit time.
+        }
+    }
+
     /// <summary>Server send → client receive, on the server's clock; null until synced.</summary>
     public long? TransitMs(long serverSentMs, long clientReceivedMs) =>
         IsSynced ? Math.Max(0, clientReceivedMs + OffsetMs - serverSentMs) : null;
