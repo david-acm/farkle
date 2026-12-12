@@ -64,6 +64,27 @@ public class GameTelemetryShould
     entry.Properties.Should().Contain(p => p.Key == "@GameEvent");
   }
 
+  // A display name is free text a player typed: it must never reach telemetry (#242). PlayerJoined
+  // carries it directly, TurnPassed inside its player order.
+  [Theory]
+  [MemberData(nameof(EventsCarryingAName))]
+  public void NeverAttachAPlayersDisplayName(object @event)
+  {
+    var logger = new CapturingLogger();
+
+    GameTelemetry.Log(logger, gameId: 42, @event: @event, position: 3);
+
+    var attached = logger.Entries.Single().Properties.Single(p => p.Key == "@GameEvent").Value;
+    System.Text.Json.JsonSerializer.Serialize(attached).Should().NotContain("Alice");
+  }
+
+  public static TheoryData<object> EventsCarryingAName() => new()
+  {
+    new GameEvents.V1.PlayerJoined(2, "Alice"),
+    new GameEvents.V2.PlayerJoined(2, "Alice", "#ff0"),
+    new GameEvents.V1.TurnPassed(2, [new Player(1, "Bob", "#0f0"), new Player(2, "Alice", "#ff0")], 300),
+  };
+
   [Theory]
   [MemberData(nameof(RejectionsWithAPlayer))]
   public void NameTheSeatThatTriedForEveryRejectionThatHasOne(object rejection, int expected) =>
