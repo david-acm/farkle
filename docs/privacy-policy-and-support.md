@@ -59,6 +59,10 @@ Play "Name" and Apple "User ID" rows gain the Analytics purpose and the policy m
   invoked from `src/HotDice.Ui/Pages/Game/Game.razor.cs`), which writes an **`ai_authUser` cookie
   holding the game code and player number** (synthetic ids, no name);
 - the SDK buffers unsent telemetry in the browser's session storage (`AI_buffer`, `AI_sentBuffer`);
+- once pull request #406 (issue #242) merges, the website's realtime telemetry also carries timing and
+  health fields — `messageType`, `transitMs`, `clockOffsetMs`, `clockRttMs`, `durationMs`, `applyMs`,
+  `recovered`, `drift` — keyed on game code and seat number, with no display name (that pull request
+  pins the absence of names with a unit test);
 - the page loads fonts from `fonts.googleapis.com` (same file), so Google receives web visitors' IP
   addresses.
 
