@@ -29,6 +29,7 @@ public partial class GameState
         // #286 — play begins with the first player awaiting a roll, nothing committed yet.
         State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
         State.HasActedThisTurn = false;
+        State.DiceKeptThisTurn = 0;
       }
     }
   }

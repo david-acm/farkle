@@ -60,6 +60,16 @@ public record GameState
   // How many dice the next roll throws: the six minus whatever is already kept this turn.
   internal int DiceToRoll => 6 - DiceKept.Length % 6;
 
+  // #409 — the dice of the current turn's latest roll that are not kept yet: the only dice the
+  // in-turn player may set aside or keep. TableCenter alone can't say this (at turn start it holds
+  // the previous player's dice; after a hot-dice keep it echoes the kept set), so the shared
+  // TurnActionPolicy decides from the stage and what has been kept. Derived from existing state,
+  // not stored, so snapshots written before #409 need no rebuild.
+  internal ImmutableArray<DieValue> KeepableDice =>
+    TurnActionPolicy.CanSelectDice(GameStage, HasActedThisTurn, DiceKept.Length)
+      ? TableCenter
+      : ImmutableArray<DieValue>.Empty;
+
   // ── Marten self-aggregation conventions (ADR 0004) ──
   // Create builds the initial document from the stream's first event; Apply folds each subsequent
   // event. Error events (IErrorEvent) deliberately have no Apply overload — they are appended as

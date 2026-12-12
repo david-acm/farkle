@@ -29,6 +29,7 @@ public partial class GameState
                 // #286 — the turn moved on; reset the local stage to a fresh awaiting-roll turn.
                 State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
                 State.HasActedThisTurn = false;
+                State.DiceKeptThisTurn = 0;
                 return Task.CompletedTask;
             }
         }
