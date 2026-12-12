@@ -31,7 +31,9 @@ or anything else you would not want other people to see.
 server and stored as the game's history. This is what makes the game work across everyone's devices.
 
 **Feedback you choose to send.** If you use the feedback button, we store the message you write, the
-thumbs-up or thumbs-down you pick, and which game and screen you sent it from. A random
+thumbs-up or thumbs-down you pick, when you sent it, and where you were: the screen, the game code,
+your player number in that game and the stage the game had reached. Because your player number is
+included, a feedback message can be matched to the display name you used in that game. A random
 identifier generated on your device groups your feedback messages together; it is not connected to
 your name, your device's advertising identifier, or anything outside this game. Sending feedback is
 always optional.
