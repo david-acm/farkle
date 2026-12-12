@@ -13,7 +13,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 python3 - "$REPO_ROOT" <<'PY'
-import json, os, struct, sys
+import json, os, re, struct, sys
 
 root = sys.argv[1]
 assets = os.path.join(root, "assets")
@@ -38,7 +38,11 @@ def png_info(path):
         return None
     width, height = struct.unpack(">II", head[16:24])
     colour_type = head[25]
-    return width, height, colour_type in (4, 6)
+    # Colour types 4 and 6 carry an alpha channel; a palette or truecolour image can still be
+    # transparent through a tRNS chunk, which the stores reject just the same.
+    with open(path, "rb") as f:
+        has_trns = b"tRNS" in f.read()
+    return width, height, colour_type in (4, 6) or has_trns
 
 
 # Every field the two consoles will not let a listing be saved without (plus the ones the
@@ -76,6 +80,10 @@ for e in entries:
           e.get("status") in STATUSES and e.get("kind") in KINDS,
           f"status={e.get('status')} kind={e.get('kind')}")
 
+# A malformed entry has been reported above; drop it so the remaining checks still run.
+entries = [e for e in entries if all(e.get(k) for k in ("id", "store", "kind", "path", "status"))
+           and e["status"] in STATUSES and e["kind"] in KINDS]
+
 print("Test 2: every console-required asset has a manifest entry")
 for required in REQUIRED_IDS:
     check(f"{required} is listed", required in ids)
@@ -98,6 +106,12 @@ for e in (x for x in entries if x.get("kind") == "text"):
         check(f"{e['id']}: {size} ≤ {e['maxLength']} {unit}", size <= e["maxLength"])
     if e.get("singleLine"):
         check(f"{e['id']}: is a single line", "\n" not in text)
+    if e["id"].endswith("-url"):
+        check(f"{e['id']}: is an https:// URL", re.fullmatch(r"https://\S+", text) is not None)
+    if e["status"] == "ready":
+        # 'ready' means safe to paste into a console — an unfilled <PLACEHOLDER> is not.
+        unfilled = sorted(set(re.findall(r"<[A-Z][A-Z_]*>", text)))
+        check(f"{e['id']}: marked ready and has no unfilled placeholder", not unfilled, f"found {unfilled}")
 
 print("Test 4: image assets declare exact pixel sizes; committed images match them")
 
@@ -134,7 +148,10 @@ for e in (x for x in entries if x.get("kind") in ("image", "image-set")):
     else:
         check(f"{e['id']}: declares min/max screenshot counts",
               isinstance(e.get("minCount"), int) and isinstance(e.get("maxCount"), int))
-        shots = sorted(n for n in os.listdir(path) if n.lower().endswith(".png")) if os.path.isdir(path) else []
+        found = sorted(os.listdir(path)) if os.path.isdir(path) else []
+        shots = [n for n in found if n.lower().endswith(".png") and os.path.isfile(os.path.join(path, n))]
+        strays = [n for n in found if n not in shots and n != ".gitkeep"]
+        check(f"{e['id']}: the directory holds only .png screenshots", not strays, f"unexpected: {strays}")
         if e["status"] == "placeholder":
             check(f"{e['id']}: placeholder has no screenshots yet (flip the status when they land)", not shots)
         else:
@@ -146,14 +163,16 @@ for e in (x for x in entries if x.get("kind") in ("image", "image-set")):
 print("Test 5: no orphans — every file under assets/ is the manifest, a README, or a listed asset")
 listed_files = {os.path.normpath(e["path"]) for e in entries if e.get("kind") != "image-set"}
 listed_dirs = [os.path.normpath(e["path"]) for e in entries if e.get("kind") == "image-set"]
+orphans = []
 for dirpath, _, filenames in os.walk(assets):
     for name in filenames:
         rel = os.path.normpath(os.path.relpath(os.path.join(dirpath, name), assets))
-        known = (rel == "manifest.json" or name in ("README.md", ".gitkeep") or rel in listed_files
+        # Only the top-level README and the manifest are exempt by name; everything else must be listed.
+        known = (rel in ("manifest.json", "README.md") or rel in listed_files
                  or any(rel.startswith(d + os.sep) for d in listed_dirs))
         if not known:
-            check(f"{rel} is listed in the manifest", False)
-check("orphan scan completed", True)
+            orphans.append(rel)
+check("no unlisted files under assets/", not orphans, f"unlisted: {orphans}")
 
 print("Test 6: listing copy keeps to the naming decision (docs/app-identity.md)")
 # The listing describes the genre instead of using the name 'Farkle', which is widely reported to be
@@ -165,7 +184,22 @@ for e in (x for x in entries if x.get("kind") == "text" and x.get("store") in ("
         with open(path, encoding="utf-8") as f:
             check(f"{e['id']}: does not use the name 'Farkle'", "farkle" not in f.read().lower())
 
-print("Test 7: the app identity in the manifest matches the shell project")
+print("Test 7: values that must agree across the two stores do")
+
+
+def read_asset(asset_id):
+    entry = next((e for e in entries if e["id"] == asset_id), None)
+    path = os.path.join(assets, entry["path"]) if entry else ""
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+privacy_urls = {read_asset("play.privacy-policy-url"), read_asset("appstore.privacy-policy-url")}
+check("both stores point at the same privacy-policy URL", len(privacy_urls) == 1 and None not in privacy_urls)
+
+print("Test 8: the app identity in the manifest matches the shell project")
 with open(os.path.join(root, "src", "HotDice.Shell", "HotDice.Shell.csproj"), encoding="utf-8-sig") as f:
     csproj = f.read()
 app = manifest.get("app", {})
