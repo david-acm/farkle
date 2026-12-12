@@ -14,9 +14,9 @@ public class MainActivity : MauiAppCompatActivity
 
         // #425 — the system bars sit over the app bar's dark colour (MainPage), so draw their
         // icons light; the default light theme would draw them dark and near invisible.
-        if (Window is { } window)
+        if (Window is { } window
+            && WindowCompat.GetInsetsController(window, window.DecorView) is { } bars)
         {
-            var bars = WindowCompat.GetInsetsController(window, window.DecorView);
             bars.AppearanceLightStatusBars = false;
             bars.AppearanceLightNavigationBars = false;
         }
