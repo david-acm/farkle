@@ -25,8 +25,8 @@
          RuntimeCompilation is the dev codegen path; prod switches to static codegen (#305). -->
     <PackageReference Include="Marten" Version="9.23.0" />
     <PackageReference Include="WolverineFx.Marten" Version="6.28.2" />
-    <PackageReference Include="WolverineFx.Http" Version="6.16.0" />
-    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.16.0" />
+    <PackageReference Include="WolverineFx.Http" Version="6.28.2" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.28.2" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="Azure.Messaging.EventGrid" Version="5.0.0" />
     <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.20.2" />

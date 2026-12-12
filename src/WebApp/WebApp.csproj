@@ -28,7 +28,7 @@
          request DTOs (out-of-range dice, empty names) so bad input becomes a 400 ValidationProblem
          before the endpoint runs, rather than a 500 from DieValue.FromValue. Business rules stay in
          the deciders (validation-as-events); this only covers structural/input validity. -->
-    <PackageReference Include="WolverineFx.Http.FluentValidation" Version="6.16.0" />
+    <PackageReference Include="WolverineFx.Http.FluentValidation" Version="6.28.2" />
     <!-- Persistence (EF/Npgsql/Identity), event store and health checks now live in
          HotDice.Infrastructure; the host references them transitively through that project. -->
   </ItemGroup>
