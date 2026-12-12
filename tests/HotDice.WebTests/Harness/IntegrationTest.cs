@@ -141,10 +141,14 @@ public abstract class IntegrationTest : IAsyncLifetime
 
   // Appends events straight to a game's stream — arrangement only, for states the random dice can't
   // reach deterministically through the API (e.g. a turn score high enough to win on the next pass).
+  // Appended through FetchForWriting, as every command appends (Wolverine's [WriteAggregate]), so the
+  // Inline snapshot is stamped with the stream version it reaches (#422); a bare Events.Append
+  // leaves the stored snapshot's Version at 0.
   protected async Task AppendToGameAsync(int gameId, params object[] events)
   {
     await using var session = Host.Services.GetRequiredService<IDocumentStore>().LightweightSession();
-    session.Events.Append($"game-{gameId}", events);
+    var stream = await session.Events.FetchForWriting<GameState>($"game-{gameId}");
+    stream.AppendMany(events);
     await session.SaveChangesAsync();
   }
 

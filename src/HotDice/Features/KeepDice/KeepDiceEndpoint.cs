@@ -22,6 +22,6 @@ public static class KeepDiceEndpoint
       state,
       KeepDiceDecider.Decide(
         new KeepDiceCommand(gameId, playerId, body.DiceValues.Select(DieValue.FromValue)), state),
-      s => new KeepDiceResponse(s.Code, s.TurnScore),
+      s => new KeepDiceResponse(s.Code, s.TurnScore, s.Version),
       new GameNotifications.TableChanged(gameId));
 }

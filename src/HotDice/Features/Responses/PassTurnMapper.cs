@@ -19,5 +19,6 @@ internal static class PassTurnMapper
         : new WinnerResponse(s.Winner.Id, s.Winner.Name, s.GameScoreFor(s.Winner.Id)),
       s.PlayerInTurn,
       s.Players.Select(p => new PlayerScore(p.Id, p.Name, s.GameScoreFor(p.Id), p.Color)).ToArray(),
-      TurnNumber: s.TurnNumber);
+      TurnNumber: s.TurnNumber,
+      Version: s.Version); // #422
 }
