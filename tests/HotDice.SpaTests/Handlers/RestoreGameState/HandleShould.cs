@@ -162,6 +162,39 @@ public class HandleShould : HandlerTestContext
   }
 
   [Fact]
+  public async Task NotMistakeARollWithinTheTurnForARecovery()
+  {
+    // The client keeps GameStage current only for lobby vs. play; the server's Rolling ↔ Keeping
+    // flips within a turn reach no client, so they must not read as a missed broadcast.
+    var resyncs = Resyncs();
+    Mock.Get(GameService).SetupSequence(s => s.GetGameStateAsync(It.IsAny<int>()))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling"))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Keeping"));
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice"));
+
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice", IsResync: true));
+
+    resyncs.Should().ContainSingle().Subject.Props["recovered"].Should().Be("false");
+  }
+
+  [Fact]
+  public async Task ReportARecovery_WhenTheGameLeftTheLobbyUnseen()
+  {
+    var resyncs = Resyncs();
+    Mock.Get(GameService).SetupSequence(s => s.GetGameStateAsync(It.IsAny<int>()))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers"))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling"));
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice"));
+
+    // GameBegan was missed (the #236 connect race): the resync moves the player out of the lobby.
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice", IsResync: true));
+
+    var (_, props) = resyncs.Should().ContainSingle().Subject;
+    props["recovered"].Should().Be("true");
+    props["drift"].Should().Be("phase");
+  }
+
+  [Fact]
   public async Task NotMeasureAPageRestore()
   {
     var resyncs = Resyncs();
