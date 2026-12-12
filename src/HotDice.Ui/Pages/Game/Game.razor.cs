@@ -3,6 +3,7 @@ using BlazorState;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
+using HotDice.Client.Lifecycle;
 using HotDice.Ui.Features;
 using HotDice.Ui.Services;
 using static HotDice.Contracts.HttpResponses;
@@ -18,6 +19,17 @@ public partial class Game : GameStateComponent, IAsyncDisposable
 
   [Inject]
   public IGameHubService GameHubService { get; set; } = null!;
+
+  // #419 — the realtime session (connect, reconnect resync, background/foreground) runs through the
+  // shared lifecycle rules over this scope's hub; the app-wide signal says when the app left or came back.
+  [Inject]
+  public GameSessionLifecycle Lifecycle { get; set; } = null!;
+
+  [Inject]
+  public GameSnapshotRefresher Snapshots { get; set; } = null!;
+
+  [Inject]
+  public AppLifecycleSignal AppLifecycle { get; set; } = null!;
 
   [Inject]
   public IJSRuntime Js { get; set; } = null!;
@@ -42,6 +54,16 @@ public partial class Game : GameStateComponent, IAsyncDisposable
 
   private bool HasJoined => GameState.HasJoined;
 
+  protected override void OnInitialized()
+  {
+    // A refresh the lifecycle asks for (resume, automatic reconnect) changes the store on this
+    // page's renderer, as every broadcast handler below does.
+    Snapshots.Dispatch = InvokeAsync;
+    AppLifecycle.Backgrounded += OnAppBackgroundedAsync;
+    AppLifecycle.Foregrounded += OnAppForegroundedAsync;
+    base.OnInitialized();
+  }
+
   protected override async Task OnParametersSetAsync()
   {
     // When the user navigates to a different game within the same WASM session
@@ -49,7 +71,7 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     // appears for the new game rather than inheriting the previous game's state.
     if (GameState.GameId.Value != 0 && GameState.GameId.Value != ParameterGameId)
     {
-      await GameHubService.DisconnectAsync();
+      await Lifecycle.EndSessionAsync();
       await Mediator.Send(new GameState.LeaveGame.Action());
       _autoJoinAttempted = false;
       _restoreAttempted  = false;
@@ -137,8 +159,9 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnTableChanged += HandleTableChanged;
     GameHubService.OnDiceRolled   += HandleDiceRolled;
     GameHubService.OnPlayerAbandoned += HandlePlayerAbandoned;
-    GameHubService.Reconnected       += ResyncAfterReconnectAsync;
-    await GameHubService.ConnectAsync(ParameterGameId, GameState.PlayerId.Value);
+    // The lifecycle also re-fetches the game after an automatic SignalR reconnect, which re-joins
+    // the group but replays nothing broadcast while the socket was down.
+    await Lifecycle.StartSessionAsync(ParameterGameId, GameState.PlayerId.Value);
 
     // #236 — close the connect race. A broadcast (e.g. GameBegan) sent between our HTTP join and
     // our SignalR group-join is missed: SignalR pushes are one-shot and never replayed, so the
@@ -271,18 +294,28 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     }
   }
 
-  // #392 — someone else abandoned the game: update the table and say who left, so a sudden win
-  // (the last opponent walked away) or a turn landing on this player is not a mystery.
-  // An automatic SignalR reconnect re-joins the group but replays nothing broadcast while the socket
-  // was down, so reconcile against the snapshot — the same resync as after connecting (#236).
-  private Task ResyncAfterReconnectAsync() =>
+  // #419 — on a phone the OS takes the socket away in the background; the lifecycle disconnects
+  // deliberately, and on return reconnects and re-fetches what was missed. Never throws: the shell
+  // raises these from async void window events, where an exception would end the app.
+  private Task OnAppBackgroundedAsync() => FollowTheAppAsync(() => Lifecycle.OnBackgroundedAsync(), "background");
+
+  private Task OnAppForegroundedAsync() => FollowTheAppAsync(() => Lifecycle.OnForegroundedAsync(), "foreground");
+
+  private Task FollowTheAppAsync(Func<Task> step, string direction) =>
     InvokeAsync(async () =>
     {
-      if (!HasJoined) return;
-      await Mediator.Send(new GameState.RestoreGameState.Action(
-        GameState.PlayerId.Value, GameState.PlayerName.Value, IsResync: true));
+      try
+      {
+        await step();
+      }
+      catch (Exception ex)
+      {
+        Logger.LogWarning(ex, "Following the app to the {Direction} failed for game {GameId}", direction, GameId);
+      }
     });
 
+  // #392 — someone else abandoned the game: update the table and say who left, so a sudden win
+  // (the last opponent walked away) or a turn landing on this player is not a mystery.
   private async void HandlePlayerAbandoned(PlayerAbandonedResponse payload, string? traceId)
   {
     try
@@ -334,7 +367,8 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     GameHubService.OnTableChanged -= HandleTableChanged;
     GameHubService.OnDiceRolled -= HandleDiceRolled;
     GameHubService.OnPlayerAbandoned -= HandlePlayerAbandoned;
-    GameHubService.Reconnected       -= ResyncAfterReconnectAsync;
-    await GameHubService.DisconnectAsync();
+    AppLifecycle.Backgrounded -= OnAppBackgroundedAsync;
+    AppLifecycle.Foregrounded -= OnAppForegroundedAsync;
+    await Lifecycle.EndSessionAsync();
   }
 }
