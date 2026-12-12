@@ -67,7 +67,7 @@ src/
 ├── HotDice/                      # Core: shared aggregate kernel + vertical slices (framework-embracing)
 │   ├── Features/                  # ONE FOLDER PER SLICE — command handled by the endpoint, pure decider
 │   │   ├── StartGame/  JoinPlayer/  BeginGame/  RollDice/  KeepDice/
-│   │   ├── SetDiceAside/  ReturnDice/  PassTurn/  AbandonGame/  GetGame/  Feedback/
+│   │   ├── SetDiceAside/  ReturnDice/  PassTurn/  AbandonGame/  GetGame/  GetGameHistory/  Feedback/
 │   │   │                          #   each: <Command>Decider.cs (pure) + <Command>Endpoint.cs (Wolverine.HTTP)
 │   │   ├── Responses/             # GameState→DTO mappers (GameStateMapper/LobbyMapper/PassTurnMapper)
 │   │   └── GameNotifications.cs   # cascaded outbox notifications (LobbyChanged, GameBegan, …, TurnChanged, PlayerAbandoned)
@@ -231,6 +231,7 @@ hosted via `app.MapWolverineEndpoints(...)`. Mutating endpoints take
 | PassTurn | `/api/games/{gameId}/players/{playerId}/turns` | `PassTurnResponse` → `TurnChanged` |
 | AbandonGame | `/api/games/{gameId}/players/{playerId}/abandon` | `PlayerAbandonedResponse` → `PlayerAbandoned` |
 | GetGame | `GET /api/games/{gameId}` | `GameStateResponse` (reads the snapshot; no decider) |
+| GetGameHistory | `GET /api/games/history?page=&pageSize=&player=` | `GameHistoryResponse` (paginated finished games from the `GameSummary` projection; no decider) |
 | Feedback | `/api/feedback` | `SubmitFeedbackResponse` (append-only; no decider) |
 
 `PassTurnResponse` carries the full scoreboard (`PlayerScore[]`) + optional winner. All DTOs live in
@@ -537,7 +538,11 @@ services.AddWolverine(opts =>
   if (lightweight) opts.Durability.Mode = DurabilityMode.MediatorOnly;   // NSwag: boot without a live DB
 });
 ```
-`GameState` is an **`Inline`** snapshot (read-your-own-writes) — there is **no async daemon**. New domain
+`GameState` is an **`Inline`** snapshot (read-your-own-writes) — there is **no async daemon**. The
+game-history read model (`Features/GetGameHistory/GameSummaryProjection`, #391) is also `Inline`: it folds
+each stream through `GameState.Fold` plus event timestamps, and a game counts as finished when it reaches
+`GameStage.Finished`. Streams stored before a projection existed are back-filled with
+`dotnet run --project src/WebApp -- projections rebuild`. New domain
 services go in `HotDiceModuleServiceExtensions` (`IGameCreator`, `IRandom`, `GameNotifier`, `IFeedbackWriter`);
 `SetUpHotDiceModule()` is now a no-op (the Eventuous `TypeMap` bootstrap is gone).
 

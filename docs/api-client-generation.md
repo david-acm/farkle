@@ -24,6 +24,9 @@ and `HotDice.WebTests`, so there's one regeneration command for all consumers.
    ConnectionStrings__Identity="Host=localhost;Port=5432;Database=farkle_marten;Username=postgres;Password=changeit" \
      dotnet build src/WebApp/WebApp.csproj -p:GenerateSwagger=true
    ```
+   > **Adding or removing an endpoint?** Run `codegen write` first (see CLAUDE.md, *Generated Files
+   > Policy*). The document is extracted from the host's committed static Wolverine codegen, so a new
+   > endpoint that isn't in `src/WebApp/Internal/Generated` yet is silently missing from `swagger.json`.
 3. Regenerate the Kiota client (clean first so a removed path/schema can't leave an orphan):
    ```bash
    dotnet tool restore

@@ -189,6 +189,53 @@
         }
       }
     },
+    "/api/games/history": {
+      "get": {
+        "tags": [
+          "HotDice.Features.GetGameHistory.GetGameHistoryEndpoint"
+        ],
+        "summary": "GET_api_games_history",
+        "description": "GET_api_games_history",
+        "operationId": "GET_api_games_history",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameHistoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{gameId}/players": {
       "post": {
         "tags": [
@@ -660,6 +707,77 @@
           "playerId": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "GameHistoryEntry": {
+        "required": [
+          "gameId",
+          "startedAt",
+          "finishedAt",
+          "players",
+          "winnerPlayerId",
+          "topScore"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerScore"
+            }
+          },
+          "winnerPlayerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "topScore": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GameHistoryResponse": {
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "games"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameHistoryEntry"
+            }
           }
         }
       },
@@ -1300,6 +1418,9 @@
     },
     {
       "name": "HotDice.Features.GetGame.GetGameEndpoint"
+    },
+    {
+      "name": "HotDice.Features.GetGameHistory.GetGameHistoryEndpoint"
     },
     {
       "name": "HotDice.Features.JoinPlayer.JoinPlayerEndpoint"

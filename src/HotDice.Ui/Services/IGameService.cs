@@ -24,4 +24,7 @@ public interface IGameService
   // Full-state snapshot for restoring the view on refresh / reconnect.
   // Returns null when the game does not exist (HTTP 404).
   public Task<GameStateResponse?> GetGameStateAsync(int gameId);
+
+  // #391 — a page of finished games, newest first; `player` optionally scopes it to a display name.
+  public Task<GameHistoryResponse> GetGameHistoryAsync(int page, int pageSize, string? player = null);
 }
