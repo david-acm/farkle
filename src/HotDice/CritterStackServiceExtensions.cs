@@ -1,5 +1,6 @@
 using Ardalis.SmartEnum.SystemTextJson;
 using HotDice.Domain.GameAggregate;
+using HotDice.Features.GetGameHistory;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
 using Marten;
@@ -45,6 +46,10 @@ public static class CritterStackServiceExtensions
         // GameState is the self-aggregating snapshot (Create/Apply conventions). Inline for
         // read-your-own-writes (GetGame queries it via IQuerySession).
         opts.Projections.Snapshot<GameState>(SnapshotLifecycle.Inline);
+
+        // #391 — the game-history read model, Inline beside the snapshot so a finished game is listed
+        // as soon as it commits. Rebuild it (`projections rebuild`) to back-fill older streams.
+        opts.Projections.Add<GameSummaryProjection>(ProjectionLifecycle.Inline);
 
         // Spike-verified: STJ + the SmartEnum value converter is required for GameState to round-trip
         // as a stored document (ImmutableArray<DieValue> otherwise fails to serialize). ImmutableArray<T>
