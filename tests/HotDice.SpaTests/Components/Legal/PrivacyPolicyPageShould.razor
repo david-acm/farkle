@@ -62,9 +62,10 @@
   {
     var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
 
-    // FeedbackService sends only the message, sentiment, game code and route; the server adds the time.
+    // FeedbackService sends message, sentiment, route and — in a game — game code, player id (seat)
+    // and stage (#277, PR 401); the server adds the time.
     feedback.Should().Contain("message").And.Contain("thumbs").And.Contain("page")
-      .And.Contain("game").And.Contain("time").And.NotContain("player number");
+      .And.Contain("code").And.Contain("player number").And.Contain("stage").And.Contain("time");
   }
 
   [Fact]
