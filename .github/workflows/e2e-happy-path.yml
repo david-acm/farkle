@@ -298,6 +298,18 @@ jobs:
         # Microsoft.Playwright NuGet version so browsers are installed to the right path.
         run: pwsh tests/HotDice.E2eTests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
 
+      # Testcontainers pulls this image itself, but a single failed pull then fails every test
+      # ("No such image: postgres:16-alpine"). Pre-pull with retries, as the test job pre-pulls.
+      - name: Pull Postgres image for the e2e backend
+        run: |
+          # Docker Hub pulls fail now and then; one failed pull must not fail the job.
+          for attempt in 1 2 3 4; do
+            docker pull postgres:16-alpine && exit 0
+            echo "::warning::docker pull failed (attempt $attempt); retrying in 10s"
+            sleep 10
+          done
+          echo "::error::could not pull postgres:16-alpine after 4 attempts"; exit 1
+
       - name: Run happy-path e2e tests
         run: >
           dotnet test tests/HotDice.E2eTests/HotDice.E2eTests.csproj
