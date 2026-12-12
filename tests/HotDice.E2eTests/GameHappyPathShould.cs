@@ -210,6 +210,15 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
             var scoreboards = (await alicePage.Locator("[data-testid='scoreboard']").InnerTextAsync()) +
                               (await bobPage.Locator("[data-testid='scoreboard']").InnerTextAsync());
             scoreboards.Should().Contain("wins!", "winner should be announced in the scoreboard");
+
+            // #391 — the finished game is now in the history, reachable from the nav menu.
+            await alicePage.GetByRole(AriaRole.Link, new() { Name = "History" }).ClickAsync();
+            var finishedGame = alicePage.Locator("[data-testid='history-entry']")
+                .Filter(new() { Has = alicePage.Locator($"[data-testid='history-code']:has-text('{gameId}')") });
+            await finishedGame.WaitForAsync(new() { Timeout = 10_000 });
+            (await finishedGame.Locator("[data-testid='history-winner']").InnerTextAsync())
+                .Should().MatchRegex("Alice|Bob", "the history row names the game's winner");
+            await PaceAsync(alicePage);
         }
         finally
         {

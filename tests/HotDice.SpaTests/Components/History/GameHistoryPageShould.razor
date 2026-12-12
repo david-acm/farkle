@@ -1,0 +1,110 @@
+@inherits GameBunitContext
+@using Moq
+@using HotDice.Ui.Services
+@using HotDice.Ui.Pages
+@using static HotDice.Contracts.HttpResponses
+
+@code {
+  // #391 — the history page lists finished games: date, players with scores, winner, top score.
+  // Midday UTC so the local-time date is the same day in any CI time zone.
+  private static readonly DateTimeOffset Finished = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+  private static GameHistoryEntry Entry(int code, int? winner, params PlayerScore[] players) =>
+    new(code, Finished.AddMinutes(-20), Finished, players, winner, players.Length == 0 ? 0 : players.Max(p => p.Score));
+
+  private Mock<IGameService> History(params GameHistoryResponse[] pages)
+  {
+    var mock = Mock.Get(GameService);
+    foreach (var page in pages)
+      mock.Setup(s => s.GetGameHistoryAsync(page.Page, It.IsAny<int>(), It.IsAny<string?>()))
+        .ReturnsAsync(page);
+    return mock;
+  }
+
+  [Fact]
+  public void ListEachFinishedGameWithItsDatePlayersWinnerAndTopScore()
+  {
+    History(new GameHistoryResponse(1, 10, 1,
+    [
+      Entry(482913, winner: 2, new PlayerScore(2, "Bob", 5250, "#40C4FF"), new PlayerScore(1, "Alice", 3100, "#FFE600")),
+    ]));
+
+    var cut = Render<GameHistory>();
+
+    var row = cut.WaitForElement("[data-testid='history-entry']");
+    row.QuerySelector("[data-testid='history-code']")!.TextContent.Should().Contain("482913");
+    row.QuerySelector("[data-testid='history-date']")!.TextContent.Should().Contain("Dec 1, 2026");
+    row.QuerySelector("[data-testid='history-winner']")!.TextContent.Should().Contain("Bob");
+    row.QuerySelector("[data-testid='history-top-score']")!.TextContent.Should().Contain("5,250");
+    row.QuerySelectorAll("[data-testid='history-player']").Select(p => p.TextContent)
+      .Should().SatisfyRespectively(
+        bob => bob.Should().Contain("Bob").And.Contain("5,250"),
+        alice => alice.Should().Contain("Alice").And.Contain("3,100"));
+  }
+
+  [Fact]
+  public void SayNoWinnerForAGameThatEndedWithoutOne()
+  {
+    History(new GameHistoryResponse(1, 10, 1, [Entry(7, winner: null, new PlayerScore(1, "Solo", 400))]));
+
+    var cut = Render<GameHistory>();
+
+    cut.WaitForElement("[data-testid='history-winner']").TextContent.Should().Contain("No winner");
+  }
+
+  [Fact]
+  public void ExplainWhenThereAreNoFinishedGamesYet()
+  {
+    History(new GameHistoryResponse(1, 10, 0, []));
+
+    var cut = Render<GameHistory>();
+
+    cut.WaitForElement("[data-testid='history-empty']").TextContent.Should().Contain("No finished games");
+    cut.FindAll("[data-testid='history-entry']").Should().BeEmpty();
+  }
+
+  [Fact]
+  public void ScopeTheListToThePlayerNameEntered()
+  {
+    var service = History(new GameHistoryResponse(1, 10, 0, []));
+    service.Setup(s => s.GetGameHistoryAsync(1, It.IsAny<int>(), "Alice"))
+      .ReturnsAsync(new GameHistoryResponse(1, 10, 1, [Entry(11, 1, new PlayerScore(1, "Alice", 5000))]));
+    var cut = Render<GameHistory>();
+    cut.WaitForElement("[data-testid='history-empty']");
+
+    cut.Find("[data-testid='history-player-filter'] input").Input("Alice");
+    cut.Find("[data-testid='history-search']").Click();
+
+    cut.WaitForAssertion(() => cut.FindAll("[data-testid='history-entry']").Should().ContainSingle());
+    service.Verify(s => s.GetGameHistoryAsync(1, It.IsAny<int>(), "Alice"), Times.Once);
+  }
+
+  [Fact]
+  public void OfferPagesWhenThereAreMoreGamesThanFitOnOne()
+  {
+    History(
+      new GameHistoryResponse(1, GameHistory.PageSize, GameHistory.PageSize + 1,
+        [.. Enumerable.Range(1, GameHistory.PageSize).Select(i => Entry(1000 + i, 1, new PlayerScore(1, "A", 5000)))]),
+      new GameHistoryResponse(2, GameHistory.PageSize, GameHistory.PageSize + 1,
+        [Entry(999, 1, new PlayerScore(1, "A", 5000))]));
+    var cut = Render<GameHistory>();
+    cut.WaitForAssertion(() => cut.FindAll("[data-testid='history-entry']").Count.Should().Be(GameHistory.PageSize));
+
+    cut.Find("[data-testid='history-pager'] button[aria-label='Next page']").Click();
+
+    cut.WaitForAssertion(() =>
+      cut.Find("[data-testid='history-code']").TextContent.Should().Contain("999"));
+  }
+
+  [Fact]
+  public void ShowAnErrorWhenTheHistoryCannotBeLoaded()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.GetGameHistoryAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>()))
+      .ThrowsAsync(new HttpRequestException("offline"));
+
+    var cut = Render<GameHistory>();
+
+    cut.WaitForElement("[data-testid='history-error']").TextContent.Should().Contain("couldn't load");
+  }
+}
