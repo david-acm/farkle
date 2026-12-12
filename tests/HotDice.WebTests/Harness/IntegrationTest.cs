@@ -135,8 +135,9 @@ public abstract class IntegrationTest : IAsyncLifetime
     await session.SaveChangesAsync();
   }
 
-  // Puts player 1 of a fresh two-player game one pass away from winning: they have "kept" five 1s
-  // for a turn score at the winning threshold (PassTurnDecider.WinningScore = 5,000).
+  // Puts player 1 of a fresh two-player game one pass away from winning: an arranged keep sets their
+  // turn score straight to the winning threshold (PassTurnDecider.WinningScore = 5,000) — the dice
+  // in it are filler, not a scoring roll.
   protected async Task<(int gameId, int player1, int player2)> StartGameOnePassFromAWinAsync()
   {
     var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
