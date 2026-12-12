@@ -59,7 +59,11 @@ the app), installed apps, precise location.
    stop storing the geolocation fields, which is an infrastructure change — not a different answer on
    the form.
 2. **Is showing a display name to the other players "sharing"?** Proposed: **no** — the player types
-   the name in order to be shown in the game, which Google treats as a user-initiated transfer. The
+   the name in order to be shown in the game, which Google treats as a user-initiated transfer.
+   ⚠️ Since #391 the name is also shown to **everyone**: finished games are listed, with names and
+   scores, in a public game history that anyone can search by name (`GET /api/games/history`, no
+   login). The player is not told this when they type the name, so the "user-initiated" argument is
+   weaker for the history than for the game itself; re-decide this answer with that in view. The
    exact exemption wording could not be re-read from the authoring environment; check it on the form's
    help page.
 3. **Deletion.** With no accounts, deletion is by request and by match on game code + name. If that

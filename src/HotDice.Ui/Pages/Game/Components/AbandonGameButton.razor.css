@@ -1,0 +1,13 @@
+/* #392 — one compact row: the button, or the prompt with its two answers. */
+.abandon-game {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
+.abandon-game ::deep .abandon-game-prompt {
+    margin: 0;
+}

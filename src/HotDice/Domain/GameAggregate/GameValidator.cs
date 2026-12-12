@@ -138,6 +138,42 @@ internal class PlayerIsInTurn : Validator
   }
 }
 
+// #392 — the player is seated at the table (joined and has not abandoned).
+internal class PlayerIsInGame : Validator
+{
+  private readonly GameState _state;
+  private readonly int       _playerId;
+
+  public PlayerIsInGame(GameState state, int playerId)
+  {
+    _state    = state;
+    _playerId = playerId;
+  }
+
+  public override ValidationResult IsSatisfied()
+  {
+    return new ValidationResult(_state.Players.Any(p => p.Id == _playerId),
+      new PlayerNotInGame(_playerId));
+  }
+}
+
+// #392 — the game is being played (a turn is awaiting a roll or a keep): not in the lobby, not over.
+internal class GameIsInPlay : Validator
+{
+  private readonly GameState _state;
+
+  public GameIsInPlay(GameState state)
+  {
+    _state = state;
+  }
+
+  public override ValidationResult IsSatisfied()
+  {
+    return new ValidationResult(_state.GameStage is GameStage.Rolling or GameStage.Keeping,
+      new GameNotInPlay(_state.GameStage));
+  }
+}
+
 internal class GameIsWaitingForPlayers : Validator
 {
   private readonly GameState _state;
