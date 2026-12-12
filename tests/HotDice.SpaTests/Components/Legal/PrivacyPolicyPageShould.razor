@@ -69,6 +69,15 @@
   }
 
   [Fact]
+  public void SayFeedbackCanBeLinkedToTheDisplayNameInThatGame()
+  {
+    // Game code + player number identify the seat, and the game history holds that seat's name.
+    var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
+
+    feedback.Should().Contain("display name");
+  }
+
+  [Fact]
   public void NameEveryThirdPartyThatReceivesData()
   {
     var parties = RenderPage().Find("[data-testid='privacy-third-parties']").TextContent;
