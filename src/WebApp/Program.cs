@@ -54,7 +54,7 @@ services.AddHotDiceTelemetry(appInsightsConn);
 // #303 — OpenAPI is now sourced from ASP.NET's built-in document generator (Microsoft.AspNetCore.
 // OpenApi), which sees the Wolverine.HTTP endpoints. It replaces FastEndpoints.Swagger + NSwag; the
 // committed swagger.json is produced by dumping this document (see verify-generated).
-services.AddOpenApi();
+services.AddOpenApi(o => o.AddDocumentTransformer<WebApp.OpenApi.NullableObjectAsReferenceTransformer>());
 
 // Identity persistence (DbContext + stores + the Entra/managed-identity data-source decision)
 // lives in HotDice.Infrastructure; it returns the data source so the read model reuses it.

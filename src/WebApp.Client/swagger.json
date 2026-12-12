@@ -654,14 +654,7 @@
             }
           },
           "winner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WinnerResponse"
-              }
-            ]
+            "$ref": "#/components/schemas/WinnerResponse"
           },
           "tableCenter": {
             "type": "array",
@@ -940,14 +933,7 @@
             "format": "int32"
           },
           "winner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WinnerResponse"
-              }
-            ]
+            "$ref": "#/components/schemas/WinnerResponse"
           },
           "currentPlayerId": {
             "type": "integer",
