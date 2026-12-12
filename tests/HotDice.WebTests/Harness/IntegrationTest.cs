@@ -3,6 +3,10 @@ using System.Text;
 using Alba;
 using HotDice.ApiClient;
 using HotDice.ApiClient.Models;
+using HotDice.Domain.GameAggregate;
+using HotDice.SharedKernel.Turns;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Wolverine;
@@ -20,6 +24,10 @@ public abstract class IntegrationTest : IAsyncLifetime
   protected AppFixture Fixture { get; }
   protected IAlbaHost Host => Fixture.Host;
   protected HotDiceApiClient Client { get; }
+
+  // The UI's own adapter over the same Kiota client — what the WASM/MAUI game screen actually calls.
+  protected HotDice.Ui.Services.GameService UiGameService =>
+    new(Client, Microsoft.Extensions.Logging.Abstractions.NullLogger<HotDice.Ui.Services.GameService>.Instance);
 
   private readonly HttpClient _http;
   private readonly HttpClientRequestAdapter _adapter;
@@ -117,6 +125,25 @@ public abstract class IntegrationTest : IAsyncLifetime
 
   protected Task<PassTurnResponse?> PassAsync(int gameId, int playerId) =>
     Client.Api.Games[gameId].Players[playerId].Turns.PostAsync();
+
+  // Appends events straight to a game's stream — arrangement only, for states the random dice can't
+  // reach deterministically through the API (e.g. a turn score high enough to win on the next pass).
+  protected async Task AppendToGameAsync(int gameId, params object[] events)
+  {
+    await using var session = Host.Services.GetRequiredService<IDocumentStore>().LightweightSession();
+    session.Events.Append($"game-{gameId}", events);
+    await session.SaveChangesAsync();
+  }
+
+  // Puts player 1 of a fresh two-player game one pass away from winning: they have "kept" five 1s
+  // for a turn score at the winning threshold (PassTurnDecider.WinningScore = 5,000).
+  protected async Task<(int gameId, int player1, int player2)> StartGameOnePassFromAWinAsync()
+  {
+    var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
+    await AppendToGameAsync(gameId,
+      new GameEvents.V2.DiceKept(player1, [1, 1, 1, 1, 1], [2], 5_000, GameStage.Keeping));
+    return (gameId, player1, player2);
+  }
 
   // Starts a two-player game with player 1 in turn, ready to roll.
   protected async Task<(int gameId, int player1, int player2)> StartTwoPlayerGameAsync()

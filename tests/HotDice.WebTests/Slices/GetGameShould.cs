@@ -1,3 +1,5 @@
+using FluentAssertions;
+using ContractWinner = HotDice.Contracts.HttpResponses.WinnerResponse;
 using HotDice.WebTests.Harness;
 using Microsoft.Kiota.Abstractions;
 
@@ -34,6 +36,21 @@ public class GetGameShould(AppFixture fixture) : IntegrationTest(fixture)
     Assert.NotNull(snapshot.TableCenter);
     Assert.NotEmpty(snapshot.TableCenter!);
     Assert.All(snapshot.TableCenter!, v => Assert.InRange(v!.Value, 1, 6));
+  }
+
+  // A player who reloads (or rejoins) a finished game restores it from this snapshot through the UI's
+  // GameService, so the winner has to come through the generated Kiota client intact — otherwise the
+  // winner banner is missing after a reload.
+  [Fact]
+  public async Task ReturnTheWinnerOfAFinishedGameThroughTheClient()
+  {
+    var (gameId, player1, _) = await StartGameOnePassFromAWinAsync();
+    await PassAsync(gameId, player1);
+
+    var snapshot = await UiGameService.GetGameStateAsync(gameId);
+
+    snapshot!.Stage.Should().Be("Finished");
+    snapshot.Winner.Should().BeEquivalentTo(new ContractWinner(player1, "David", 5_000));
   }
 
   [Fact]
