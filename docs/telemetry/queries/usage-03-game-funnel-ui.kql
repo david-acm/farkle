@@ -1,0 +1,21 @@
+// Usage — the game funnel as players see it, from the browser's UI intent events.
+// Counts distinct games and distinct players (game + seat) per intent. Failed == "true" means the
+// action handler threw; a command the server rejected with a 400 is NOT Failed (the handler
+// records the error in state and returns), so compare with diagnostics-01 for rejections.
+// Source: src/HotDice.Ui/Telemetry/UiTelemetryBehavior.cs (event name UI.<Action>; GameId, PlayerId, turnId, Failed)
+// Source: src/HotDice.Ui/Features/Actions/*.cs (CreateGame, JoinPlayer, BeginGame, RollDice, SetDiceAside, KeepDice, PassTurn)
+let Steps = datatable(name: string, Step: int) [
+    "UI.CreateGame", 1, "UI.JoinPlayer", 2, "UI.BeginGame", 3, "UI.RollDice", 4,
+    "UI.SetDiceAside", 5, "UI.KeepDice", 6, "UI.PassTurn", 7];
+customEvents
+| join kind=inner Steps on name
+| extend GameId = tostring(customDimensions.GameId),
+         PlayerId = tostring(customDimensions.PlayerId),
+         Failed = tostring(customDimensions.Failed) == "true"
+| where isnotempty(GameId) and GameId != "0"
+| summarize Intents = count(),
+            FailedIntents = countif(Failed),
+            Games = dcount(GameId),
+            Players = dcount(strcat(GameId, "-", PlayerId))
+        by Step, Intent = name
+| order by Step asc

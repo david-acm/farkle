@@ -7,6 +7,9 @@ on:
     branches: [main]
     paths:
       - 'infra/**'
+      # #224 — the telemetry workbook module loads its KQL from docs/telemetry/queries.
+      - 'docs/telemetry/**'
+      - 'tests/scripts/telemetry-queries.test.sh'
       - '.github/workflows/infra-validate.yml'
   workflow_dispatch:
 
@@ -21,6 +24,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      # #224 — every saved query is documented, sourced, and loaded by the workbook module.
+      - name: Telemetry queries are in step with the catalogue and the workbook
+        run: bash tests/scripts/telemetry-queries.test.sh
 
       - name: Bicep build + lint (fails on error-level linter rules)
         run: |
