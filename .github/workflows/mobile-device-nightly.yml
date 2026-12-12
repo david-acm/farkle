@@ -14,7 +14,7 @@ name: CI - Mobile Device Nightly
 # so a fix to the happy path lands in both runs at once.
 #
 # What "breadth" can mean on hosted runners:
-#   - Android: any API level with a `google_apis` x86_64 image, any `avdmanager` hardware profile.
+#   - Android: any API level with an AOSP `default` x86_64 image, any `avdmanager` hardware profile.
 #   - iOS: only the runtimes the runner image ships (currently three minor versions of one major).
 #     Older MAJOR versions would need a multi-gigabyte runtime download per run and are not covered;
 #     `oldest` below means "the oldest runtime installed", which moves forward as the image does.

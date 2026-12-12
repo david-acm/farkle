@@ -122,17 +122,25 @@ These are the reference app's hard-won lessons, ported because they each cost re
 
 ### The rendered Android app looks dated / an old-Chromium WebView
 - **Cause:** the emulator's **System WebView**, not the Android version. The app is Blazor Hybrid, so
-  that WebView renders the entire UI. An emulator image has no Play Store to update it, so it is
-  frozen at whatever the image shipped with — and the AOSP `default` image ships a much older build
-  than the `google_apis` one at the same API level.
-- **Fix:** CI runs the **`target: google_apis`** image (no Play Store or Play Services needed). The
-  wrapper writes the actual WebView package and version into `device-info.txt` on every run — read it
-  before blaming the app for a rendering difference. The older the image, the older its frozen
-  WebView; a real device of that age updates its WebView from the Play Store, so an old emulator
-  image understates what real old devices can render.
+  that WebView renders the entire UI, and an emulator image has no Play Store to update it — it is
+  frozen at whatever the image shipped with. At API 34 that is **Chromium 113**.
+- **What does not fix it:** switching to the `google_apis` image. It was tried (#379): the run's own
+  `device-info.txt` reported `com.google.android.webview 113.0.5672.136` — the same Chromium 113 — and
+  on that image the emulator **screen stopped updating after launch**: the test passed, but all seven
+  frames and the video showed the landing page. CI therefore stays on the AOSP `default` image.
+- **Fix, if a newer WebView is ever needed:** install a current WebView APK into the emulator before
+  the run, or use a newer API level. Read `device-info.txt` first — it records the WebView package and
+  version of every run.
 - **Aside:** emulator images are `userdebug` builds, which is why Appium can attach to the WebView of
   a **Release** APK there. A retail device (or a `google_apis_playstore` image) would refuse; build
   with `-p:HotDiceDeviceTest=true` for those, as the iOS job does.
+
+### The test is green but every frame shows the same screen
+- **Cause:** the device's display stopped refreshing (seen on the `google_apis` emulator image). The
+  happy path drives and asserts on the **DOM**, so it passes anyway; the screenshots and the video
+  then show only the first screen.
+- **Fix:** the wrapper fails the run when five or more per-state frames contain fewer than three
+  distinct images. Treat that failure as "the evidence is worthless", not as a flaky check.
 
 ### The app can't reach the backend from the emulator
 - **Cause:** `localhost` inside the Android emulator is the emulator, not the host.
@@ -234,7 +242,7 @@ production never sets it). The same flag is what #345's post-deploy check reuses
 | | `CI - Mobile Device UI` (per PR) | `CI - Mobile Device Nightly` |
 |---|---|---|
 | Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR when the `run-device-nightly` label is applied |
-| Android | API 34 `google_apis`, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
+| Android | API 34, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
 | iOS | an iPhone on the newest installed runtime | an iPhone on the **oldest** installed runtime, an iPad, the entry-level "e" iPhone |
 | A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`) |
 | Reports to | one upserted PR comment (a row per platform) + a Pages page with both recordings | its own run status + the run summary (a section per cell and a roll-up); never a PR |

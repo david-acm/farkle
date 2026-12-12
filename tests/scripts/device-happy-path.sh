@@ -229,6 +229,17 @@ if [ "${video_bytes:-0}" -lt 51200 ]; then
   echo "::error::Evidence check — video missing or under 50 KB (${video_bytes} bytes at $VIDEO); recording is blank or truncated."
   STATUS=1
 fi
+# The frames must show the screen CHANGING. A device whose display stops refreshing still passes a
+# DOM-driven test, and then every frame (and the video) shows the first screen — evidence of
+# nothing. Seven states cannot honestly produce fewer than three different pictures.
+frame_count="$(find "$DIAG_DIR" -maxdepth 1 -name "$PLATFORM-*.png" 2>/dev/null | wc -l | tr -d ' ')"
+if [ "${frame_count:-0}" -ge 5 ]; then
+  distinct_frames="$(find "$DIAG_DIR" -maxdepth 1 -name "$PLATFORM-*.png" -exec cksum {} \; 2>/dev/null | awk '{print $1}' | sort -u | wc -l | tr -d ' ')"
+  if [ "${distinct_frames:-0}" -lt 3 ]; then
+    echo "::error::Evidence check — $frame_count per-state screenshots but only $distinct_frames distinct image(s): the device screen was not updating, so the frames and the video do not show the flow."
+    STATUS=1
+  fi
+fi
 if [ -z "$(find "$DIAG_DIR" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null)" ]; then
   echo "::warning::Evidence check — no per-state screenshots (*.png) captured in $DIAG_DIR; the video is the evidence for this run (see any *.capture-error.txt breadcrumb)."
 fi

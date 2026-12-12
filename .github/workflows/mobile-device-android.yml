@@ -19,11 +19,12 @@ on:
         default: 34
       target:
         description: >
-          System-image target. `google_apis` (the default) ships Google's own System WebView build,
-          which is much newer than the one frozen into the AOSP `default` image — and in a Blazor
-          Hybrid app the WebView renders the entire UI. No Play Store is needed.
+          System-image target. Keep the AOSP `default` image: `google_apis` was tried for a newer
+          System WebView and gave none (both report Chromium 113 at API 34), and on it the emulator
+          screen stopped updating after launch, so every frame and the video showed the landing
+          page while the test passed. See the runbook.
         type: string
-        default: google_apis
+        default: default
       profile:
         description: 'AVD hardware profile (an `avdmanager list device` id, e.g. pixel_tablet). Empty = the runner default phone.'
         type: string
