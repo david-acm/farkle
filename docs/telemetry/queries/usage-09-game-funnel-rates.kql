@@ -1,0 +1,25 @@
+// Usage — funnel and completion rates across games (#242): how many games were created, got
+// players, began, completed or were abandoned, as a percent of games created. Same per-game rules
+// as usage-08 (which lists the games themselves).
+// Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
+// Source: src/HotDice/Application/GameTelemetryHandler.cs (one event per committed domain event)
+let IdleAfter = 30m;
+customEvents
+| where name startswith "HotDice."
+| extend GameId = tostring(customDimensions.GameId)
+| summarize Created = countif(name == "HotDice.GameStarted") > 0,
+            Joined = countif(name == "HotDice.PlayerJoined") > 0,
+            Began = countif(name == "HotDice.GamePlayStarted") > 0,
+            Won = countif(name == "HotDice.GameWon") > 0,
+            AbandonRecorded = countif(name == "HotDice.PlayerAbandoned") > 0,
+            LastEvent = max(timestamp)
+        by GameId
+| where Created
+| summarize Games = count(),
+            WithPlayers = countif(Joined),
+            Begun = countif(Began),
+            Completed = countif(Won),
+            Abandoned = countif(Began and not(Won) and (AbandonRecorded or LastEvent < ago(IdleAfter)))
+| extend BeganPercent = round(100.0 * Begun / Games, 1),
+         CompletedPercentOfBegun = iff(Begun > 0, round(100.0 * Completed / Begun, 1), real(null)),
+         AbandonedPercentOfBegun = iff(Begun > 0, round(100.0 * Abandoned / Begun, 1), real(null))

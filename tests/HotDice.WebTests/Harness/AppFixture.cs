@@ -22,6 +22,9 @@ public class AppFixture : IAsyncLifetime
 
   public IAlbaHost Host { get; private set; } = null!;
 
+  // #242 — what the domain-event telemetry handler logged (see TelemetryCapture).
+  public TelemetryCapture Telemetry { get; } = new();
+
   // The resolved Postgres connection, exposed so a test that needs its own throwaway host (the codegen
   // type-check) can reuse this database instead of spinning another container.
   public string ConnectionString { get; private set; } = string.Empty;
@@ -37,7 +40,11 @@ public class AppFixture : IAsyncLifetime
   public async Task InitializeAsync()
   {
     ConnectionString = await ResolvePostgresAsync();
-    Host = await HotDiceTestHost.StartAsync(ConnectionString, MartenSchema, ConfigureTestServices);
+    Host = await HotDiceTestHost.StartAsync(ConnectionString, MartenSchema, services =>
+    {
+      services.AddSingleton<Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker>>(Telemetry);
+      ConfigureTestServices(services);
+    });
   }
 
   // CI runs without Docker-in-the-hook, so spin a throwaway Postgres Testcontainer; a developer (or a

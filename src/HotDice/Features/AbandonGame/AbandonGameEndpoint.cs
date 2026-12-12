@@ -15,7 +15,7 @@ public static class AbandonGameEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/players/{playerId:int}/abandon")]
-  public static (Results<Ok<PlayerAbandonedResponse>, ProblemHttpResult>, Events, GameNotifications.PlayerAbandoned?) Post(
+  public static (Results<Ok<PlayerAbandonedResponse>, ProblemHttpResult>, Events, GameNotifications.PlayerAbandoned?, GameNotifications.CommandRejected?) Post(
     int gameId, int playerId,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state) =>
     SliceOutcome.From(

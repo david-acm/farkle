@@ -15,7 +15,7 @@ public static class ReturnDiceEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/players/{playerId:int}/putbacks")]
-  public static (Results<Ok<SetAsideResponse>, ProblemHttpResult>, Events, GameNotifications.TableChanged?) Post(
+  public static (Results<Ok<SetAsideResponse>, ProblemHttpResult>, Events, GameNotifications.TableChanged?, GameNotifications.CommandRejected?) Post(
     int gameId, int playerId, ReturnDiceRequest body,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state) =>
     SliceOutcome.From(
