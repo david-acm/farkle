@@ -55,11 +55,27 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Known Play states that need a human, translated into the action to take.
+hint() {
+  case "$1" in
+    *"Package not found"*)
+      echo "::error title=First upload is manual::Google Play does not know '$PACKAGE_NAME' yet (or the service account has no access to it). The Publisher API cannot create an app's first bundle: upload one signed .aab by hand in the Play Console (Testing → Internal testing → Create release), and check the service account is invited with access to the app. See docs/mobile-store-release.md, checklist items 10–11." >&2 ;;
+    *"status draft"*|*"draft app"*)
+      echo "::error title=Draft app::The Play app is still a draft, so only draft releases are accepted. Set the repository variable PLAY_RELEASE_STATUS=draft (then roll the release out in the Play Console), or roll out the first internal release by hand. See docs/mobile-store-release.md." >&2 ;;
+    *"version code that has already been used"*|*"versionCode"*"already"*)
+      echo "::error title=Already uploaded::This build's version code is already in Play. Version codes are single-use: cut a new build (re-run CD - Mobile Device Builds)." >&2 ;;
+  esac
+  return 0
+}
+
 api() { # api <METHOD> <URL> [curl args...] — prints the body; on HTTP error prints Play's message and fails
   local method="$1" url="$2"; shift 2
   local body
   if ! body="$(curl -sS --fail-with-body --retry 3 --retry-delay 5 -X "$method" -H "@$auth_header" "$@" "$url")"; then
-    echo "::error title=Google Play upload::$method ${url#https://androidpublisher.googleapis.com} failed: $(jq -r '.error.message // .' <<<"$body" 2>/dev/null || echo "$body")" >&2
+    local msg
+    msg="$(jq -r '.error.message // .' <<<"$body" 2>/dev/null || echo "$body")"
+    echo "::error title=Google Play upload::$method ${url#https://androidpublisher.googleapis.com} failed: $msg" >&2
+    hint "$msg"
     return 1
   fi
   printf '%s' "$body"
