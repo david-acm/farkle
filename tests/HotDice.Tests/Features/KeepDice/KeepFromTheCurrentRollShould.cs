@@ -140,4 +140,64 @@ public class KeepFromTheCurrentRollShould
     replayed.DiceSetAside.Should().Equal(DieValue.Five);
     replayed.TableCenter.Should().Equal(DieValue.Six, DieValue.Three, DieValue.Five, DieValue.Six);
   }
+
+  // Two keeps that together use all six dice are hot dice too: nothing is left to keep.
+  [Fact]
+  public void RejectAThirdKeepAfterTwoKeepsUsedTheWholeRoll()
+  {
+    var state = GameState.Fold(
+      new V1.GameStarted(1),
+      new V2.PlayerJoined(1, "Alice", PlayerColors.For(1)),
+      new V1.GamePlayStarted(1),
+      new V2.DiceRolled(1, new[] { 1, 1, 5, 5, 5, 1 }, new Score(0), GameStage.Keeping));
+    state = Fold(state, KeepDiceDecider.Decide(new KeepDiceCommand(1, 1, [DieValue.One, DieValue.One]), state));
+    state = Fold(state, KeepDiceDecider.Decide(
+      new KeepDiceCommand(1, 1, [DieValue.Five, DieValue.Five, DieValue.Five, DieValue.One]), state));
+    state.DiceKept.Should().HaveCount(6, "both keeps were accepted");
+
+    var events = KeepDiceDecider.Decide(new KeepDiceCommand(1, 1, [DieValue.One]), state);
+
+    events.Should().ContainSingle().Which.Should().BeOfType<DiceNotAllowedToBeKept>();
+    state.DiceToRoll.Should().Be(6);
+  }
+
+  // After hot dice the next roll is a fresh roll: one keep from it (8 kept, 8 % 6 = 2) still
+  // leaves its other dice keepable.
+  [Fact]
+  public void AllowAFurtherKeepFromTheRollAfterHotDice()
+  {
+    var rolled = Fold(AfterHotDice(),
+      [new V2.DiceRolled(1, new[] { 1, 5, 2, 3, 4, 6 }, new Score(1500), GameStage.Keeping)]);
+    var keptOne = Fold(rolled, KeepDiceDecider.Decide(new KeepDiceCommand(1, 1, [DieValue.One]), rolled));
+    keptOne.DiceKept.Should().HaveCount(7);
+
+    var events = KeepDiceDecider.Decide(new KeepDiceCommand(1, 1, [DieValue.Five]), keptOne).ToList();
+
+    events.Should().ContainSingle().Which.Should().BeOfType<V1.DiceKept>()
+      .Which.NewTurnScore.Should().Be(1650);
+    Fold(keptOne, events).DiceToRoll.Should().Be(4, "8 dice kept this turn, 8 % 6 = 2");
+  }
+
+  // A farkle roll has no scoring dice, so no selection of it can be kept.
+  [Theory]
+  [InlineData(2)]
+  [InlineData(3)]
+  [InlineData(4)]
+  [InlineData(6)]
+  public void LeaveNothingKeepableAfterAFarkle(int face)
+  {
+    var events = KeepDiceDecider.Decide(
+      new KeepDiceCommand(1, 1, [DieValue.FromValue(face)]), AfterFarkle());
+
+    events.Should().ContainSingle().Which.Should().BeOfType<DiceNotAllowedToBeKept>();
+  }
+
+  [Fact]
+  public void LeaveNothingKeepableAfterAFarkleEvenTakingTheWholeTable()
+  {
+    var events = KeepDiceDecider.Decide(
+      new KeepDiceCommand(1, 1, AfterFarkle().TableCenter.ToArray()), AfterFarkle());
+
+    events.Should().ContainSingle().Which.Should().BeOfType<DiceNotAllowedToBeKept>();
+  }
 }
