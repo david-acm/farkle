@@ -1,0 +1,11 @@
+// Usage — feedback submitted per day and how many submissions the server rejected (input
+// validation returns 400). The feedback text itself is stored in the event store, not in telemetry.
+// Source: src/HotDice/Features/Feedback/SubmitFeedbackEndpoint.cs ([WolverinePost("/api/feedback")])
+requests
+| where client_Type != "Browser"
+| where tostring(parse_url(url).Path) =~ "/api/feedback"
+| summarize Submitted = countif(toint(resultCode) between (200 .. 299)),
+            Rejected = countif(toint(resultCode) between (400 .. 499)),
+            Failed = countif(toint(resultCode) >= 500)
+        by Day = bin(timestamp, 1d)
+| order by Day asc
