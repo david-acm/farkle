@@ -17,7 +17,7 @@ under [`queries/`](queries/) next to the issue #224 set and follow the same form
 
 | Custom event | When | Properties | Source |
 |---|---|---|---|
-| `HotDice.<EventType>`: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon` | Once per event a command **committed**, after the commit. | `EventType`, `GameId`, `PlayerId` (absent for `GameStarted`), `Position` (the event's global sequence), `GameEvent` (the destructured event). | `src/HotDice/Application/GameTelemetryHandler.cs`, `GameTelemetry.cs`, `src/WebApp/Telemetry/DomainEventLogProcessor.cs` |
+| `HotDice.<EventType>`: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon` | Once per event a command **committed**, after the commit. | `EventType`, `GameId`, `PlayerId` (absent for `GameStarted`), `Position` (the event's global sequence), `GameEvent` (the destructured event, with player display names dropped). | `src/HotDice/Application/GameTelemetryHandler.cs`, `GameTelemetry.cs`, `src/WebApp/Telemetry/DomainEventLogProcessor.cs` |
 | `HotDice.<Rule>`: `PlayedOutOfTurn`, `RolledTwice`, `PassedWithoutRolling`, `DieNotAvailableToSetAside`, `DieNotSetAside`, `OnlyHostCanStartGame`, `NotEnoughPlayers`, `GameAlreadyInPlay` | Once per command the rules **rejected** (the 400). | Same names; `Position` is null, `GameEvent` is `{GameId, PlayerId, Rule}`. | `src/HotDice/Features/SliceOutcome.cs`, `GameTelemetry.LogRejected` |
 
 This is exactly the contract `docs/telemetry/README.md` (issue #224) lists for its dormant queries,
