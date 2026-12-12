@@ -19,6 +19,12 @@ public record GameState
   // from it). 0 until a GameStarted event assigns the real code (#32's GameId.None sentinel).
   public int       Code      { get; init; }
 
+  // Stream version of the last event folded into this snapshot. Marten stamps it on every Inline
+  // snapshot write (and on FetchForWriting), so the write path knows which versions a command is
+  // about to append — the range the post-commit domain-event telemetry re-reads (#242). The pure
+  // Fold never touches it: deciders and tests do not depend on it. Settable because Marten assigns it.
+  public long      Version   { get; set; }
+
   public GameStage GameStage { get; init; }
   public Player?   Winner    { get; init; }
   public Score     TurnScore { get; init; } = new(0);
@@ -43,10 +49,26 @@ public record GameState
   public ImmutableDictionary<int, int> ScoreTable { get; init; } =
     ImmutableDictionary<int, int>.Empty;
 
+  // #392 — players who abandoned the game, in the order they left. They are out of Players (the
+  // rotation, the scoreboard, "is this player seated?") but stay on record here, and their banked
+  // points stay in ScoreTable, so a departure never rewrites history. Ids are never reused: joining
+  // is only possible in the lobby and abandoning only in play.
+  public ImmutableArray<Player> AbandonedPlayers { get; init; } = ImmutableArray<Player>.Empty;
+
   internal int PlayerInTurn => Players.IsEmpty ? 0 : Players[0].Id;
 
   // How many dice the next roll throws: the six minus whatever is already kept this turn.
   internal int DiceToRoll => 6 - DiceKept.Length % 6;
+
+  // #409 — the dice of the current turn's latest roll that are not kept yet: the only dice the
+  // in-turn player may set aside or keep. TableCenter alone can't say this (at turn start it holds
+  // the previous player's dice; after a hot-dice keep it echoes the kept set), so the shared
+  // TurnActionPolicy decides from the stage and what has been kept. Derived from existing state,
+  // not stored, so snapshots written before #409 need no rebuild.
+  internal ImmutableArray<DieValue> KeepableDice =>
+    TurnActionPolicy.CanSelectDice(GameStage, HasActedThisTurn, DiceKept.Length)
+      ? TableCenter
+      : ImmutableArray<DieValue>.Empty;
 
   // ── Marten self-aggregation conventions (ADR 0004) ──
   // Create builds the initial document from the stream's first event; Apply folds each subsequent
@@ -65,6 +87,7 @@ public record GameState
   public GameState Apply(V1.DiceSetAside e)    => HandleDiceSetAside(this, e);
   public GameState Apply(V1.DiceReturned e)    => HandleDiceReturned(this, e);
   public GameState Apply(V1.GameWon e)         => HandleGameWon(this, e);
+  public GameState Apply(V1.PlayerAbandoned e) => HandlePlayerAbandoned(this, e);
 
   // Pure event fold — the framework-free way to rebuild state, used by decider/handler unit tests to
   // arrange a state. Delegates to the same static Handle* methods as the Marten Apply overloads;
@@ -83,6 +106,7 @@ public record GameState
     V1.DiceSetAside e    => HandleDiceSetAside(state, e),
     V1.DiceReturned e    => HandleDiceReturned(state, e),
     V1.GameWon e         => HandleGameWon(state, e),
+    V1.PlayerAbandoned e => HandlePlayerAbandoned(state, e),
     _                    => state
   };
 
@@ -215,6 +239,38 @@ public record GameState
   private static GameState HandleGamePlayStarted(GameState state, GameEvents.V1.GamePlayStarted e)
   {
     return state with { GameStage = GameStage.Rolling, TurnNumber = 1 }; // #244 — first turn
+  }
+
+  // #392 — take the departed player out of the rotation. Players[0] is the player in turn, so
+  // removing a waiting player leaves the turn in flight untouched, while removing the in-turn
+  // player makes the next one current: their unfinished turn is discarded (nothing is banked) and a
+  // fresh turn starts, exactly as after a pass. If nobody is left the game is closed with no winner.
+  private static GameState HandlePlayerAbandoned(GameState state, V1.PlayerAbandoned e)
+  {
+    var leaver = state.Players.FirstOrDefault(p => p.Id == e.PlayerId);
+    if (leaver is null) return state; // not seated — nothing to remove
+
+    var wasInTurn = state.PlayerInTurn == e.PlayerId;
+    var remaining = state.Players.Remove(leaver);
+    var next = state with
+    {
+      Players = remaining,
+      AbandonedPlayers = state.AbandonedPlayers.Add(leaver)
+    };
+
+    if (!wasInTurn) return next;
+
+    return next with
+    {
+      GameStage = remaining.IsEmpty ? GameStage.Finished : GameStage.Rolling,
+      TableCenter = ImmutableArray<DieValue>.Empty,
+      DiceKept = ImmutableArray<DieValue>.Empty,
+      DiceSetAside = ImmutableArray<DieValue>.Empty,
+      StraightsKeptThisTurn = 0,
+      HasActedThisTurn = false,
+      TurnScore = new Score(0),
+      TurnNumber = state.TurnNumber + 1 // #244 — the next player's turn begins
+    };
   }
 
   private static GameState HandleGameWon(GameState state, GameEvents.V1.GameWon e)

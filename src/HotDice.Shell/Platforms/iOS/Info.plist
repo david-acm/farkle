@@ -26,7 +26,32 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <!-- Export compliance (#340): the app only uses the OS's own HTTPS/TLS, which is exempt, so App Store
+         Connect doesn't hold each TestFlight upload for the encryption question. Revisit if custom crypto is added (docs/mobile-store-release.md). -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>XSAppIconAssets</key>
     <string>Assets.xcassets/appicon.appiconset</string>
+    <!-- UIKit scene lifecycle: required when building with the iOS 27 SDK (Xcode 27); without it
+         the build fails (MT7199) and the app would crash at launch on iOS 27. The configuration
+         name is MAUI's default window-creation path and the delegate is Platforms/iOS/SceneDelegate.cs.
+         https://learn.microsoft.com/dotnet/maui/ios/uikit-scene-lifecycle -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>__MAUI_DEFAULT_SCENE_CONFIGURATION__</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>SceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
 </dict>
 </plist>

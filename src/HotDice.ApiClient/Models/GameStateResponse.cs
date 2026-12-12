@@ -64,13 +64,15 @@ namespace HotDice.ApiClient.Models
         public int? TurnNumber { get; set; }
         /// <summary>The turnScore property</summary>
         public int? TurnScore { get; set; }
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>The winner property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner? Winner { get; set; }
+        public global::HotDice.ApiClient.Models.WinnerResponse? Winner { get; set; }
 #nullable restore
 #else
-        public global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner Winner { get; set; }
+        public global::HotDice.ApiClient.Models.WinnerResponse Winner { get; set; }
 #endif
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.GameStateResponse"/> and sets the default values.
@@ -107,7 +109,8 @@ namespace HotDice.ApiClient.Models
                 { "tableCenter", n => { TableCenter = n.GetCollectionOfPrimitiveValues<int?>()?.AsList(); } },
                 { "turnNumber", n => { TurnNumber = n.GetIntValue(); } },
                 { "turnScore", n => { TurnScore = n.GetIntValue(); } },
-                { "winner", n => { Winner = n.GetObjectValue<global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner>(global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner.CreateFromDiscriminatorValue); } },
+                { "version", n => { Version = n.GetLongValue(); } },
+                { "winner", n => { Winner = n.GetObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>(global::HotDice.ApiClient.Models.WinnerResponse.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -127,83 +130,9 @@ namespace HotDice.ApiClient.Models
             writer.WriteCollectionOfPrimitiveValues<int?>("tableCenter", TableCenter);
             writer.WriteIntValue("turnNumber", TurnNumber);
             writer.WriteIntValue("turnScore", TurnScore);
-            writer.WriteObjectValue<global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner>("winner", Winner);
+            writer.WriteLongValue("version", Version);
+            writer.WriteObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>("winner", Winner);
             writer.WriteAdditionalData(AdditionalData);
-        }
-        /// <summary>
-        /// Composed type wrapper for classes <see cref="global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1"/>, <see cref="global::HotDice.ApiClient.Models.WinnerResponse"/>
-        /// </summary>
-        [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-        public partial class GameStateResponse_winner : IComposedTypeWrapper, IParsable
-        {
-            /// <summary>Composed type representation for type <see cref="global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1"/></summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-            public global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1? GameStateResponseWinnerMember1 { get; set; }
-#nullable restore
-#else
-            public global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1 GameStateResponseWinnerMember1 { get; set; }
-#endif
-            /// <summary>Composed type representation for type <see cref="global::HotDice.ApiClient.Models.WinnerResponse"/></summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-            public global::HotDice.ApiClient.Models.WinnerResponse? WinnerResponse { get; set; }
-#nullable restore
-#else
-            public global::HotDice.ApiClient.Models.WinnerResponse WinnerResponse { get; set; }
-#endif
-            /// <summary>
-            /// Creates a new instance of the appropriate class based on discriminator value
-            /// </summary>
-            /// <returns>A <see cref="global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner"/></returns>
-            /// <param name="parseNode">The parse node to use to read the discriminator value and create the object</param>
-            public static global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner CreateFromDiscriminatorValue(IParseNode parseNode)
-            {
-                if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-                var mappingValue = parseNode.GetChildNode("")?.GetStringValue();
-                var result = new global::HotDice.ApiClient.Models.GameStateResponse.GameStateResponse_winner();
-                if("".Equals(mappingValue, StringComparison.OrdinalIgnoreCase))
-                {
-                    result.GameStateResponseWinnerMember1 = new global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1();
-                }
-                else if("WinnerResponse".Equals(mappingValue, StringComparison.OrdinalIgnoreCase))
-                {
-                    result.WinnerResponse = new global::HotDice.ApiClient.Models.WinnerResponse();
-                }
-                return result;
-            }
-            /// <summary>
-            /// The deserialization information for the current model
-            /// </summary>
-            /// <returns>A IDictionary&lt;string, Action&lt;IParseNode&gt;&gt;</returns>
-            public virtual IDictionary<string, Action<IParseNode>> GetFieldDeserializers()
-            {
-                if(GameStateResponseWinnerMember1 != null)
-                {
-                    return GameStateResponseWinnerMember1.GetFieldDeserializers();
-                }
-                else if(WinnerResponse != null)
-                {
-                    return WinnerResponse.GetFieldDeserializers();
-                }
-                return new Dictionary<string, Action<IParseNode>>();
-            }
-            /// <summary>
-            /// Serializes information the current object
-            /// </summary>
-            /// <param name="writer">Serialization writer to use to serialize this model</param>
-            public virtual void Serialize(ISerializationWriter writer)
-            {
-                if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
-                if(GameStateResponseWinnerMember1 != null)
-                {
-                    writer.WriteObjectValue<global::HotDice.ApiClient.Models.GameStateResponse_winnerMember1>(null, GameStateResponseWinnerMember1);
-                }
-                else if(WinnerResponse != null)
-                {
-                    writer.WriteObjectValue<global::HotDice.ApiClient.Models.WinnerResponse>(null, WinnerResponse);
-                }
-            }
         }
     }
 }

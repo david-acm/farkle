@@ -18,6 +18,8 @@ namespace HotDice.ApiClient.Models
         public int? Id { get; set; }
         /// <summary>The turnScore property</summary>
         public int? TurnScore { get; set; }
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.KeepDiceResponse"/> and sets the default values.
         /// </summary>
@@ -45,6 +47,7 @@ namespace HotDice.ApiClient.Models
             {
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "turnScore", n => { TurnScore = n.GetIntValue(); } },
+                { "version", n => { Version = n.GetLongValue(); } },
             };
         }
         /// <summary>
@@ -56,6 +59,7 @@ namespace HotDice.ApiClient.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteIntValue("id", Id);
             writer.WriteIntValue("turnScore", TurnScore);
+            writer.WriteLongValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

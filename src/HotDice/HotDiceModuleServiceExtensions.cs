@@ -36,6 +36,10 @@ public static class HotDiceModuleServiceExtensions
     // to push the up-to-date GameState snapshot. Scoped — it uses Marten's scoped IQuerySession.
     services.AddScoped<GameNotifier>();
 
+    // #242 — the clock broadcasts are stamped with and the hub's ServerTime answers from. A seam so
+    // tests can pin it; TryAdd so a host that already registered one keeps it.
+    services.TryAddSingleton(TimeProvider.System);
+
     // #277 — thin append-only feedback writer (no aggregate), now appending to a Marten stream.
     services.AddSingleton<IFeedbackWriter, FeedbackWriter>();
 

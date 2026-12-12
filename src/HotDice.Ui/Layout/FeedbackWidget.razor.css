@@ -1,19 +1,32 @@
 /* #277 — floating feedback widget. position: fixed keeps it out of document flow, so it never
    introduces scroll (the no-scroll constraint holds at every viewport). High z-index so it sits
-   above the MudBlazor app bar / drawer. */
+   above the MudBlazor app bar / drawer.
+
+   It floats in the TOP-right corner, over the empty end of the app bar. The bottom-right corner —
+   the usual home of a floating button — is where the game's Roll / Keep / Pass Turn row lives, and
+   the icon sat on top of Pass Turn there at every viewport. The app bar's right end is free on
+   every screen, so nothing is ever covered; the hint and the form drop down beneath the icon. */
 .feedback-widget {
     position: fixed;
     right: 1rem;
-    bottom: 1rem;
+    /* Vertically centred in the app bar's toolbar (MudBlazor: 56px tall, 64px from 600px up). */
+    /* #415 — the iOS shell's app bar starts below the status bar; follow it (0 on the web). */
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
     z-index: 2000;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.5rem;
-    /* The container's box can span a wide area (e.g. when the hint is shown), but it must NOT
-       swallow clicks meant for the UI behind it (it overlapped the game's Pass Turn button).
-       Make the empty container click-through; the interactive children re-enable pointer events. */
+    /* The container's box spans a wider area when the hint or form is shown, but it must NOT
+       swallow taps meant for the UI behind it. Make the empty container click-through; the
+       interactive children re-enable pointer events. */
     pointer-events: none;
+}
+
+@media (min-width: 600px) {
+    .feedback-widget {
+        top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    }
 }
 
 .feedback-hint {
@@ -50,7 +63,7 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-.feedback-form {
+.feedback-widget ::deep .feedback-form {
     width: 18rem;
     max-width: calc(100vw - 2rem);
     padding: 1rem;

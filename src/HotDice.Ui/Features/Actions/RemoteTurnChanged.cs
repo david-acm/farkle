@@ -18,6 +18,7 @@ public partial class GameState
             public override Task Handle(Action action, CancellationToken aCancellationToken)
             {
                 var p = action.Payload;
+                if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
                 State.CurrentPlayerId = p.CurrentPlayerId;
                 State.TurnNumber = p.TurnNumber; // #244
                 State.Scoreboard = (p.Scoreboard ?? [])
@@ -29,6 +30,7 @@ public partial class GameState
                 // #286 — the turn moved on; reset the local stage to a fresh awaiting-roll turn.
                 State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
                 State.HasActedThisTurn = false;
+                State.DiceKeptThisTurn = 0;
                 return Task.CompletedTask;
             }
         }

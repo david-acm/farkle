@@ -29,9 +29,14 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     Services.AddScoped<IGameHubService>(_ => HubService);
     Services.AddScoped<IRotationCalculator>(_ => Mock.Of<IRotationCalculator>());
     Services.AddScoped<IShareService>(_ => Mock.Of<IShareService>());
+    // #242 — RestoreGameState records the resync outcome; telemetry is best-effort and unasserted here.
+    Services.AddScoped<IUiTelemetry>(_ => Mock.Of<IUiTelemetry>());
     Services.AddMudServices();
     // The store's actions/handlers live in the shared UI library, not in the WASM host.
     Services.AddBlazorState(o => o.Assemblies = [typeof(ClientServiceExtensions).Assembly]);
+    Services.AddScoped<HotDice.Client.Realtime.SerialSnapshotReads<int, HotDice.Contracts.HttpResponses.GameStateResponse?>>();
+    // #419 — the page drives its realtime session through the shared lifecycle, as in the real hosts.
+    Services.AddGameSessionLifecycle();
   }
 
   protected void JoinGame<TComponent>(IRenderedComponent<TComponent> cut, string playerName = "Tester", int assignedPlayerId = 1)
@@ -72,16 +77,25 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     public event Action<LobbyStateResponse, string?>? OnGameBegan;
     public event Action<GameStateResponse, string?>? OnTableChanged;
     public event Action<GameStateResponse, string?>? OnDiceRolled;
+    public event Action<PlayerAbandonedResponse, string?>? OnPlayerAbandoned;
+    public event Func<Task>? Reconnected;
     public bool IsConnected { get; private set; }
+    public List<(int GameId, int PlayerId)> Connects { get; } = [];
+    public int Disconnects { get; private set; }
 
     public Task ConnectAsync(int gameId, int playerId, CancellationToken ct = default)
     {
+      Connects.Add((gameId, playerId));
       IsConnected = true;
       return Task.CompletedTask;
     }
 
+    public bool FailDisconnect { get; set; }
+
     public Task DisconnectAsync(CancellationToken ct = default)
     {
+      if (FailDisconnect) throw new InvalidOperationException("the connection is already gone");
+      Disconnects++;
       IsConnected = false;
       return Task.CompletedTask;
     }
@@ -91,6 +105,8 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     public void RaisePlayerJoined(LobbyStateResponse payload, string? traceId = null) => OnPlayerJoined?.Invoke(payload, traceId);
     public void RaiseGameBegan(LobbyStateResponse payload, string? traceId = null) => OnGameBegan?.Invoke(payload, traceId);
     public void RaiseTableChanged(GameStateResponse payload, string? traceId = null) => OnTableChanged?.Invoke(payload, traceId);
+    public void RaisePlayerAbandoned(PlayerAbandonedResponse payload, string? traceId = null) => OnPlayerAbandoned?.Invoke(payload, traceId);
+    public Task RaiseReconnectedAsync() => Reconnected?.Invoke() ?? Task.CompletedTask;
     public void RaiseDiceRolled(GameStateResponse payload, string? traceId = null) => OnDiceRolled?.Invoke(payload, traceId);
   }
 }

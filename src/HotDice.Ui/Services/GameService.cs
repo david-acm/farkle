@@ -36,7 +36,8 @@ public class GameService : IGameService
       response?.CurrentPlayerId ?? 0,
       response?.HostPlayerId ?? 0,
       response?.Stage ?? "",
-      ToRoster(response?.Roster));
+      ToRoster(response?.Roster),
+      response?.Version ?? 0); // #422
   }
 
   public async Task<LobbyStateResponse> BeginGameAsync(int gameId, int playerId)
@@ -50,7 +51,8 @@ public class GameService : IGameService
       ToRoster(response?.Roster) ?? [],
       response?.HostPlayerId ?? 0,
       response?.CurrentPlayerId ?? 0,
-      response?.TurnNumber ?? 0);
+      response?.TurnNumber ?? 0,
+      response?.Version ?? 0); // #422
   }
 
   private static IReadOnlyList<LobbyPlayer>? ToRoster(
@@ -62,7 +64,7 @@ public class GameService : IGameService
     var response = await _client.Api.Games[gameId].Players[playerId].Keeps.PostAsync(
       new KiotaModels.KeepDiceRequest { DiceValues = diceToKeep.Select(v => (int?)v).ToList() });
     _logger.LogInformation("KeepDice response: {TurnScore}", response?.TurnScore);
-    return new KeepDiceResponse(response?.Id ?? 0, response?.TurnScore ?? 0);
+    return new KeepDiceResponse(response?.Id ?? 0, response?.TurnScore ?? 0, response?.Version ?? 0);
   }
 
   public async Task SetDiceAsideAsync(int gameId, int playerId, int dieValue)
@@ -93,6 +95,24 @@ public class GameService : IGameService
     return ToPassTurnResponse(response);
   }
 
+  public async Task AbandonGameAsync(int gameId, int playerId)
+  {
+    try
+    {
+      var response = await _client.Api.Games[gameId].Players[playerId].Abandon.PostAsync();
+      _logger.LogInformation("AbandonGame: game={GameId} player={PlayerId} stage={Stage}",
+        gameId, playerId, response?.Stage);
+    }
+    catch (ApiException ex) when (ex.ResponseStatusCode == 400)
+    {
+      // The server rejected the command: this player is not an active player of a game in play
+      // (they already abandoned, or the game just finished). Either way there is nothing left to
+      // abandon, so the caller proceeds to leave locally instead of showing an unactionable error.
+      _logger.LogInformation("AbandonGame: game={GameId} player={PlayerId} was already out of play",
+        gameId, playerId);
+    }
+  }
+
   public async Task<GameStateResponse?> GetGameStateAsync(int gameId)
   {
     KiotaModels.GameStateResponse? r;
@@ -119,14 +139,40 @@ public class GameService : IGameService
       Scoreboard: (r.Scoreboard ?? [])
         .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
         .ToArray(),
-      // The nullable WinnerResponse is emitted as a oneOf, so Kiota nests it under WinnerResponse.
-      Winner: r.Winner?.WinnerResponse is not { } w
+      Winner: r.Winner is not { } w
         ? null
         : new WinnerResponse(w.PlayerId ?? 0, w.Name ?? "", w.Score ?? 0),
       TableCenter: (r.TableCenter ?? []).Select(v => v ?? 0).ToArray(),
       DiceKept: (r.DiceKept ?? []).Select(v => v ?? 0).ToArray(),
       DiceSetAside: (r.DiceSetAside ?? []).Select(v => v ?? 0).ToArray(),
-      TurnNumber: r.TurnNumber ?? 0);
+      TurnNumber: r.TurnNumber ?? 0,
+      Version: r.Version ?? 0); // #422
+  }
+
+  public async Task<GameHistoryResponse> GetGameHistoryAsync(int page, int pageSize, string? player = null)
+  {
+    var r = await _client.Api.Games.History.GetAsync(c =>
+    {
+      c.QueryParameters.Page = page;
+      c.QueryParameters.PageSize = pageSize;
+      c.QueryParameters.Player = string.IsNullOrWhiteSpace(player) ? null : player.Trim();
+    });
+
+    return new GameHistoryResponse(
+      r?.Page ?? page,
+      r?.PageSize ?? pageSize,
+      r?.TotalCount ?? 0,
+      (r?.Games ?? [])
+        .Select(g => new GameHistoryEntry(
+          g.GameId ?? 0,
+          g.StartedAt ?? default,
+          g.FinishedAt ?? default,
+          (g.Players ?? [])
+            .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
+            .ToArray(),
+          g.WinnerPlayerId,
+          g.TopScore ?? 0))
+        .ToArray());
   }
 
   private static PassTurnResponse ToPassTurnResponse(KiotaModels.PassTurnResponse? r)
@@ -134,10 +180,10 @@ public class GameService : IGameService
     var scoreboard = r?.Scoreboard?
       .Select(p => new PlayerScore(p.PlayerId ?? 0, p.Name ?? "", p.Score ?? 0, p.Color ?? ""))
       .ToArray();
-    var winner = r?.Winner?.WinnerResponse is not { } w ? null
+    var winner = r?.Winner is not { } w ? null
       : new WinnerResponse(w.PlayerId ?? 0, w.Name ?? "", w.Score ?? 0);
     return new PassTurnResponse(
       r?.GameId ?? 0, r?.PlayerId ?? 0, r?.NewScore ?? 0,
-      winner, r?.CurrentPlayerId ?? 0, scoreboard, r?.TurnNumber ?? 0);
+      winner, r?.CurrentPlayerId ?? 0, scoreboard, r?.TurnNumber ?? 0, r?.Version ?? 0);
   }
 }

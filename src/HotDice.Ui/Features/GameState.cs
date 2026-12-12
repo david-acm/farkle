@@ -69,17 +69,46 @@ public partial class GameState : State<GameState>
   internal GameStageEnum PlayStage        { get; set; } = GameStageEnum.Rolling;
   // Whether the in-turn player has already rolled or kept this turn — gates Pass.
   internal bool          HasActedThisTurn { get; set; }
+  // #409 — how many dice the in-turn player has kept this turn; with the stage it tells whether
+  // the dice on the table are still theirs to keep (see TurnActionPolicy.CanSelectDice).
+  internal int           DiceKeptThisTurn { get; set; }
+
+  // #422 — the game stream version of the newest server snapshot applied to the shared view (lobby,
+  // turn, scoreboard, winner; a spectator's table). Snapshots reach the store from broadcasts, the
+  // player's own command responses and restores, in whatever order the network delivers them;
+  // every one passes through ShouldApply, so the view never moves back to an older version.
+  internal long AppliedVersion { get; set; }
+
+  // #422 — the one guard every server snapshot passes: apply it only if it is newer than what the
+  // store shows, and record it. Equal or older versions are dropped (GameNotifier re-reads the
+  // latest snapshot, so duplicates and coalesced versions are normal). Version 0 means unknown
+  // (a server revision from before #422, or a snapshot stored before Version existed): applied as
+  // it always was, without moving the guard. The in-turn player's own dice, selection and turn
+  // score are local state the guard never touches (see RollDice / KeepDice / SetDiceAside).
+  internal bool ShouldApply(long version)
+  {
+    if (version <= 0) return true;
+    if (version <= AppliedVersion) return false;
+    AppliedVersion = version;
+    return true;
+  }
 
   // Per-action validity from the shared policy, layered under "it's my turn" (off-turn or after
   // a win, everything is disabled). Bound by the Roll / Keep / Pass buttons.
   private ActionAvailability TurnActions =>
     IsMyTurn && !IsGameOver
-      ? TurnActionPolicy.Evaluate(PlayStage, HasActedThisTurn, SelectionPreview.CanKeep)
+      ? TurnActionPolicy.Evaluate(PlayStage, HasActedThisTurn, SelectionPreview.CanKeep, DiceKeptThisTurn)
       : new ActionAvailability(false, false, false);
 
   public bool CanRoll => TurnActions.CanRoll;
   public bool CanKeep => TurnActions.CanKeep;
   public bool CanPass => TurnActions.CanPass;
+
+  // #409 — whether the dice on the table are the in-turn player's to select: the unkept dice of
+  // their latest roll (the same shared rule the server's KeepDice / SetDiceAside validate with).
+  // Binds the tray's read-only state.
+  public bool CanSelectDice =>
+    IsMyTurn && !IsGameOver && TurnActionPolicy.CanSelectDice(PlayStage, HasActedThisTurn, DiceKeptThisTurn);
 
   // #286/#288 — parses a server snapshot's stage string (GameStage.ToString()) back into the
   // shared GameStage enum, for restoring the local gating after a refresh / reconnect.
@@ -88,7 +117,6 @@ public partial class GameState : State<GameState>
 
   public  string    ErrorMessage     { get; private set; } = string.Empty;
   public  bool      ShowError        { get; private set; }
-  public  object    LastErrorMessage { get; private set; } = string.Empty;
 
   public override void Initialize()
   {
@@ -104,6 +132,8 @@ public partial class GameState : State<GameState>
     Roster          = [];
     PlayStage        = GameStageEnum.Rolling;
     HasActedThisTurn = false;
+    DiceKeptThisTurn = 0;
+    AppliedVersion   = 0; // versions are per game stream; a new game starts from scratch
   }
 }
 

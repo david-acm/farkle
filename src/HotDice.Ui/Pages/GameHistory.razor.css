@@ -1,0 +1,77 @@
+/* #391 — the page is a viewport-high flex column (header, list, pager) so it never scrolls; the
+   list takes the leftover height and scrolls on its own. 6rem = the app bar's 4rem top margin plus
+   MudMainContent's 1rem top and bottom padding. dvh, not vh, so mobile browser chrome isn't counted. */
+.history-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    /* #415 — minus the iOS shell's status-bar inset, which the app bar grows by (0 on the web). */
+    height: calc(100dvh - 6rem - env(safe-area-inset-top, 0px));
+    max-width: 720px;
+}
+
+.history-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.history-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.history-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-right: 0.25rem;
+}
+
+.history-list ::deep .history-entry {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.75rem;
+}
+
+.history-entry-head,
+.history-entry-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.history-players {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.history-player {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.history-swatch {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+}
+
+.history-pager {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+}

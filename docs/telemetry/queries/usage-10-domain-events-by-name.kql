@@ -1,0 +1,11 @@
+// Usage — server-side domain events (HotDice.GameStarted, HotDice.DiceRolled, HotDice.GameWon, ...
+// and rejected rules such as HotDice.PlayedOutOfTurn), one per committed event, logged after the
+// commit by GameTelemetryHandler (#242; was dormant-01 until then).
+// Source: src/WebApp/Telemetry/DomainEventLogProcessor.cs (customEvent name "HotDice.<EventType>")
+// Source: src/HotDice/Application/GameTelemetry.cs (EventType, GameId, PlayerId, Position)
+// Source: src/HotDice/Application/GameTelemetryHandler.cs (emits them post-commit)
+customEvents
+| where name startswith "HotDice."
+| extend GameId = tostring(customDimensions.GameId), PlayerId = tostring(customDimensions.PlayerId)
+| summarize Events = count(), Games = dcount(GameId) by name
+| order by Events desc

@@ -3,6 +3,13 @@
 
 <PageTitle>Play HotDice!</PageTitle>
 
+@* Shared error modal — e.g. a join the server rejects because the game is already in play.
+   Rendered only while open: a MudPopover registers with the layout's MudPopoverProvider. *@
+@if (GameState.ShowError)
+{
+  <HotDice.Ui.Features.Actions.Components.ErrorModal />
+}
+
 @if (!HasJoined)
 {
   <MudCard Class="mt-4" Style="max-width: 400px">
@@ -31,6 +38,11 @@ else
   <div class="play-area" style="--active-player-color: @GameState.ActivePlayerColor;">
     <header class="play-header">
       <div class="play-id"><GameTitle></GameTitle></div>
+      @* #392 — leaving is only possible while the game is being played. *@
+      @if (!GameState.IsGameOver)
+      {
+        <div class="play-abandon"><AbandonGameButton OnConfirmed="AbandonAsync" /></div>
+      }
     </header>
 
     <MudGrid Spacing="1" Class="play-info">

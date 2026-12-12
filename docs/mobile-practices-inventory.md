@@ -37,7 +37,7 @@ this repo. **Drop** — not carried; reason given. *Owner* is the epic step issu
 | MAUI workload install pinned to SDK version; Xcode pinned explicitly | `setup.yml`, `ios-build.yml` (`xcode-select`) | **Port** | Setup step honoring `global.json`; explicit Xcode pin on macOS runners | #338 |
 | Signing material out of the repo: keystore / `.p12` / provisioning profile as secure files | ADO secure files + `DownloadSecureFile@1` | **Port (translate)** | Base64 GitHub secrets decoded at build; temp keychain on macOS; encode/rotate runbook | #338 |
 | Monotonic Play-safe versioning `<yyyyMMdd><dailyRev>` with overflow guard | `ci.yml` counter vars + `Get-PlaySafeAndroidVersionCode` | **Port** | Same scheme from a run counter; shared by `versionCode` and `CFBundleVersion` | #338 |
-| CD to TestFlight + Play internal track, triggered by the CI build's artifacts | `cd.yml` (`AppStoreRelease@1`, `GooglePlayRelease@4`, pipeline-resource trigger) | **Port (translate)** | `workflow_run`-triggered release workflow; App Store Connect API key + Play service-account JSON as secrets | #340 |
+| CD to TestFlight + Play internal track, triggered by the CI build's artifacts | `cd.yml` (`AppStoreRelease@1`, `GooglePlayRelease@4`, pipeline-resource trigger) | **Port (translate)** | `workflow_run`-triggered release workflow (`mobile-release.yml`, [runbook](mobile-store-release.md)); App Store Connect API key as an environment secret; Play publisher via keyless Workload Identity Federation (no JSON key) | #340 |
 | Post-deployment validation of a release | — (the reference app has none: it ships to a track and stops) | **Net-new** | Already solved for web/API by `app-release.yml`'s `post-deploy-e2e` (#231/#235: readiness gate → Playwright happy path against the live URL → telemetry link); the mobile analogue + release-channel checks are #345 | #345 |
 | Deploy approval gates per environment | ADO environments (`TestFlight`, `GooglePlayInternal`) | **Port (translate)** | GitHub environments with required reviewers (pattern already used by infra's `production` gate) | #340 |
 | Validate pipeline YAML cheaply before pushing | ADO preview-run (`previewRun: true`) | **Adapt** | `actionlint` locally / pre-push; note in conventions | #342 |
@@ -51,8 +51,10 @@ this repo. **Drop** — not carried; reason given. *Owner* is the epic step issu
 > one-command local repro (`tests/scripts/device-happy-path.sh`), the evidence loop + PR comment
 > (extending `storyboard.yml`'s pattern), the capture runbook
 > ([`docs/mobile-device-testing.md`](mobile-device-testing.md)), and the **Android** per-PR gate
-> (`CI - Mobile Device UI`) as `continue-on-error`. Follow-ups: the **iOS** gate, the **nightly breadth
-> matrix**, the flip to **required**, and a scripted-dice backend for the deterministic Keep step.
+> (`CI - Mobile Device UI`) as `continue-on-error`. Second increment: the **iOS** per-PR gate, the
+> **nightly breadth matrix** (`CI - Mobile Device Nightly`, reporting on its own), and the
+> scripted-dice backend for the deterministic Keep step. Still open: the flip to **required**, once
+> both platforms have been green across a week of real PRs.
 
 | Practice | Reference artifact | Verdict | Target here | Owner |
 |---|---|---|---|---|

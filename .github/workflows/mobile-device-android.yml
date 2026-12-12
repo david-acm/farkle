@@ -1,0 +1,342 @@
+name: Mobile — Android device happy path
+
+# Reusable (workflow_call) run of the on-device UI happy path on a KVM-accelerated Android emulator
+# (#339, ADR 0011). Called by the per-PR gate (mobile-device-uitest.yml, one default device,
+# non-blocking) and by the nightly breadth matrix (mobile-device-nightly.yml, several OS versions
+# and device shapes, blocking) — one definition, so the two can never drift apart.
+#
+# Backend: by default the job boots the REAL WebApp locally (Postgres service + `dotnet run` on plain
+# http, scripted dice) and bakes that address into the APK via -p:HotDiceBackendUrl (a device can't
+# read a host env var). That keeps the PR gate and the nightly self-contained.
+#
+# #345 adds two more callers that validate a DEPLOYMENT instead:
+#   * backend-url  — drive a deployed backend instead of booting one locally. The job waits on its
+#                    /health/ready (.github/scripts/wait-ready.sh, the web smoke's gate) right before
+#                    driving, and fails with a clear message if it never settles. Used by the
+#                    post-deploy smoke (mobile-post-deploy.yml) and the released-app smoke.
+#   * aab-artifact — install a RELEASED .aab from another run (mobile-release.yml) instead of building:
+#                    bundletool turns it into the universal APK Play would serve. package-format: aab
+#                    runs a source build through the same conversion, so the path is provable on a PR.
+
+on:
+  workflow_call:
+    inputs:
+      api-level:
+        description: 'Android API level of the emulator system image.'
+        type: number
+        default: 34
+      target:
+        description: >
+          System-image target. Keep the AOSP `default` image: `google_apis` was tried for a newer
+          System WebView and gave none (both report Chromium 113 at API 34), and on it the emulator
+          screen stopped updating after launch, so every frame and the video showed the landing
+          page while the test passed. See the runbook.
+        type: string
+        default: default
+      profile:
+        description: 'AVD hardware profile (an `avdmanager list device` id, e.g. pixel_tablet). Empty = the runner default phone.'
+        type: string
+        default: ''
+      ram-size:
+        description: 'Emulator RAM (e.g. 1536M) for a low-end profile. Empty = the image default.'
+        type: string
+        default: ''
+      artifact-name:
+        description: 'Name of the uploaded evidence artifact (must be unique within the run).'
+        type: string
+        required: true
+      backend-url:
+        description: >
+          A deployed backend to drive, e.g. https://<app>.azurecontainerapps.io (#345). Empty = boot
+          the WebApp locally with scripted dice (the PR gate and the nightly).
+        type: string
+        default: ''
+      aab-artifact:
+        description: >
+          Name of a released .aab artifact to install instead of building (#345); needs aab-run-id
+          and the caller's `actions: read`. The app talks to the backend baked into that build, so
+          backend-url must be that same URL.
+        type: string
+        default: ''
+      aab-run-id:
+        description: 'Run id holding aab-artifact.'
+        type: string
+        default: ''
+      package-format:
+        description: >
+          When building from source: apk (default), or aab to send the build through the same
+          bundletool conversion a released .aab takes (proves that path without a store build).
+        type: string
+        default: apk
+      blocking:
+        description: >
+          false: a failed happy path is reported but does not fail the job (the per-PR gate while it
+          earns trust, #339). true: it fails the job (the nightly matrix; and the per-PR gate once
+          it is flipped to required).
+        type: boolean
+        default: false
+    outputs:
+      happypath:
+        description: 'Outcome of the happy-path step: success | failure (empty if the job died before it).'
+        value: ${{ jobs.android.outputs.happypath }}
+      ready:
+        description: 'Outcome of the backend readiness gate (local boot or /health/ready): success | failure | empty.'
+        value: ${{ jobs.android.outputs.ready }}
+      started:
+        description: 'Unix time the happy path started (after the readiness gate) — for the App Insights window.'
+        value: ${{ jobs.android.outputs.started }}
+      ended:
+        description: 'Unix time the happy path ended.'
+        value: ${{ jobs.android.outputs.ended }}
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Happy path (API ${{ inputs.api-level }}${{ inputs.profile != '' && format(', {0}', inputs.profile) || '' }}${{ inputs.backend-url != '' && ', deployed backend' || '' }}${{ inputs.aab-artifact != '' && ', released .aab' || '' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # Surface the happy-path outcome so the caller can report the real pass/fail — with
+    # `blocking: false` the job itself always "succeeds".
+    outputs:
+      happypath: ${{ steps.happypath.outcome }}
+      ready: ${{ inputs.backend-url != '' && steps.ready.outcome || steps.backend.outcome }}
+      started: ${{ steps.t0.outputs.epoch }}
+      ended: ${{ steps.t1.outputs.epoch }}
+    env:
+      # What the device and the out-of-device second player talk to.
+      APP_BACKEND_URL: ${{ inputs.backend-url != '' && inputs.backend-url || 'http://10.0.2.2:5000' }}
+      TEST_BACKEND_URL: ${{ inputs.backend-url != '' && inputs.backend-url || 'http://localhost:5000' }}
+    # The happy path drives a REAL backend round-trip (create game + SignalR-pushed join). Without a
+    # backend-url the job boots the actual WebApp locally and points the app at it; Postgres backs
+    # Marten + Identity. (The service also starts, unused, when a deployed backend is driven: GitHub
+    # does not document skipping a service, and the pull costs seconds.)
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: farkle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # KVM permissions for a hardware-accelerated emulator (the capability the reference app lacked).
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Setup MAUI toolchain
+        uses: ./.github/actions/setup-maui
+        with:
+          workload: android
+
+      # Building/running the WebApp compiles its Blazor WASM client, which needs the wasm-tools workload.
+      - name: Install wasm-tools (to build the backend)
+        if: inputs.backend-url == ''
+        run: dotnet workload install wasm-tools
+
+      - name: Build the Android app (unsigned)
+        id: build
+        if: inputs.aab-artifact == ''
+        env:
+          PACKAGE_FORMAT: ${{ inputs.package-format }}
+        run: |
+          # Bake the backend URL into the app — a device can't read the host's HOTDICE_BACKEND_URL env
+          # var. Locally that is 10.0.2.2, the emulator's alias for the host; else the deployed URL.
+          case "$PACKAGE_FORMAT" in apk|aab) ;; *) echo "::error::package-format must be apk or aab"; exit 1 ;; esac
+          dotnet publish src/HotDice.Shell/HotDice.Shell.csproj \
+            -f net10.0-android -c Release -p:AndroidPackageFormat="$PACKAGE_FORMAT" \
+            -p:HotDiceBackendUrl="$APP_BACKEND_URL"
+          if [ "$PACKAGE_FORMAT" = aab ]; then
+            aab="$(find src/HotDice.Shell/bin -name '*.aab' -print -quit)"
+            [ -n "$aab" ] || { echo "::error::no .aab produced"; exit 1; }
+            echo "aab=$aab" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          apk="$(find src/HotDice.Shell/bin -name '*-Signed.apk' -print -quit)"
+          [ -n "$apk" ] || apk="$(find src/HotDice.Shell/bin -name '*.apk' -print -quit)"
+          [ -n "$apk" ] || { echo "::error::no APK produced"; exit 1; }
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Download the released .aab
+        if: inputs.aab-artifact != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.aab-artifact }}
+          path: ${{ runner.temp }}/released-aab
+          run-id: ${{ inputs.aab-run-id }}
+          github-token: ${{ github.token }}
+
+      # What Play does for a tester: split the bundle into the APK for a device. A universal APK holds
+      # every split, so the emulator runs the bundle's real code and resources. It is signed with a
+      # throwaway key made here (installing needs a signature; Play re-signs with the app signing key
+      # anyway, so the signature is not what is under test). bundletool is pinned + checksum-verified.
+      - name: Convert the .aab to a universal APK (bundletool)
+        id: convert
+        if: inputs.aab-artifact != '' || inputs.package-format == 'aab'
+        env:
+          BUNDLETOOL_VERSION: '1.18.1'
+          BUNDLETOOL_SHA256: '675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c'
+          BUILT_AAB: ${{ steps.build.outputs.aab }}
+        run: |
+          set -euo pipefail
+          aab="${BUILT_AAB:-$(find "$RUNNER_TEMP/released-aab" -name '*.aab' -print -quit 2>/dev/null || true)}"
+          [ -n "$aab" ] && [ -f "$aab" ] || { echo "::error::no .aab to install"; exit 1; }
+          echo "Bundle: $aab"
+          out="$RUNNER_TEMP/bundletool"; mkdir -p "$out"
+          curl -fsSL --retry 3 -o "$out/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          echo "${BUNDLETOOL_SHA256}  $out/bundletool.jar" | sha256sum -c -
+          keytool -genkeypair -keystore "$out/smoke.keystore" -storepass android -keypass android \
+            -alias smoke -keyalg RSA -keysize 2048 -validity 1 -dname "CN=HotDice device smoke" >/dev/null 2>&1
+          java -jar "$out/bundletool.jar" build-apks --bundle="$aab" --output="$out/app.apks" \
+            --mode=universal --ks="$out/smoke.keystore" --ks-pass=pass:android \
+            --ks-key-alias=smoke --key-pass=pass:android
+          unzip -o -q "$out/app.apks" universal.apk -d "$out"
+          echo "apk=$out/universal.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node + Appium
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      # Install the Appium server and the UiAutomator2 driver at their mutually-compatible latest.
+      # (Pinning only the server floated the driver to a version that required a newer server —
+      # `uiautomator2 requires ^3.0.0-rc.2`. Installing both unpinned keeps them in lockstep.)
+      - run: |
+          npm install -g appium
+          appium driver install uiautomator2
+          appium --version
+
+      # Boot the real backend on plain HTTP (Development skips the HTTPS redirect) and wait until its
+      # readiness probe passes. The background process survives into the emulator step. Validated
+      # locally: POST /api/games returns 200 with a game id over http, anonymous (auth off).
+      - name: Boot the backend
+        id: backend
+        if: inputs.backend-url == ''
+        env:
+          ConnectionStrings__Identity: "Host=localhost;Port=5432;Database=farkle;Username=postgres;Password=postgres"
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: "http://0.0.0.0:5000"
+          Auth__RequireAuthorization: "false"
+          # Deterministic dice (every roll is six 1s) so the happy path's set-aside → keep step has a
+          # guaranteed scoring die in slot 0 (#339). Production never sets this.
+          Dice__Scripted: "true"
+        run: |
+          dotnet run --project src/WebApp/WebApp.csproj -c Release --no-launch-profile > backend.log 2>&1 &
+          for i in $(seq 1 100); do
+            if curl -sf http://localhost:5000/health/ready >/dev/null 2>&1; then echo "Backend ready."; exit 0; fi
+            sleep 3
+          done
+          echo "::error title=Backend never became ready::"; tail -80 backend.log; exit 1
+
+      # Cache the AVD snapshot so subsequent runs restore instead of cold-booting. The key carries
+      # everything that changes the image (API level, target, hardware profile, RAM), so switching
+      # any of them primes a fresh AVD instead of restoring a stale one.
+      - name: AVD cache
+        uses: actions/cache@v6
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ inputs.api-level }}-${{ inputs.target }}-${{ inputs.profile || 'default' }}-${{ inputs.ram-size || 'default' }}
+
+      - name: Create AVD snapshot (cache miss only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: ${{ inputs.target }}
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          ram-size: ${{ inputs.ram-size }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-load
+          disable-animations: true
+          script: echo "Primed AVD snapshot for caching."
+
+      # #345 — a deployed backend: same gate as the web post-deploy smoke, right before driving.
+      - name: Wait for the deployed backend to be ready
+        id: ready
+        if: inputs.backend-url != ''
+        env:
+          BASE_URL: ${{ inputs.backend-url }}
+        run: bash .github/scripts/wait-ready.sh
+
+      - name: Record smoke window start
+        id: t0
+        run: echo "epoch=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Run the device happy path
+        id: happypath
+        # NON-BLOCKING for the per-PR gate until it is proven stable; the flip to required is the
+        # caller passing `blocking: true` (#339).
+        continue-on-error: ${{ !inputs.blocking }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: ${{ inputs.target }}
+          arch: x86_64
+          profile: ${{ inputs.profile }}
+          ram-size: ${{ inputs.ram-size }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
+          # Pass every UITEST_* value as a single-line env PREFIX on the bash invocation. `export`
+          # statements do NOT carry into the child shell in the emulator-runner's script context
+          # (a first attempt saw the wrapper rebuild the APK and the test skip because the vars
+          # weren't visible), whereas a one-line env prefix is guaranteed to reach bash and its
+          # children (dotnet test). Keep it on ONE physical line — no backslash continuations.
+          script: |
+            UITEST_PLATFORM=android UITEST_APP_PATH="${{ steps.convert.outputs.apk || steps.build.outputs.apk }}" UITEST_BACKEND_URL="${{ env.TEST_BACKEND_URL }}/" UITEST_DIAG_DIR="test-results/device/android" bash tests/scripts/device-happy-path.sh
+
+      - name: Record smoke window end
+        id: t1
+        if: always()
+        run: echo "epoch=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
+      # The backend's own log completes the picture when the app rendered but a round-trip failed.
+      - name: Collect the backend log
+        if: always()
+        run: |
+          mkdir -p test-results/device/android
+          cp backend.log test-results/device/android/backend.log 2>/dev/null || true
+
+      - name: Summarise the run
+        if: always()
+        env:
+          OUTCOME: ${{ steps.happypath.outcome }}
+          ARTIFACT: ${{ inputs.artifact-name }}
+          BACKEND: ${{ inputs.backend-url != '' && inputs.backend-url || 'local WebApp (scripted dice)' }}
+          APP: ${{ inputs.aab-artifact != '' && format('released {0} (run {1}) via bundletool', inputs.aab-artifact, inputs.aab-run-id) || format('built from source ({0})', inputs.package-format) }}
+        run: |
+          {
+            echo "### Android device happy path — ${OUTCOME:-did not run}"
+            echo
+            echo "Backend: $BACKEND · App: $APP"
+            [ -f test-results/device/android/keep-not-exercised.txt ] && \
+              echo "⚠️ The roll had no simple scoring die, so set-aside → keep was not driven on this run."
+            echo
+            echo '```'
+            cat test-results/device/android/device-info.txt 2>/dev/null || echo "(no device info captured)"
+            echo '```'
+            echo "Evidence artifact: \`$ARTIFACT\` (video, per-state frames, Appium + app + backend logs)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload evidence (screenshots + video + logs)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: test-results/device/android/
+          if-no-files-found: warn
+          retention-days: 14

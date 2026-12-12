@@ -5,6 +5,56 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/games/{gameId}/players/{playerId}/abandon": {
+      "post": {
+        "tags": [
+          "HotDice.Features.AbandonGame.AbandonGameEndpoint"
+        ],
+        "summary": "POST_api_games_gameId_players_playerId_abandon",
+        "description": "POST_api_games_gameId_players_playerId_abandon",
+        "operationId": "POST_api_games_gameId_players_playerId_abandon",
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "playerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAbandonedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{gameId}/start": {
       "post": {
         "tags": [
@@ -133,6 +183,53 @@
             "content": {
               "application/json": {
                 "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/history": {
+      "get": {
+        "tags": [
+          "HotDice.Features.GetGameHistory.GetGameHistoryEndpoint"
+        ],
+        "summary": "GET_api_games_history",
+        "description": "GET_api_games_history",
+        "operationId": "GET_api_games_history",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameHistoryResponse"
+                }
               }
             }
           }
@@ -613,6 +710,77 @@
           }
         }
       },
+      "GameHistoryEntry": {
+        "required": [
+          "gameId",
+          "startedAt",
+          "finishedAt",
+          "players",
+          "winnerPlayerId",
+          "topScore"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerScore"
+            }
+          },
+          "winnerPlayerId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "topScore": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GameHistoryResponse": {
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "games"
+        ],
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameHistoryEntry"
+            }
+          }
+        }
+      },
       "GameStateResponse": {
         "required": [
           "gameId",
@@ -654,14 +822,7 @@
             }
           },
           "winner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WinnerResponse"
-              }
-            ]
+            "$ref": "#/components/schemas/WinnerResponse"
           },
           "tableCenter": {
             "type": "array",
@@ -687,6 +848,11 @@
           "turnNumber": {
             "type": "integer",
             "format": "int32",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
             "default": 0
           }
         }
@@ -784,6 +950,11 @@
             "items": {
               "$ref": "#/components/schemas/LobbyPlayer"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -826,6 +997,11 @@
           "turnScore": {
             "type": "integer",
             "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -884,6 +1060,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -940,14 +1121,7 @@
             "format": "int32"
           },
           "winner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WinnerResponse"
-              }
-            ]
+            "$ref": "#/components/schemas/WinnerResponse"
           },
           "currentPlayerId": {
             "type": "integer",
@@ -966,6 +1140,62 @@
           "turnNumber": {
             "type": "integer",
             "format": "int32",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          }
+        }
+      },
+      "PlayerAbandonedResponse": {
+        "required": [
+          "gameId",
+          "playerId",
+          "playerName",
+          "stage",
+          "currentPlayerId",
+          "scoreboard",
+          "winner"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "currentPlayerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scoreboard": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerScore"
+            }
+          },
+          "winner": {
+            "$ref": "#/components/schemas/WinnerResponse"
+          },
+          "turnNumber": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
             "default": 0
           }
         }
@@ -1049,6 +1279,11 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1069,6 +1304,11 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1103,6 +1343,11 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1187,6 +1432,9 @@
   },
   "tags": [
     {
+      "name": "HotDice.Features.AbandonGame.AbandonGameEndpoint"
+    },
+    {
       "name": "HotDice.Features.BeginGame.BeginGameEndpoint"
     },
     {
@@ -1194,6 +1442,9 @@
     },
     {
       "name": "HotDice.Features.GetGame.GetGameEndpoint"
+    },
+    {
+      "name": "HotDice.Features.GetGameHistory.GetGameHistoryEndpoint"
     },
     {
       "name": "HotDice.Features.JoinPlayer.JoinPlayerEndpoint"

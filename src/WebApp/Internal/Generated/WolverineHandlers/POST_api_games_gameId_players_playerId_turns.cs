@@ -81,7 +81,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            (var resultsOfOkOfPassTurnResponseAndProblemHttpResult, var events, var turnChanged) = HotDice.Features.PassTurn.PassTurnEndpoint.Post(gameId, playerId, stream_state.Aggregate);
+            (var resultsOfOkOfPassTurnResponseAndProblemHttpResult, var events, var turnChanged, var commandRejected) = HotDice.Features.PassTurn.PassTurnEndpoint.Post(gameId, playerId, stream_state.Aggregate);
 
             if (events != null)
             {
@@ -94,6 +94,10 @@ namespace Internal.Generated.WolverineHandlers
             
             // Outgoing, cascaded message
             await messageContext.EnqueueCascadingAsync(turnChanged).ConfigureAwait(false);
+
+            
+            // Outgoing, cascaded message
+            await messageContext.EnqueueCascadingAsync(commandRejected).ConfigureAwait(false);
 
             
             // Save all pending changes to this Marten session

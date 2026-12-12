@@ -47,6 +47,13 @@ public sealed record UITestConfig
     /// </summary>
     public string AdbPath { get; init; } = "adb";
 
+    /// <summary>
+    /// iOS only: the Xcode derived-data directory holding a WebDriverAgent that was built ahead of
+    /// the test (CI does this in its own step). When set, the session starts that prebuilt agent
+    /// instead of compiling one, which otherwise takes minutes inside the first command.
+    /// </summary>
+    public string? WdaDerivedDataPath { get; init; }
+
     public bool IsAndroid => Platform == DevicePlatform.Android;
     public bool IsIos => Platform == DevicePlatform.IOS;
 
@@ -80,6 +87,8 @@ public sealed record UITestConfig
                               ?? "com.davidacm.hotdice",
             AdbPath         = Environment.GetEnvironmentVariable("UITEST_ADB") is { Length: > 0 } adb
                               ? adb : "adb",
+            WdaDerivedDataPath = Environment.GetEnvironmentVariable("UITEST_WDA_DERIVED_DATA") is { Length: > 0 } wda
+                              ? wda : null,
         };
     }
 

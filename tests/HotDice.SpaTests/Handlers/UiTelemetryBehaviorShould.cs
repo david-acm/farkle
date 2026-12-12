@@ -96,6 +96,26 @@ public class UiTelemetryBehaviorShould : IDisposable
   }
 
   [Fact]
+  public async Task MeasureHowLongABroadcastTookToApply()
+  {
+    // #242 — the receive→applied half of broadcast→render latency, on this client's own clock.
+    var payload = new PassTurnResponse(GameId: 42, PlayerId: 1, NewScore: 0, Winner: null);
+    await Sender.Send(new GameState.RemoteTurnChanged.Action(payload, CausedByOperationId: "abc123trace"));
+
+    var entry = _tracked.Should().ContainSingle(e => e.Name == "UI.RemoteTurnChanged").Subject;
+    double.Parse(entry.Props["applyMs"]!, System.Globalization.CultureInfo.InvariantCulture)
+      .Should().BeGreaterThanOrEqualTo(0);
+  }
+
+  [Fact]
+  public async Task NotMeasureApplyTime_ForAnActionNoBroadcastCaused()
+  {
+    await Sender.Send(new GameState.SetGameId.Action(new GameId(42)));
+
+    _tracked.Should().ContainSingle().Subject.Props.Should().NotContainKey("applyMs");
+  }
+
+  [Fact]
   public async Task OmitTheCorrelationProp_WhenNoOriginatingTrace()
   {
     // Tracing off server-side → null trace id → the property is simply absent (not empty).

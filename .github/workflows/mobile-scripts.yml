@@ -1,0 +1,62 @@
+name: CI - Mobile Scripts
+
+# Runs the shell tests for the mobile build/release scripts (#338 versioning, #340 store release,
+# #345 post-deploy + release-channel checks) on every PR that touches them. Store-free by construction: gh, curl and xcrun are stubbed and the
+# Android signature check uses the runner's JDK on throwaway bundles. No secrets, no network calls to
+# a store.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/scripts/mobile-*.sh'
+      - '.github/scripts/play-upload.sh'
+      - '.github/scripts/testflight-upload.sh'
+      - '.github/scripts/select-xcode.sh'
+      - 'tests/scripts/select-xcode.test.sh'
+      - '.github/workflows/mobile-release.yml'
+      # #345 — the post-deploy + release-channel checks, and the workflows that call the device smoke.
+      - '.github/scripts/wait-ready.sh'
+      - '.github/scripts/appinsights-smoke-link.sh'
+      - '.github/scripts/post-deploy-target.sh'
+      - '.github/scripts/play-track-check.sh'
+      - '.github/scripts/asc-build-check.sh'
+      - 'tests/scripts/post-deploy.test.sh'
+      - '.github/workflows/app-release.yml'
+      - '.github/workflows/mobile-post-deploy.yml'
+      - '.github/workflows/mobile-device-android.yml'
+      - '.github/workflows/mobile-scripts.yml'
+      - 'tests/scripts/mobile-*.test.sh'
+      - 'src/HotDice.Shell/Platforms/iOS/Info.plist'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Mobile script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Versioning (mobile-version.sh)
+        run: bash tests/scripts/mobile-version.test.sh
+
+      - name: Xcode selection for the iOS toolchain (select-xcode.sh)
+        run: bash tests/scripts/select-xcode.test.sh
+
+      - name: Store release (resolve / plan / Play / TestFlight)
+        run: bash tests/scripts/mobile-release.test.sh
+
+      - name: Release-channel checks (Play track / App Store Connect processing)
+        run: bash tests/scripts/mobile-release-check.test.sh
+
+      - name: Post-deploy smoke (readiness gate / App Insights link / target URL)
+        run: bash tests/scripts/post-deploy.test.sh
+
+      # The post-deploy and released-app smokes only run on main, so check their calls into the
+      # reusable device workflow here, before merge.
+      - name: Reusable-workflow wiring
+        run: bash tests/scripts/mobile-workflow-wiring.test.sh

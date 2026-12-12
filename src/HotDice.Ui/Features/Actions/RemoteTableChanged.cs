@@ -22,11 +22,18 @@ public partial class GameState
 
             public override Task Handle(Action action, CancellationToken aCancellationToken)
             {
-                // Never clobber the active player's local selection state — they are the source of
-                // truth for their own turn and already see their own rolls/keeps locally.
-                if (State.IsMyTurn) return Task.CompletedTask;
-
                 var p = action.Payload;
+                if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
+
+                // Never clobber the active player's local selection state — they are the source of
+                // truth for their own turn and already see their own rolls/keeps locally. The shared
+                // part of the snapshot still applies (#422): this version is now the store's, so a
+                // change it carries (someone left) would otherwise be lost with the older broadcast.
+                if (State.IsMyTurn && p.CurrentPlayerId == State.PlayerId.Value)
+                {
+                    ApplyShared(p);
+                    return Task.CompletedTask;
+                }
 
                 // TableCenter is the full roll in a stable order. A set-aside is a non-destructive
                 // overlay (#159) so the centre is unchanged; a keep, however, REMOVES the kept
@@ -82,14 +89,19 @@ public partial class GameState
                 }
 
                 State.DiceInPlay = dice;
-                State.TurnScore       = new(p.TurnScore);
+                State.TurnScore  = new(p.TurnScore);
+                ApplyShared(p);
+
+                return Task.CompletedTask;
+            }
+
+            private void ApplyShared(GameStateResponse p)
+            {
                 State.CurrentPlayerId = p.CurrentPlayerId;
                 State.TurnNumber      = p.TurnNumber; // #244 — keep spectators' turn ordinal current
                 State.Scoreboard = (p.Scoreboard ?? [])
                     .Select(s => new PlayerStanding(s.PlayerId, s.Name, s.Score, s.Color))
                     .ToList();
-
-                return Task.CompletedTask;
             }
         }
     }

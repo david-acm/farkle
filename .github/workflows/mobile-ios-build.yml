@@ -21,10 +21,10 @@ on:
         default: Release
       xcode-version:
         description: >
-          Xcode version to pin on the runner (e.g. 16.2). Empty (default) uses the runner's default
-          Xcode, which GitHub keeps at a recent MAUI-supported stable — the robust choice, since the
-          exact versions installed on macos-latest drift. A pin is honoured only if that Xcode is
-          actually present (setup-maui warns and falls back otherwise).
+          Xcode version to force on the runner (e.g. 27.1). Empty (default) lets setup-maui select
+          the Xcode the installed .NET iOS workload requires — the robust choice, since both the
+          workload and the runner's default Xcode drift. A forced version is honoured only if that
+          Xcode is actually present (setup-maui warns and falls back otherwise).
         type: string
         default: ''
     secrets:
@@ -43,7 +43,10 @@ permissions:
 jobs:
   ios:
     name: Build shell (.ipa)
-    runs-on: macos-latest
+    # The .NET iOS workload builds against the iOS 27 SDK and needs Xcode 27.x, which only the
+    # `xcode-27` runner image ships (`macos-latest` is macOS 26 with Xcode 26.x — the build failed
+    # there with "requires Xcode 27.1"). setup-maui then selects the exact 27.x the workload wants.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -107,12 +110,17 @@ jobs:
           -p:CodesignKey="${{ steps.signing.outputs.identity }}"
           -p:CodesignProvision="${{ steps.signing.outputs.profile_name }}"
 
+      # Interpreter + no linking: this fallback only proves the app compiles and bundles while the
+      # signing secrets don't exist. A plain Release simulator build spent 28 minutes in the
+      # trimmer/AOT step on this runner (measured on #405); with these two properties it took 11.
+      # The signed store build above is untouched.
       - name: Build unsigned (simulator)
         if: steps.signing.outputs.signed == 'false'
         run: >
           dotnet build src/HotDice.Shell/HotDice.Shell.csproj
           -f net10.0-ios -c ${{ inputs.configuration }}
           -p:RuntimeIdentifier=iossimulator-arm64
+          -p:UseInterpreter=true -p:MtouchLink=None
 
       - name: Tear down the temp keychain
         if: always()

@@ -183,15 +183,23 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
                         screenshotTaken = true;
                     }
 
+                    // #417 — wait for the keep to land, not a fixed sleep.
+                    var keepTask = currentPage.WaitForResponseAsync(r => r.Url.Contains("/keeps") && r.Status == 200);
                     await currentPage.ClickAsync("button:has-text('Keep')");
-                    await currentPage.WaitForTimeoutAsync(200);
+                    await keepTask;
                 }
 
+                var passTask = currentPage.WaitForResponseAsync(r => r.Url.Contains("/turns") && r.Status == 200);
                 await currentPage.ClickAsync("button:has-text('Pass Turn')");
-                await currentPage.WaitForTimeoutAsync(200);
+                await passTask;
 
-                if (await currentPage.Locator("[data-testid='scoreboard']").GetByText("wins!").IsVisibleAsync() ||
-                    await waitingPage.Locator("[data-testid='scoreboard']").GetByText("wins!").IsVisibleAsync())
+                // #417 — poll for the passing player's own view to settle (the hand-over, or the win)
+                // instead of sleeping a fixed time and then reading whatever is on screen.
+                var winBanner = currentPage.Locator("[data-testid='scoreboard']").GetByText("wins!");
+                await winBanner.Or(currentPage.Locator("[data-testid='waiting-indicator']"))
+                    .First.WaitForAsync(new() { Timeout = 10_000 });
+
+                if (await winBanner.IsVisibleAsync())
                 {
                     won = true;
                     break;
@@ -210,6 +218,15 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
             var scoreboards = (await alicePage.Locator("[data-testid='scoreboard']").InnerTextAsync()) +
                               (await bobPage.Locator("[data-testid='scoreboard']").InnerTextAsync());
             scoreboards.Should().Contain("wins!", "winner should be announced in the scoreboard");
+
+            // #391 — the finished game is now in the history, reachable from the nav menu.
+            await alicePage.GetByRole(AriaRole.Link, new() { Name = "History" }).ClickAsync();
+            var finishedGame = alicePage.Locator("[data-testid='history-entry']")
+                .Filter(new() { Has = alicePage.Locator($"[data-testid='history-code']:has-text('{gameId}')") });
+            await finishedGame.WaitForAsync(new() { Timeout = 10_000 });
+            (await finishedGame.Locator("[data-testid='history-winner']").InnerTextAsync())
+                .Should().MatchRegex("Alice|Bob", "the history row names the game's winner");
+            await PaceAsync(alicePage);
         }
         finally
         {

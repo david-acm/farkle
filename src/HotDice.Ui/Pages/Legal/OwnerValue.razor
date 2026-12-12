@@ -1,0 +1,20 @@
+@* A fact only the owner can supply (see OwnerDetails): the value once filled in, otherwise an
+   unmistakable highlighted placeholder that names what is missing. *@
+@if (string.IsNullOrWhiteSpace(Value))
+{
+  <mark class="owner-placeholder" data-testid="owner-placeholder">[To be provided by the owner: @Label]</mark>
+}
+else if (IsEmail)
+{
+  <MudLink Href="@($"mailto:{Value}")">@Value</MudLink>
+}
+else
+{
+  <span>@Value</span>
+}
+
+@code {
+  [Parameter] public string? Value { get; set; }
+  [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+  [Parameter] public bool IsEmail { get; set; }
+}

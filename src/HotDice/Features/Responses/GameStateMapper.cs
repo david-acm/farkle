@@ -23,5 +23,6 @@ internal static class GameStateMapper
       TableCenter: s.TableCenter.Select(d => d.Value).ToArray(),
       DiceKept: s.DiceKept.Select(d => d.Value).ToArray(),
       DiceSetAside: s.DiceSetAside.Select(d => d.Value).ToArray(),
-      TurnNumber: s.TurnNumber);
+      TurnNumber: s.TurnNumber,
+      Version: s.Version); // #422
 }

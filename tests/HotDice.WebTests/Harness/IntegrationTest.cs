@@ -3,6 +3,11 @@ using System.Text;
 using Alba;
 using HotDice.ApiClient;
 using HotDice.ApiClient.Models;
+using HotDice.Domain.GameAggregate;
+using HotDice.SharedKernel.Scoring;
+using HotDice.SharedKernel.Turns;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Wolverine;
@@ -20,6 +25,10 @@ public abstract class IntegrationTest : IAsyncLifetime
   protected AppFixture Fixture { get; }
   protected IAlbaHost Host => Fixture.Host;
   protected HotDiceApiClient Client { get; }
+
+  // The UI's own adapter over the same Kiota client — what the WASM/MAUI game screen actually calls.
+  protected HotDice.Ui.Services.GameService UiGameService =>
+    new(Client, Microsoft.Extensions.Logging.Abstractions.NullLogger<HotDice.Ui.Services.GameService>.Instance);
 
   private readonly HttpClient _http;
   private readonly HttpClientRequestAdapter _adapter;
@@ -78,6 +87,15 @@ public abstract class IntegrationTest : IAsyncLifetime
     return response.StatusCode;
   }
 
+  // Fires a raw authorized POST (empty body) and returns the status code together with the raw
+  // response body — for asserting the ProblemDetails a rejected command carries, which the Kiota
+  // client collapses into a bare ApiException.
+  protected async Task<(System.Net.HttpStatusCode Status, string Body)> PostForBodyAsync(string relativeUrl)
+  {
+    using var response = await _http.PostAsync(relativeUrl, content: null);
+    return (response.StatusCode, await response.Content.ReadAsStringAsync());
+  }
+
   // Fires a raw authorized POST with a caller-supplied JSON body — used to send input the strongly
   // typed Kiota models can't express (e.g. an out-of-range die) so a test can assert the input
   // validation status (400 ValidationProblem) rather than a 500 from the domain mapping.
@@ -115,8 +133,38 @@ public abstract class IntegrationTest : IAsyncLifetime
     Client.Api.Games[gameId].Players[playerId].Keeps.PostAsync(
       new KeepDiceRequest { DiceValues = dice.Select(v => (int?)v).ToList() });
 
+  protected Task<SetAsideResponse?> SetAsideAsync(int gameId, int playerId, int die) =>
+    Client.Api.Games[gameId].Players[playerId].Setasides.PostAsync(new SetDiceAsideRequest { DieValue = die });
+
   protected Task<PassTurnResponse?> PassAsync(int gameId, int playerId) =>
     Client.Api.Games[gameId].Players[playerId].Turns.PostAsync();
+
+  // Appends events straight to a game's stream — arrangement only, for states the random dice can't
+  // reach deterministically through the API (e.g. a turn score high enough to win on the next pass).
+  // Appended through FetchForWriting, as every command appends (Wolverine's [WriteAggregate]), so the
+  // Inline snapshot is stamped with the stream version it reaches (#422); a bare Events.Append
+  // leaves the stored snapshot's Version at 0.
+  protected async Task AppendToGameAsync(int gameId, params object[] events)
+  {
+    await using var session = Host.Services.GetRequiredService<IDocumentStore>().LightweightSession();
+    var stream = await session.Events.FetchForWriting<GameState>($"game-{gameId}");
+    stream.AppendMany(events);
+    await session.SaveChangesAsync();
+  }
+
+  // Puts player 1 of a fresh two-player game one pass away from winning: an arranged keep sets their
+  // turn score straight to the winning threshold (PassTurnDecider.WinningScore = 5,000) — the dice
+  // in it are filler, not a scoring roll.
+  protected async Task<(int gameId, int player1, int player2)> StartGameOnePassFromAWinAsync()
+  {
+    var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
+    await AppendToGameAsync(gameId,
+      new GameEvents.V2.DiceKept(player1, [1, 1, 1, 1, 1], [2], 5_000, GameStage.Keeping));
+    return (gameId, player1, player2);
+  }
+
+  protected Task<PlayerAbandonedResponse?> AbandonAsync(int gameId, int playerId) =>
+    Client.Api.Games[gameId].Players[playerId].Abandon.PostAsync();
 
   // Starts a two-player game with player 1 in turn, ready to roll.
   protected async Task<(int gameId, int player1, int player2)> StartTwoPlayerGameAsync()
@@ -126,6 +174,25 @@ public abstract class IntegrationTest : IAsyncLifetime
     var player2 = await JoinAsync(gameId, "Allison");
     await BeginAsync(gameId);
     return (gameId, player1, player2);
+  }
+
+  // Starts a two-player game and rolls once, retrying until the roll has a scoring trick, then returns
+  // the dice the greedy MachinePlayer would keep (the highest-scoring trick).
+  protected async Task<(int gameId, int player1, IReadOnlyList<int> bestKeep)> StartGameAndRollBestKeepAsync()
+  {
+    for (var attempt = 0; attempt < 10; attempt++)
+    {
+      var (gameId, player1, _) = await StartTwoPlayerGameAsync();
+
+      var roll = await RollAsync(gameId, player1);
+      var dice = (roll!.DiceValues ?? []).Select(v => v ?? 0).ToList();
+      var bestKeep = MachinePlayer.ChooseBestKeep(dice);
+      if (bestKeep.Count > 0) return (gameId, player1, bestKeep);
+
+      await Fixture.ResetAsync(); // clear the HotDice attempt's streams before retrying
+    }
+
+    throw new InvalidOperationException("No scoring trick was rolled after 10 attempts.");
   }
 }
 

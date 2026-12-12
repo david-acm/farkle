@@ -1,0 +1,141 @@
+name: CD - Mobile Post-Deploy Smoke
+
+# #345 — validate a DEPLOYMENT from the phone's side: after a backend roll, run the Android on-device
+# happy path (#339) with the app pointed at the DEPLOYED API + SignalR hub instead of a local backend.
+# It catches what the web post-deploy smoke (app-release.yml → post-deploy-e2e) can't: CORS for the
+# app origin, no same-origin cookie, TLS from the device's network stack, and SignalR over the real
+# network. Android only — this validates the deployment, not the device matrix (that's #339's
+# nightly). REPORT-ONLY: a failure flags this run and uploads the evidence; nothing is rolled back.
+# What a human does on failure: docs/mobile-device-testing.md → "Post-deploy smoke failed".
+#
+#   target     (Linux)  which URL was rolled? (the `deployed-url` artifact of the triggering run)
+#   smoke      (Linux)  mobile-device-android.yml with backend-url = the deployed URL; it waits on
+#                       /health/ready (.github/scripts/wait-ready.sh, the web smoke's gate) first
+#   telemetry  (Linux)  App Insights window link over the smoke (.github/scripts/appinsights-smoke-link.sh)
+#
+# Chained with workflow_run rather than workflow_call from app-release.yml on purpose: a ~30-minute
+# emulator run inside app-release's shared `workload-deploy` lock would hold back the next deploy, and
+# a run cancelled while queued in that group has wedged it before (see app-release.yml). The roll
+# runs as part of `CI - Image` (which calls app-release.yml) or as a dispatched `CD - App Release`, so
+# both are listed; only a run that really rolled uploads `deployed-url`, so every other run skips here
+# in seconds.
+
+on:
+  workflow_run:
+    workflows: ['CI - Image', 'CD - App Release']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Deployed app URL to drive, e.g. https://<app>.azurecontainerapps.io'
+        required: true
+
+concurrency:
+  group: mobile-post-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    name: Resolve the deployed URL
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+      actions: read      # download the triggering run's deployed-url artifact
+    outputs:
+      run: ${{ steps.target.outputs.run }}
+      base_url: ${{ steps.target.outputs.base_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Download the deployed URL (absent when nothing was rolled)
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: deployed-url
+          path: ${{ runner.temp }}/deployed
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Decide
+        id: target
+        env:
+          DISPATCH_URL: ${{ inputs.base_url }}
+          URL_FILE: ${{ runner.temp }}/deployed/deployed-url.txt
+        run: bash .github/scripts/post-deploy-target.sh
+
+  smoke:
+    name: Android happy path vs the deployment
+    needs: target
+    if: needs.target.outputs.run == 'true'
+    uses: ./.github/workflows/mobile-device-android.yml
+    with:
+      backend-url: ${{ needs.target.outputs.base_url }}
+      artifact-name: post-deploy-device-android-${{ github.run_id }}
+      # The job polls /health/ready (wait-ready.sh, the web smoke's gate) right before driving, and
+      # fails with a clear message if the deployment never settles.
+      # Fails THIS run when the happy path fails (the report); nothing downstream reacts to it.
+      blocking: true
+
+  telemetry:
+    name: Report (App Insights window)
+    needs: [target, smoke]
+    if: always() && needs.target.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write    # Azure OIDC — the same least-privilege app-release identity
+    env:
+      BASE_URL: ${{ needs.target.outputs.base_url }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Outcome
+        env:
+          READY: ${{ needs.smoke.outputs.ready }}
+          SMOKE: ${{ needs.smoke.outputs.happypath }}
+        run: |
+          if [ "$READY" = "failure" ]; then verdict="❌ the deployment never became ready (/health/ready) — the smoke did not run"
+          elif [ "$READY" != "success" ]; then verdict="❌ the smoke job failed before reaching the readiness gate (setup) — re-run it"
+          elif [ "$SMOKE" = "success" ]; then verdict="✅ passed"
+          else verdict="❌ failed — see docs/mobile-device-testing.md, \"Post-deploy smoke failed\""; fi
+          {
+            echo "## Mobile post-deploy smoke: ${verdict}"
+            echo ""
+            echo "- Deployed backend: ${BASE_URL}"
+            echo "- Evidence (video, frames, TRX, Appium + app logs): artifact \`post-deploy-device-android-${{ github.run_id }}\`"
+            echo "- Report-only: nothing was rolled back."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The identity is federated for main; on a run where login fails the step below still prints the
+      # window + KQL to paste into the Logs blade.
+      - name: Azure login (OIDC)
+        continue-on-error: true
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_APP_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: App Insights telemetry link for the smoke
+        continue-on-error: true
+        env:
+          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          START_EPOCH: ${{ needs.smoke.outputs.started }}
+          END_EPOCH: ${{ needs.smoke.outputs.ended }}
+          SMOKE_LABEL: Post-deploy mobile smoke
+        run: bash .github/scripts/appinsights-smoke-link.sh

@@ -1,0 +1,32 @@
+@namespace HotDice.Ui.Layout
+@using HotDice.Ui.Services
+@implements IHandleEvent
+@inject TimeProvider Time
+
+@* #277 — sees every click/tap that bubbles up from the content it wraps and reports rage bursts.
+   Blazor-native on purpose: no script helper and no JS interop, so it behaves identically in the
+   browser and inside the mobile app's WebView (a tap raises the same click event a mouse does).
+   The wrapper is display: contents, so it adds no box and cannot disturb the no-scroll layout. *@
+<div class="rage-click-boundary" @onclick="OnClick">@ChildContent</div>
+
+@code {
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  /// <summary>Raised once per rage burst with the number of clicks in it.</summary>
+  [Parameter] public EventCallback<int> OnRageBurst { get; set; }
+
+  private RageClickDetector? _detector;
+
+  private Task OnClick(MouseEventArgs e)
+  {
+    _detector ??= new RageClickDetector(Time);
+    return _detector.RegisterClick(e.ClientX, e.ClientY) is { } count
+      ? OnRageBurst.InvokeAsync(count)
+      : Task.CompletedTask;
+  }
+
+  // Every click on the page lands here. ComponentBase would re-render this component — and with it
+  // the whole wrapped page — after each one; nothing this component renders ever changes, so run
+  // the handler and skip the render.
+  Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => callback.InvokeAsync(arg);
+}

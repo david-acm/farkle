@@ -15,13 +15,13 @@ public static class KeepDiceEndpoint
   public static string StreamId(int gameId) => $"game-{gameId}";
 
   [WolverinePost("/api/games/{gameId:int}/players/{playerId:int}/keeps")]
-  public static (Results<Ok<KeepDiceResponse>, ProblemHttpResult>, Events, GameNotifications.TableChanged?) Post(
+  public static (Results<Ok<KeepDiceResponse>, ProblemHttpResult>, Events, GameNotifications.TableChanged?, GameNotifications.CommandRejected?) Post(
     int gameId, int playerId, KeepDiceRequest body,
     [WriteAggregate(FromMethod = nameof(StreamId))] GameState state) =>
     SliceOutcome.From(
       state,
       KeepDiceDecider.Decide(
         new KeepDiceCommand(gameId, playerId, body.DiceValues.Select(DieValue.FromValue)), state),
-      s => new KeepDiceResponse(s.Code, s.TurnScore),
+      s => new KeepDiceResponse(s.Code, s.TurnScore, s.Version),
       new GameNotifications.TableChanged(gameId));
 }

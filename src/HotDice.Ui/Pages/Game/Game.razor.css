@@ -12,13 +12,16 @@
        grows past what's actually visible. `dvh` (not `vh`) excludes the mobile browser
        chrome — on iPhone Safari/Edge `vh` counts the area behind the address/tool bars, so a
        100vh layout overflows and the page becomes scrollable, which is what lets a drag get
-       interpreted as a scroll. The offset accounts for the app bar (~4rem) + MudMainContent
-       padding (~1rem). overflow:hidden + overscroll-behavior:none kill any residual scroll.
+       interpreted as a scroll. The offset accounts for MudMainContent's `mt-16` (4rem, clearing
+       the app bar) plus its `pa-4` padding on *both* top and bottom (1rem + 1rem) — leaving out the
+       bottom padding made every in-game screen 16px taller than the viewport.
+       overflow:hidden + overscroll-behavior:none kill any residual scroll.
 
        Use `height` (not `max-height`) so the column always fills the viewport: that gives the
        dice area (flex:1) real slack to absorb, so the dice spread into the middle of the
        screen instead of piling at the top with empty space below. */
-    height: calc(100dvh - 5rem);
+    /* #415 — minus the iOS shell's status-bar inset, which the app bar grows by (0 on the web). */
+    height: calc(100dvh - 6rem - env(safe-area-inset-top, 0px));
     overflow: hidden;
     overscroll-behavior: none;
 }
@@ -28,6 +31,12 @@
     align-items: baseline;
     gap: 0.75rem;
     flex-wrap: wrap;
+}
+
+/* #392 — "Abandon Game" sits at the end of the header row at every size. On phones the game id
+   beside it is hidden, so the control alone is pushed to the right edge. */
+.play-abandon {
+    margin-left: auto;
 }
 
 /* The redundant "Game ID" line is kept in the DOM (a couple of tools key off it)
