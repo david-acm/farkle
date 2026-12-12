@@ -43,6 +43,11 @@ itself. Game activity, including display names, also appears in these diagnostic
 current game, and the random feedback identifier, in the app's own storage on your device so a game
 survives a reload. Uninstalling the app removes them.
 
+**On the website only.** The web version of the game additionally uses a diagnostics script that
+sets cookies to tell one visit from another and records which buttons are used, and it loads fonts
+from Google Fonts, which means Google receives your IP address when the page loads. The mobile app
+does neither.
+
 ## What we do not collect
 
 We do not collect email addresses, phone numbers, precise location, contacts, photos, payment
@@ -52,6 +57,7 @@ information, health information, or advertising identifiers through the mobile a
 
 - **Other players in your game** see your display name, your dice and your scores.
 - **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf.
+- **Google Fonts** serves fonts to the website (not the mobile app).
 
 We do not share information with advertisers or data brokers.
 

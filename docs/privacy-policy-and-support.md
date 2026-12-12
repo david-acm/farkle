@@ -40,6 +40,24 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
   (`src/HotDice.Shell/Platforms/Android/AndroidManifest.xml`).
 - **Third parties:** Microsoft Azure only, as the hosting provider acting on the owner's behalf.
 
+**The website handles more than the app does.** The declarations in the store runbooks describe the
+**mobile app**; the privacy policy has to cover both. On the web only:
+
+- the Application Insights browser SDK is loaded (`src/WebApp/Components/App.razor`) and sets its
+  default `ai_user` / `ai_session` cookies, and UI-intent events are sent to it;
+- the page loads fonts from `fonts.googleapis.com` (same file), so Google receives web visitors' IP
+  addresses.
+
+Neither is loaded by the app's page (`src/HotDice.Shell/wwwroot/index.html`).
+
+**A dependency to keep in view — account email in logs.** `src/WebApp/Auth/RegisterEndpoint.cs` and
+`LoginEndpoint.cs` log the account email address on success, which reaches Application Insights. The
+mobile app never calls those endpoints today (no sign-in screen), so the app-side answers "no email
+collected" are true **either way** — whether or not that logging is later removed. They stop being
+true the day a sign-in screen ships in the shared UI: that change must add *Email address* (Google)
+and *Contact Info → Email Address* (Apple), revisit "linked to the user", and bring the stores'
+account-deletion requirements into force.
+
 > If any lane adds an SDK to the shell, a sign-in screen, the App Insights script to the app page, or
 > a new permission, this table and the three declarations are wrong until updated. Issue #277
 > (feedback icon and rage-click telemetry) is the most likely next change.
@@ -51,7 +69,9 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
    `https://hotdice.davidacm.dev/privacy` and `/support`
    (`assets/appstore/en-US/privacy_url.txt`, `support_url.txt`, `assets/play/en-US/privacy_url.txt`).
    Adding the two pages is UI work in `src/HotDice.Ui` and was outside issue #341's docs-and-assets
-   lane; it needs its own small PR. Google additionally requires the policy to be reachable **inside
+   lane; a separate change (branch `feature/341-privacy-support-pages`) is building them at those two
+   routes on the web app's host. If the production host ever differs from `hotdice.davidacm.dev`,
+   change the three `*_url.txt` files to match. Google additionally requires the policy to be reachable **inside
    the app** (a link is enough) — putting the pages in the shared UI satisfies that for web and
    mobile at once.
 2. **A contact address.** The draft uses the placeholder `<SUPPORT_EMAIL>`. It must be an address the
