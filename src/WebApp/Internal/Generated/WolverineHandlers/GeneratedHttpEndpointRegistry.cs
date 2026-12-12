@@ -11,7 +11,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override System.Type[] EndpointTypes()
         {
-            return new System.Type[] { typeof(HotDice.Features.BeginGame.BeginGameEndpoint), typeof(HotDice.Features.Feedback.SubmitFeedbackEndpoint), typeof(HotDice.Features.GetGame.GetGameEndpoint), typeof(HotDice.Features.JoinPlayer.JoinPlayerEndpoint), typeof(HotDice.Features.KeepDice.KeepDiceEndpoint), typeof(HotDice.Features.PassTurn.PassTurnEndpoint), typeof(HotDice.Features.ReturnDice.ReturnDiceEndpoint), typeof(HotDice.Features.RollDice.RollDiceEndpoint), typeof(HotDice.Features.SetDiceAside.SetDiceAsideEndpoint), typeof(HotDice.Features.StartGame.StartGameEndpoint) };
+            return new System.Type[] { typeof(HotDice.Features.BeginGame.BeginGameEndpoint), typeof(HotDice.Features.Feedback.SubmitFeedbackEndpoint), typeof(HotDice.Features.GetGame.GetGameEndpoint), typeof(HotDice.Features.GetGameHistory.GetGameHistoryEndpoint), typeof(HotDice.Features.JoinPlayer.JoinPlayerEndpoint), typeof(HotDice.Features.KeepDice.KeepDiceEndpoint), typeof(HotDice.Features.PassTurn.PassTurnEndpoint), typeof(HotDice.Features.ReturnDice.ReturnDiceEndpoint), typeof(HotDice.Features.RollDice.RollDiceEndpoint), typeof(HotDice.Features.SetDiceAside.SetDiceAsideEndpoint), typeof(HotDice.Features.StartGame.StartGameEndpoint) };
         }
 
     }

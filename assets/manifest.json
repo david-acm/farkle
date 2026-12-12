@@ -1,0 +1,366 @@
+{
+  "$comment": "Versioned store-listing asset manifest for HotDice (issue #341). Human guide: assets/README.md. Checked by tests/scripts/store-assets.test.sh. Status: ready = final; draft = file present, awaiting owner review; placeholder = no file yet, exact requirements and supplier recorded here.",
+  "app": {
+    "displayName": "HotDice",
+    "applicationId": "com.davidacm.hotdice",
+    "defaultLocale": "en-US"
+  },
+  "requirementsCheckedOn": "2026-12-12",
+  "assets": [
+    {
+      "id": "play.title",
+      "store": "play",
+      "kind": "text",
+      "path": "play/en-US/title.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "Play Console → Main store listing → App name",
+      "maxLength": 30,
+      "singleLine": true
+    },
+    {
+      "id": "play.short-description",
+      "store": "play",
+      "kind": "text",
+      "path": "play/en-US/short_description.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "Play Console → Main store listing → Short description",
+      "maxLength": 80,
+      "singleLine": true
+    },
+    {
+      "id": "play.full-description",
+      "store": "play",
+      "kind": "text",
+      "path": "play/en-US/full_description.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "Play Console → Main store listing → Full description",
+      "maxLength": 4000
+    },
+    {
+      "id": "play.privacy-policy-url",
+      "store": "play",
+      "kind": "text",
+      "path": "play/en-US/privacy_url.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "Play Console → App content → Privacy policy",
+      "singleLine": true,
+      "note": "The page does not exist yet — see docs/privacy-policy-and-support.md. Flip to ready once it returns 200."
+    },
+    {
+      "id": "play.icon",
+      "store": "play",
+      "kind": "image",
+      "path": "play/images/icon-512.png",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          512,
+          512
+        ]
+      ],
+      "alpha": "allowed",
+      "suppliedBy": "Owner — final brand art (no agent or CI can produce it)",
+      "usedIn": "Play Console → Main store listing → App icon",
+      "note": "32-bit PNG, alpha allowed, max 1024 KB. Must not look like a children's product (docs/play-content-rating.md). Same artwork as appstore.icon.",
+      "maxBytes": 1048576
+    },
+    {
+      "id": "play.feature-graphic",
+      "store": "play",
+      "kind": "image",
+      "path": "play/images/feature-graphic-1024x500.png",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1024,
+          500
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Owner — final brand art (no agent or CI can produce it)",
+      "usedIn": "Play Console → Main store listing → Feature graphic",
+      "note": "JPEG or 24-bit PNG, no alpha; this repo standardizes on PNG. No casino imagery, chips or cash."
+    },
+    {
+      "id": "play.phone-screenshots",
+      "store": "play",
+      "kind": "image-set",
+      "path": "play/images/phone-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1080,
+          1920
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "Play Console → Main store listing → Phone screenshots",
+      "note": "Play accepts any side between 320 and 3840 px; 1080x1920 portrait (9:16) is this repo's standard because games need at least three 9:16 portrait shots of 1080x1920 or larger to be eligible for featuring. Hard minimum to publish is 2; maximum 8. No alpha. Shot list in assets/README.md.",
+      "minCount": 3,
+      "maxCount": 8
+    },
+    {
+      "id": "play.tablet-7-screenshots",
+      "store": "play",
+      "kind": "image-set",
+      "path": "play/images/tablet-7-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1200,
+          1920
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "Play Console → Main store listing → 7-inch tablet screenshots",
+      "note": "Up to 8; Google 'highly recommends' at least 4 for tablet visibility. Optional to publish. 1200x1920 is this repo's chosen size inside Play's 320–3840 px limits — Google's exact tablet dimensions were not confirmed.",
+      "minCount": 4,
+      "maxCount": 8
+    },
+    {
+      "id": "play.tablet-10-screenshots",
+      "store": "play",
+      "kind": "image-set",
+      "path": "play/images/tablet-10-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1600,
+          2560
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "Play Console → Main store listing → 10-inch tablet screenshots",
+      "note": "Up to 8; at least 4 recommended. Optional to publish. 1600x2560 is this repo's chosen size inside Play's limits — not a Google-mandated dimension.",
+      "minCount": 4,
+      "maxCount": 8
+    },
+    {
+      "id": "appstore.name",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/name.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → App Information → Name",
+      "maxLength": 30,
+      "singleLine": true,
+      "note": "2–30 characters; must be unique on the App Store."
+    },
+    {
+      "id": "appstore.subtitle",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/subtitle.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → App Information → Subtitle",
+      "maxLength": 30,
+      "singleLine": true
+    },
+    {
+      "id": "appstore.promotional-text",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/promotional_text.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → Promotional Text",
+      "maxLength": 170,
+      "singleLine": true
+    },
+    {
+      "id": "appstore.description",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/description.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → Description",
+      "maxLength": 4000
+    },
+    {
+      "id": "appstore.keywords",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/keywords.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → Keywords",
+      "maxLength": 100,
+      "limitUnit": "bytes",
+      "singleLine": true,
+      "note": "Limit is 100 bytes, comma-separated, each keyword longer than 2 characters. Keep it ASCII so characters equal bytes. Folk names need the trademark check in docs/app-identity.md."
+    },
+    {
+      "id": "appstore.release-notes",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/release_notes.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → What's New",
+      "maxLength": 4000,
+      "note": "Not shown for the first version; required from the second."
+    },
+    {
+      "id": "appstore.support-url",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/support_url.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → Support URL (required)",
+      "singleLine": true,
+      "note": "The page does not exist yet — see docs/privacy-policy-and-support.md."
+    },
+    {
+      "id": "appstore.marketing-url",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/marketing_url.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → version → Marketing URL (optional)",
+      "singleLine": true
+    },
+    {
+      "id": "appstore.privacy-policy-url",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/privacy_url.txt",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner reviews before pasting into the console",
+      "usedIn": "App Store Connect → App Privacy → Privacy Policy URL (required)",
+      "singleLine": true,
+      "note": "The page does not exist yet — see docs/privacy-policy-and-support.md."
+    },
+    {
+      "id": "appstore.copyright",
+      "store": "appstore",
+      "kind": "text",
+      "path": "appstore/en-US/copyright.txt",
+      "status": "draft",
+      "suppliedBy": "Owner — replace <LEGAL_NAME> with the seller's legal name",
+      "usedIn": "App Store Connect → version → Copyright (required)",
+      "singleLine": true,
+      "note": "Apple adds the © symbol. Contains a placeholder until the owner fills it in."
+    },
+    {
+      "id": "appstore.icon",
+      "store": "appstore",
+      "kind": "image",
+      "path": "appstore/images/icon-1024.png",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1024,
+          1024
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Owner — final brand art (no agent or CI can produce it)",
+      "usedIn": "Source art for the in-app icon (src/HotDice.Shell/Resources/AppIcon); App Store Connect reads the icon from the uploaded build",
+      "note": "1024x1024, square, unmasked (the system applies the corner mask), opaque — no alpha. The shell still ships the .NET template icon; replacing it is a shell change that follows this art."
+    },
+    {
+      "id": "appstore.iphone-screenshots",
+      "store": "appstore",
+      "kind": "image-set",
+      "path": "appstore/images/iphone-large-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1320,
+          2868
+        ],
+        [
+          1290,
+          2796
+        ],
+        [
+          1260,
+          2736
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "App Store Connect → version → iPhone screenshots (Dynamic Island, large display)",
+      "note": "1–10 screenshots, portrait, .png/.jpg, no alpha. Capture on an iPhone Pro Max-class simulator.",
+      "minCount": 3,
+      "maxCount": 10
+    },
+    {
+      "id": "appstore.iphone-medium-screenshots",
+      "store": "appstore",
+      "kind": "image-set",
+      "path": "appstore/images/iphone-medium-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          1206,
+          2622
+        ],
+        [
+          1179,
+          2556
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "App Store Connect → version → iPhone screenshots (Dynamic Island, medium display)",
+      "note": "Apple's specification page names this size as the required iPhone set, while one of its rows still calls the large size required. Supply both sets to be safe. 1–10, no alpha.",
+      "minCount": 3,
+      "maxCount": 10
+    },
+    {
+      "id": "appstore.ipad-screenshots",
+      "store": "appstore",
+      "kind": "image-set",
+      "path": "appstore/images/ipad-13-screenshots",
+      "status": "placeholder",
+      "format": "png",
+      "sizes": [
+        [
+          2064,
+          2752
+        ],
+        [
+          2048,
+          2732
+        ]
+      ],
+      "alpha": "forbidden",
+      "suppliedBy": "Device evidence loop (tests/scripts/device-happy-path.sh, issues #339/#348), then owner picks the frames",
+      "usedIn": "App Store Connect → version → iPad 13-inch screenshots",
+      "note": "Required because Info.plist declares iPad (UIDeviceFamily 2). Alternative: drop iPad support from the shell — owner decision, docs/store-readiness.md. 1–10, no alpha.",
+      "minCount": 3,
+      "maxCount": 10
+    },
+    {
+      "id": "legal.privacy-policy",
+      "store": "both",
+      "kind": "text",
+      "path": "legal/privacy-policy.md",
+      "status": "draft",
+      "suppliedBy": "Drafted in the repo; owner fills the placeholders and signs off (docs/privacy-policy-and-support.md)",
+      "usedIn": "The /privacy page both stores link to",
+      "note": "Contains <PUBLISHER_NAME>, <SUPPORT_EMAIL>, <EFFECTIVE_DATE>, <OWNER_DECISION_AUDIENCE> and <OWNER_DECISION_RETENTION> placeholders."
+    }
+  ]
+}

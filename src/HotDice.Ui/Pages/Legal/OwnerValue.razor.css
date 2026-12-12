@@ -1,0 +1,9 @@
+/* High-visibility marker so an unfinished policy can't pass for a finished one. */
+.owner-placeholder {
+  background: #ffe082;
+  color: #3e2723;
+  padding: 0 0.25em;
+  border-radius: 3px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

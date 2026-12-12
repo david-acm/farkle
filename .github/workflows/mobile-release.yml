@@ -1,0 +1,190 @@
+name: CD - Mobile Store Release
+
+# Promotes a signed HotDice device build from `CD - Mobile Device Builds` (mobile-build.yml, #338) to
+# TestFlight and the Google Play INTERNAL testing track, each behind its own approval gate (#340).
+# The GitHub translation of the reference app's ADO cd.yml (pipeline-resource trigger →
+# AppStoreRelease@1 / GooglePlayRelease@4, with ADO environment approvals).
+#
+#   plan (ungated, Linux)        resolve the build run → download the .aab → per-store release/skip
+#    ├─ testflight   (macOS)     environment: testflight            — waits for a required reviewer
+#    └─ google-play  (Linux)     environment: google-play-internal  — waits for a required reviewer
+#
+# Additive to the web CD (app-release.yml / infra-deploy.yml): separate trigger, separate
+# environments, separate concurrency group — it never touches Azure.
+#
+# Nothing is configured → nothing uploads: `plan` skips each store with a notice naming what to set,
+# and the gated jobs are skipped (so no approval request is raised either). A store turns on when its
+# repository VARIABLES exist (ASC_KEY_ID + ASC_ISSUER_ID; PLAY_WORKLOAD_IDENTITY_PROVIDER +
+# PLAY_SERVICE_ACCOUNT_EMAIL). The only store secret is the App Store Connect .p8 (ASC_API_KEY_P8),
+# kept in the `testflight` environment so it is released to a job only after approval. Google Play
+# has no secret at all: the publisher service account is impersonated via GitHub OIDC (Workload
+# Identity Federation). Runbook: docs/mobile-store-release.md.
+
+on:
+  workflow_run:
+    workflows: ['CD - Mobile Device Builds']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Run id of a successful CD - Mobile Device Builds run on main (empty = the latest one)'
+        required: false
+        default: ''
+      stores:
+        description: 'Which stores to release to'
+        type: choice
+        options: [both, ios, android]
+        default: both
+
+# One release at a time, never cancelled mid-upload (a cancelled Play edit is harmless, but a
+# half-finished altool upload is confusing). Separate from the web `workload-deploy` lock.
+concurrency:
+  group: mobile-store-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Automatic runs only for a successful push/dispatch build of main in this repository.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    permissions:
+      contents: read
+      actions: read        # read the build run + download its artifacts
+    outputs:
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      head_sha: ${{ steps.resolve.outputs.head_sha }}
+      build_version: ${{ steps.resolve.outputs.build_version }}
+      ios_artifact: ${{ steps.resolve.outputs.ios_artifact }}
+      android_artifact: ${{ steps.resolve.outputs.android_artifact }}
+      ios_ready: ${{ steps.plan.outputs.ios_ready }}
+      android_ready: ${{ steps.plan.outputs.android_ready }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve the build to release
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.build_run_id }}
+        run: bash .github/scripts/mobile-release-resolve.sh
+
+      # Downloaded here only to check the signature: Play rejects unsigned / debug-signed bundles,
+      # and the build workflow still publishes one when the upload keystore is absent.
+      - name: Download the .aab
+        if: steps.resolve.outputs.android_artifact != '' && vars.PLAY_WORKLOAD_IDENTITY_PROVIDER != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ steps.resolve.outputs.android_artifact }}
+          path: ${{ runner.temp }}/aab
+          run-id: ${{ steps.resolve.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Decide per store
+        id: plan
+        env:
+          STORES: ${{ inputs.stores || 'both' }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT_EMAIL: ${{ vars.PLAY_SERVICE_ACCOUNT_EMAIL }}
+          IOS_ARTIFACT: ${{ steps.resolve.outputs.ios_artifact }}
+          ANDROID_ARTIFACT: ${{ steps.resolve.outputs.android_artifact }}
+          AAB_DIR: ${{ runner.temp }}/aab
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/mobile-release-plan.sh
+
+  testflight:
+    name: Upload to TestFlight
+    needs: plan
+    if: needs.plan.outputs.ios_ready == 'true'
+    runs-on: macos-latest           # altool ships with Xcode
+    timeout-minutes: 45
+    environment: testflight         # required reviewer → the approval gate
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Download the .ipa
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.plan.outputs.ios_artifact }}
+          path: ${{ runner.temp }}/ipa
+          run-id: ${{ needs.plan.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Upload to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          ipa="$(find "$RUNNER_TEMP/ipa" -name '*.ipa' -print -quit)"
+          IPA="$ipa" bash .github/scripts/testflight-upload.sh
+          {
+            echo "### TestFlight"
+            echo "Uploaded \`${{ needs.plan.outputs.ios_artifact }}\` (commit \`${{ needs.plan.outputs.head_sha }}\`)."
+            echo "It appears in TestFlight once App Store Connect finishes processing."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  google-play:
+    name: Upload to Google Play (internal)
+    needs: plan
+    if: needs.plan.outputs.android_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: google-play-internal   # required reviewer → the approval gate
+    permissions:
+      contents: read
+      actions: read
+      id-token: write                   # GitHub OIDC → Google Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Download the .aab
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.plan.outputs.android_artifact }}
+          path: ${{ runner.temp }}/aab
+          run-id: ${{ needs.plan.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Authenticate to Google (OIDC, no key)
+        id: gauth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT_EMAIL }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
+      - name: Upload to the internal track
+        env:
+          ACCESS_TOKEN: ${{ steps.gauth.outputs.access_token }}
+          PACKAGE_NAME: ${{ vars.PLAY_PACKAGE_NAME || 'com.davidacm.hotdice' }}
+          TRACK: internal
+          RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          RELEASE_NAME: ${{ needs.plan.outputs.build_version }}
+        run: |
+          AAB="$(find "$RUNNER_TEMP/aab" -name '*.aab' -print -quit)" bash .github/scripts/play-upload.sh
+          {
+            echo "### Google Play"
+            echo "Uploaded \`${{ needs.plan.outputs.android_artifact }}\` (commit \`${{ needs.plan.outputs.head_sha }}\`) to the **internal** track."
+          } >> "$GITHUB_STEP_SUMMARY"

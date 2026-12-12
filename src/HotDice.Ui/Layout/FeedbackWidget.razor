@@ -1,11 +1,7 @@
 @namespace HotDice.Ui.Layout
+@inherits HotDice.Ui.Features.GameStateComponent
 
 <div class="feedback-widget @(_pulsing ? "pulsing" : null)">
-    @if (_hint && !_open)
-    {
-        <div class="feedback-hint" data-testid="feedback-hint">Found an issue? Let us know.</div>
-    }
-
     <MudIconButton Icon="@Icons.Material.Filled.Feedback"
                    Variant="Variant.Filled"
                    Color="Color.Primary"
@@ -13,6 +9,11 @@
                    aria-label="Send feedback"
                    data-testid="feedback-button"
                    OnClick="Toggle" />
+
+    @if (_hint && !_open)
+    {
+        <div class="feedback-hint" role="status" data-testid="feedback-hint">Found an issue? Let us know.</div>
+    }
 
     @if (_open)
     {
@@ -46,6 +47,13 @@
                                    data-testid="feedback-down"
                                    OnClick="@(() => _sentiment = Down)" />
                 </div>
+
+                @if (_failed)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Error" role="alert" data-testid="feedback-error">
+                        Couldn't send that — please try again.
+                    </MudText>
+                }
             }
 
             <div class="feedback-actions">

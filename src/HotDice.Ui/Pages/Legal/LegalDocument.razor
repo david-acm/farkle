@@ -1,0 +1,9 @@
+@* Shared frame for the public document pages (privacy policy, support): a readable measure on
+   wide screens and full width on phones. Unlike the game screens these may scroll vertically. *@
+<article class="legal-page">
+  @ChildContent
+</article>
+
+@code {
+  [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}

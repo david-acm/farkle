@@ -1,0 +1,26 @@
+HotDice is the classic push-your-luck dice game, played live with your friends.
+
+Roll six dice. Set aside the ones that score, then decide: bank the points and pass the dice, or roll what is left and risk losing the lot. First player to 5,000 points wins.
+
+PLAY TOGETHER, LIVE
+• Start a game and share the six-digit game code. Friends join from their own phones.
+• Every roll, keep and pass shows up on everyone's screen as it happens.
+• No account to create. Type a name and play.
+
+EASY TO LEARN
+• Ones are worth 100 and fives are worth 50.
+• Three of a kind scores the face value times 100. Three ones score 1,000.
+• Four, five and six of a kind score 1,000, 2,000 and 3,000.
+• A full run from one to six, or three pairs, scores 1,500. Two triplets score 2,500.
+• Tap a die to select it and see what your selection is worth before you keep it.
+• A built-in scoring page shows every combination.
+
+JUST THE GAME
+• Free to play.
+• No ads.
+• No in-app purchases.
+• No real money, no betting and no prizes. HotDice is played for points and for fun.
+
+HotDice needs an internet connection: every game is played online with other people.
+
+Found a bug or have an idea? Use the feedback button in the app.

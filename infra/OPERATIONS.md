@@ -121,8 +121,11 @@ cold start, no runtime Roslyn, and it fails fast if that code is missing. After 
 endpoint, run `dotnet run --project src/WebApp -- codegen write` and commit the result; the
 `verify-codegen` CI job regenerates and fails on drift (the codegen analogue of `verify-generated`).
 
-> Projection rebuild is listed for completeness — `GameState` is an **Inline** snapshot today, so there
-> is no async projection to rebuild yet.
+> All projections are **Inline** (`GameState`, the `FeedbackView` read model from #277, and the
+> `GameSummary` game-history read model from #391), so there is no async daemon. Run `projections rebuild` **once after the first deploy that adds a
+> projection** to back-fill it from streams stored before it existed — e.g. games that finished before
+> #391 shipped only appear in the history after a rebuild. (A game still in play at deploy catches up
+> by itself on its next move.)
 
 ## Auth model
 
