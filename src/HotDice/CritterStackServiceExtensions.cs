@@ -1,4 +1,5 @@
 using Ardalis.SmartEnum.SystemTextJson;
+using HotDice.Application;
 using HotDice.Domain.GameAggregate;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
@@ -45,6 +46,11 @@ public static class CritterStackServiceExtensions
         // GameState is the self-aggregating snapshot (Create/Apply conventions). Inline for
         // read-your-own-writes (GetGame queries it via IQuerySession).
         opts.Projections.Snapshot<GameState>(SnapshotLifecycle.Inline);
+
+        // #277 — feedback read model: one FeedbackView row per FeedbackSubmitted, written in the
+        // same transaction as the append. Indexed on GameId, the one question triage asks of it.
+        opts.Projections.Add(new FeedbackViewProjection(), ProjectionLifecycle.Inline);
+        opts.Schema.For<FeedbackView>().Index(x => x.GameId);
 
         // Spike-verified: STJ + the SmartEnum value converter is required for GameState to round-trip
         // as a stored document (ImmutableArray<DieValue> otherwise fails to serialize). ImmutableArray<T>

@@ -11,7 +11,7 @@ public sealed class FeedbackService(HotDiceApiClient client, IJSRuntime js, ILog
 {
   private const string SessionStorageKey = "farkle:feedbackSessionId";
 
-  public async Task SubmitFeedbackAsync(string message, string sentiment, int? gameId, string? route)
+  public async Task SubmitFeedbackAsync(string message, string sentiment, FeedbackContext context)
   {
     var sessionId = await GetOrCreateSessionIdAsync();
 
@@ -20,11 +20,13 @@ public sealed class FeedbackService(HotDiceApiClient client, IJSRuntime js, ILog
       SessionId = sessionId,
       Message   = message,
       Sentiment = sentiment,
-      GameId    = gameId,
-      Route     = route,
+      GameId    = context.GameId,
+      PlayerId  = context.PlayerId,
+      Stage     = context.Stage,
+      Route     = context.Route,
     });
 
-    logger.LogDebug("Feedback submitted (session {SessionId}, game {GameId})", sessionId, gameId);
+    logger.LogDebug("Feedback submitted (session {SessionId}, game {GameId})", sessionId, context.GameId);
   }
 
   // One stream per browser: reuse the stored id, or mint + persist a new one (dashless so the

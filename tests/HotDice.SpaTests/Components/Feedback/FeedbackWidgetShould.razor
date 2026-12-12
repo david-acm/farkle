@@ -1,5 +1,7 @@
 @inherits BunitContext
+@implements Xunit.IAsyncLifetime
 @using System.Collections.Generic
+@using BlazorState
 @using Bunit
 @using FluentAssertions
 @using Microsoft.Extensions.DependencyInjection
@@ -14,12 +16,25 @@
   private readonly IFeedbackService _feedback  = Mock.Of<IFeedbackService>();
   private readonly IUiTelemetry     _telemetry = Mock.Of<IUiTelemetry>();
 
+  Task Xunit.IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
+
+  async Task Xunit.IAsyncLifetime.DisposeAsync() => await ((IAsyncDisposable)this).DisposeAsync();
+
   public FeedbackWidgetShould()
   {
-    JSInterop.Mode = JSRuntimeMode.Loose; // farkleRageClick.start in OnAfterRender is a no-op here
+    JSInterop.Mode = JSRuntimeMode.Loose; // MudBlazor's own interop
     Services.AddMudServices();
     Services.AddScoped(_ => _feedback);
     Services.AddScoped(_ => _telemetry);
+    // The widget reads the game store for the submission's auto-context (player, stage).
+    Services.AddBlazorState(o => o.Assemblies = [typeof(HotDice.Ui.ClientServiceExtensions).Assembly]);
+  }
+
+  private IRenderedComponent<FeedbackWidget> RenderOpen()
+  {
+    var cut = Render<FeedbackWidget>();
+    cut.Find("[data-testid='feedback-button']").Click();
+    return cut;
   }
 
   [Fact]
@@ -34,9 +49,7 @@
   [Fact]
   public void OpenTheForm_WhenTheIconIsClicked()
   {
-    var cut = Render<FeedbackWidget>();
-
-    cut.Find("[data-testid='feedback-button']").Click();
+    var cut = RenderOpen();
 
     cut.Find("[data-testid='feedback-form']");
   }
@@ -44,15 +57,81 @@
   [Fact]
   public void SubmitFeedback_ThroughTheService_ThenThank()
   {
-    var cut = Render<FeedbackWidget>();
-    cut.Find("[data-testid='feedback-button']").Click();
+    var cut = RenderOpen();
 
     cut.Find("textarea").Input("The dice are gorgeous");
     cut.Find("[data-testid='feedback-submit']").Click();
 
     Mock.Get(_feedback).Verify(s => s.SubmitFeedbackAsync(
-      "The dice are gorgeous", "Up", It.IsAny<int?>(), It.IsAny<string?>()), Times.Once);
+      "The dice are gorgeous", "Up", It.IsAny<FeedbackContext>()), Times.Once);
     cut.Find("[data-testid='feedback-thanks']");
+  }
+
+  [Fact]
+  public void SubmitTheChosenSentiment()
+  {
+    var cut = RenderOpen();
+
+    cut.Find("textarea").Input("Pass Turn did nothing");
+    cut.Find("[data-testid='feedback-down']").Click();
+    cut.Find("[data-testid='feedback-submit']").Click();
+
+    Mock.Get(_feedback).Verify(s => s.SubmitFeedbackAsync(
+      "Pass Turn did nothing", "Down", It.IsAny<FeedbackContext>()), Times.Once);
+  }
+
+  [Fact]
+  public void SendNoGameContext_OutsideAGame()
+  {
+    // Landing page, nobody joined: route only — no game, player or stage to attach.
+    var cut = RenderOpen();
+
+    cut.Find("textarea").Input("Where do I start?");
+    cut.Find("[data-testid='feedback-submit']").Click();
+
+    Mock.Get(_feedback).Verify(s => s.SubmitFeedbackAsync(
+      It.IsAny<string>(), It.IsAny<string>(), new FeedbackContext(null, null, null, "/")), Times.Once);
+  }
+
+  [Fact]
+  public async Task AttachTheGameContext_WhenThePlayerHasJoinedAGame()
+  {
+    // "Auto-context": the triage reader needs to know which game, which seat and what the player
+    // was doing — without the player typing any of it.
+    var gameService = new Mock<IGameService>();
+    gameService.Setup(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()))
+               .ReturnsAsync(new HotDice.Contracts.HttpResponses.JoinPlayerResponse(
+                 2, 1, 1, "WaitingForPlayers", [new(2, "Tester")]));
+    Services.AddScoped(_ => gameService.Object);
+    Services.GetRequiredService<NavigationManager>().NavigateTo("/games/4242");
+    var cut = Render<FeedbackWidget>();
+    var mediator = Services.GetRequiredService<MediatR.IMediator>();
+    await cut.InvokeAsync(() => mediator.Send(new HotDice.Ui.Features.GameState.JoinPlayer.Action(new("Tester"))));
+
+    cut.Find("[data-testid='feedback-button']").Click();
+    cut.Find("textarea").Input("Stuck in the lobby");
+    cut.Find("[data-testid='feedback-submit']").Click();
+
+    Mock.Get(_feedback).Verify(s => s.SubmitFeedbackAsync(
+      It.IsAny<string>(), It.IsAny<string>(),
+      new FeedbackContext(4242, 2, "WaitingForPlayers", "/games/4242")), Times.Once);
+  }
+
+  [Fact]
+  public void TellTheUser_AndKeepTheirText_WhenSubmittingFails()
+  {
+    // A dropped connection must not look like success, and must not eat what they typed.
+    Mock.Get(_feedback)
+        .Setup(s => s.SubmitFeedbackAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<FeedbackContext>()))
+        .ThrowsAsync(new HttpRequestException("offline"));
+    var cut = RenderOpen();
+
+    cut.Find("textarea").Input("Lost my turn");
+    cut.Find("[data-testid='feedback-submit']").Click();
+
+    cut.Find("[data-testid='feedback-error']");
+    cut.FindAll("[data-testid='feedback-thanks']").Should().BeEmpty();
+    cut.Find("textarea").GetAttribute("value").Should().Be("Lost my turn");
   }
 
   [Fact]
@@ -63,8 +142,43 @@
     await cut.InvokeAsync(() => cut.Instance.OnRageBurst(5));
 
     Mock.Get(_telemetry).Verify(t => t.TrackIntentAsync(
-      "UI.RageClick", It.IsAny<IReadOnlyDictionary<string, string?>>()), Times.Once);
-    cut.Find("[data-testid='feedback-hint']");
+      "UI.RageClick",
+      It.Is<IReadOnlyDictionary<string, string?>>(p => p["clickCount"] == "5" && p["route"] == "/")), Times.Once);
+    cut.Find("[data-testid='feedback-hint']").TextContent.Should().Be("Found an issue? Let us know.");
     cut.Find(".feedback-widget").ClassList.Should().Contain("pulsing");
+  }
+
+  [Fact]
+  public async Task StopPulsing_AndHideTheHint_OnceTheFormIsOpened()
+  {
+    var cut = Render<FeedbackWidget>();
+    await cut.InvokeAsync(() => cut.Instance.OnRageBurst(4));
+
+    cut.Find("[data-testid='feedback-button']").Click();
+
+    cut.FindAll("[data-testid='feedback-hint']").Should().BeEmpty();
+    cut.Find(".feedback-widget").ClassList.Should().NotContain("pulsing");
+  }
+
+  [Fact]
+  public async Task RecordTheBurst_ButNotNag_WhileTheFormIsAlreadyOpen()
+  {
+    var cut = RenderOpen();
+
+    await cut.InvokeAsync(() => cut.Instance.OnRageBurst(4));
+
+    Mock.Get(_telemetry).Verify(t => t.TrackIntentAsync(
+      "UI.RageClick", It.IsAny<IReadOnlyDictionary<string, string?>>()), Times.Once);
+    cut.FindAll("[data-testid='feedback-hint']").Should().BeEmpty();
+  }
+
+  [Fact]
+  public void NotTouchJavaScriptForRageDetection()
+  {
+    // The same widget runs inside the mobile app's WebView, where the web host's script helpers
+    // don't exist: detection is Blazor-native (see RageClickBoundary), not a JS listener.
+    Render<FeedbackWidget>();
+
+    JSInterop.Invocations.Should().NotContain(i => i.Identifier.StartsWith("farkleRageClick"));
   }
 }
