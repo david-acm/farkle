@@ -107,11 +107,18 @@ READY=2 go web
 [ "$RC" = 1 ] && echo "$OUT" | grep -q 'not ready after 2s'; check "timeout → clear error" "$?"
 stub curl '[ -f "$UP" ] && exit 0; exit 7'
 
-echo "Test 11: with no HOTDICE_PG and nothing on :5432, it starts the compose Postgres (or says how)"
-if ! (exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null; then
-  PG= go web --dry-run
-  echo "$OUT" | grep -q 'docker compose up -d postgres'; check "plans docker compose up -d postgres" "$?"
-else echo "  - skipped (a Postgres is listening on :5432 on this machine)"; fi
+echo "Test 11: with no HOTDICE_PG and nothing on the port, it starts the compose Postgres and waits for it"
+FREE=59432   # nothing listens here; the docker stub never opens it
+PG= HOTDICE_PG_PORT=$FREE go web --dry-run
+echo "$OUT" | grep -q 'docker compose up -d postgres'; check "plans docker compose up -d postgres" "$?"
+PG= HOTDICE_PG_PORT=$FREE HOTDICE_PG_TIMEOUT=2 go web
+[ "$RC" = 1 ] && echo "$OUT" | grep -q 'Postgres did not accept connections'; check "waits, then fails clearly" "$?"
+! echo "$CALLS" | grep -q '^dotnet run'; check "never started the backend before Postgres was up" "$?"
+
+echo "Test 12: the WebApp is built before the readiness clock starts"
+go web --dry-run
+echo "$OUT" | grep -q 'dotnet.* build src/WebApp/WebApp.csproj'; check "builds first" "$?"
+echo "$OUT" | grep -q 'run --project src/WebApp/WebApp.csproj --no-launch-profile --no-build'; check "then runs with --no-build" "$?"
 
 echo ""
 if [ "$fail" = "0" ]; then echo "All run-local tests passed."; else echo "FAILURES above."; fi

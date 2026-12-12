@@ -22,7 +22,9 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/dotnet" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
-case "${STUB_MODE:-pass}" in
+# STUB_MODE_<Project_Name> (dots → _) overrides STUB_MODE for one test project.
+mode_var="STUB_MODE_$(basename "$2" .csproj | tr . _)"; mode="${!mode_var:-${STUB_MODE:-pass}}"
+case "$mode" in
   pass)    echo "Passed!  - Failed: 0, Passed: 3, Skipped: 0, Total: 3"; exit 0 ;;
   fail)    echo "Build succeeded."
            echo "  Failed ${STUB_TEST:-A.Tests.ScoreShould.CountFives} [12 ms]"
@@ -39,7 +41,11 @@ case "${STUB_MODE:-pass}" in
            exit 1 ;;
   restore) echo "/r/src/A/A.csproj : error NU1903: Warning As Error: Package 'Some.Pkg' 1.0.0 has a known high severity vulnerability [/r/tests/A.Tests/A.Tests.csproj]"
            exit 1 ;;
-  hang)    sleep 5; exit 0 ;;
+  hang)    echo $$ >> "$STUB_LOG.pids"; sleep "${STUB_HANG:-5}"; exit 0 ;;
+  sdk)     echo "/usr/lib/dotnet/sdk/9.0.100/Microsoft.NET.TargetFrameworkInference.targets(166,5): error NETSDK1045: The current .NET SDK does not support targeting .NET 10.0. [/r/tests/A.Tests/A.Tests.csproj]"
+           exit 1 ;;
+  nosdk)   echo "A compatible .NET SDK was not found."; echo "Requested SDK version: 10.0.0"; echo "global.json file: /r/global.json"
+           exit 145 ;;
 esac
 STUB
 chmod +x "$WORK/bin/dotnet"
@@ -143,11 +149,9 @@ echo "Test 13: a missing SDK warns but never blocks"
 new_repo; echo '// edit' >> "$R/src/A/X.cs"; HOTDICE_DOTNET=no-such-dotnet hook
 check "exits 0" "$RC"; echo "$OUT" | grep -q 'SDK is not on PATH'; check "says the SDK is missing" "$?"
 
-echo "Test 14: a hang is cut off by the timeout and does not block"
-if command -v timeout >/dev/null 2>&1; then
-  new_repo; echo '// edit' >> "$R/src/B/Y.cs"; HOTDICE_TEST_ON_EDIT_TIMEOUT=1 STUB_MODE=hang hook
-  check "exits 0" "$RC"; echo "$OUT" | grep -q 'timed out'; check "says it timed out" "$?"
-else echo "  - skipped (no timeout(1) on this machine)"; fi
+echo "Test 14: a hang is cut off by the deadline (no timeout(1) needed) and does not block"
+new_repo; echo '// edit' >> "$R/src/B/Y.cs"; HOTDICE_TEST_ON_EDIT_TIMEOUT=1 STUB_MODE=hang hook
+check "exits 0" "$RC"; echo "$OUT" | grep -q 'timed out'; check "says it timed out" "$?"
 
 echo "Test 15: run from a subdirectory with no CLAUDE_PROJECT_DIR still finds the repo"
 new_repo; echo '// edit' >> "$R/src/B/Y.cs"; CWD="$R/src/B" PROJECT_DIR="" hook
@@ -181,6 +185,39 @@ got="$(cd "$REPO_ROOT" && bash "$HOOK" --affected src/HotDice.Client/Foo.cs | xa
 check "Client → Client.Tests, SpaTests, ArchitectureTests (got: $got)" "$?"
 got="$(cd "$REPO_ROOT" && bash "$HOOK" --affected src/HotDice.Shell/MauiProgram.cs tests/HotDice.DeviceTests/X.cs tests/HotDice.WebTests/X.cs)"
 [ -z "$got" ]; check "Shell/DeviceTests/WebTests changes run nothing" "$?"
+
+echo "Test 22: the deadline spans ALL projects, not each one, and kills what it started"
+new_repo; echo '// edit' >> "$R/src/A/X.cs"   # → A.Tests then B.Tests, 2 s each
+start=$(date +%s); HOTDICE_TEST_ON_EDIT_TIMEOUT=3 STUB_MODE=hang STUB_HANG=2 hook; took=$(( $(date +%s) - start ))
+echo "$OUT" | grep -q 'timed out'; check "4 s of work under a 3 s budget times out" "$?"
+[ "$took" -le 6 ]; check "returned within the budget (took ${took}s)" "$?"
+sleep 1; alive=0; for p in $(cat "$WORK/calls.pids" 2>/dev/null); do kill -0 "$p" 2>/dev/null && alive=1; done
+[ "$alive" = 0 ]; check "no stub dotnet left running" "$?"
+
+echo "Test 23: a restore error in one project does not hide a red test in another"
+new_repo; echo '// edit' >> "$R/src/A/X.cs"; STUB_MODE_A_Tests=fail STUB_MODE_B_Tests=restore hook
+[ "$RC" = 2 ]; check "blocks" "$?"
+echo "$ERR" | grep -q 'Failed A.Tests.ScoreShould.CountFives'; check "reports the red test" "$?"
+
+echo "Test 24: SDK problems the agent cannot fix warn instead of blocking"
+new_repo; echo '// edit' >> "$R/src/B/Y.cs"; STUB_MODE=sdk hook
+check "NETSDK1045 → exits 0" "$RC"; echo "$OUT" | grep -q 'NETSDK1045'; check "names it" "$?"
+new_repo; echo '// edit' >> "$R/src/B/Y.cs"; STUB_MODE=nosdk hook
+check "no compatible SDK (global.json) → exits 0" "$RC"; echo "$OUT" | grep -qi 'sdk'; check "says it is the SDK" "$?"
+
+echo "Test 25: a lock left by a killed run (dead pid) is reclaimed at once"
+new_repo; echo '// edit' >> "$R/src/B/Y.cs"
+lock="$(git -C "$R" rev-parse --absolute-git-dir)/hotdice-test-on-edit/lock"; mkdir -p "$lock"; echo 999999 > "$lock/pid"
+hook; [ "$(calls)" = 1 ]; check "ran despite the stale lock" "$?"
+
+echo "Test 26: NuGet.config is a repo-wide build input"
+new_repo; echo '<configuration/>' > "$R/NuGet.config"; hook
+[ "$(calls)" = 2 ]; check "runs every fast project" "$?"
+
+echo "Test 27: changing the dotnet args re-runs an unchanged tree"
+new_repo; echo '// edit' >> "$R/src/B/Y.cs"; STUB_MODE=restore hook
+HOTDICE_TEST_ON_EDIT_ARGS='-p:NuGetAudit=false' hook
+[ "$(calls)" = 1 ] && grep -q 'NuGetAudit=false' "$WORK/calls"; check "re-ran with the new args" "$?"
 
 echo "Test 21: the hook is wired as a Stop hook in the tracked settings"
 grep -q '"Stop"' "$REPO_ROOT/.claude/settings.json" && grep -q 'test-on-edit.sh' "$REPO_ROOT/.claude/settings.json"
