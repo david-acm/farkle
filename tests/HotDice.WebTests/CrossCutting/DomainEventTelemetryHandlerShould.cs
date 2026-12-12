@@ -67,4 +67,17 @@ public class DomainEventTelemetryHandlerShould(AppFixture fixture) : Integration
     Assert.Equal(player2, logged["PlayerId"]);
     Assert.Null(logged["Position"]);
   }
+
+  [Fact]
+  public async Task LogAnAbandonmentWithTheSeatThatLeft()
+  {
+    // #392 landed after this telemetry; its notification rides the same shared base, so leaving a
+    // game reaches the funnel's "abandoned" outcome (usage-08 / usage-09) as HotDice.PlayerAbandoned.
+    var (gameId, _, player2) = await StartTwoPlayerGameAsync();
+
+    await TrackAsync(() => AbandonAsync(gameId, player2));
+
+    var abandoned = Assert.Single(Fixture.Telemetry.ForGame(gameId), e => Equals(e["EventType"], "PlayerAbandoned"));
+    Assert.Equal(player2, abandoned["PlayerId"]);
+  }
 }

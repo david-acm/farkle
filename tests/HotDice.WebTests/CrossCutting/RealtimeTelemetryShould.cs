@@ -50,6 +50,20 @@ public class RealtimeTelemetryShould(AppFixture fixture) : IntegrationTest(fixtu
   }
 
   [Fact]
+  public async Task MeasureTheAbandonBroadcastLikeEveryOther()
+  {
+    var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
+    await using var spectator = ConnectClient();
+    await spectator.ConnectAsync(gameId, player1);
+
+    await AbandonAsync(gameId, player2);
+
+    var received = await _telemetry.WaitForAsync("Realtime.BroadcastReceived");
+    received["messageType"].Should().Be("PlayerAbandoned");
+    received["transitMs"].Should().NotBeNull("the abandon broadcast carries the server send time too");
+  }
+
+  [Fact]
   public async Task RecordConnectAndACleanDisconnectWithTheConnectionsDuration()
   {
     var (gameId, player1, _) = await StartTwoPlayerGameAsync();
