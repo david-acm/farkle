@@ -1,0 +1,161 @@
+@page "/privacy"
+@* Public privacy policy — the URL both app stores require (Refs #341). Every statement here is
+   derived from what the code does; owner-only facts come from OwnerDetails. If you change what the
+   app collects, stores, logs or sends to a third party, update this page in the same change. *@
+
+<PageTitle>HotDice privacy policy</PageTitle>
+
+<LegalDocument>
+  <MudText Typo="Typo.h4" HtmlTag="h1" Class="mt-2">Privacy policy</MudText>
+  <MudText Typo="Typo.body2" Class="mb-2">
+    Effective <OwnerValue Value="@OwnerDetails.EffectiveDate" Label="@OwnerDetails.EffectiveDateLabel" />.
+    Applies to the HotDice website and the HotDice mobile apps.
+  </MudText>
+
+  @if (OwnerDetails.Missing.Count > 0)
+  {
+    <MudAlert Severity="Severity.Warning" Class="mb-3" data-testid="privacy-draft-notice">
+      <strong>Draft.</strong> This policy is not final until the owner provides:
+      @string.Join("; ", OwnerDetails.Missing).
+    </MudAlert>
+  }
+
+  <MudText Typo="Typo.body1">
+    HotDice is a small multiplayer dice game. We collect as little as the game needs to work and to
+    help us fix problems. We don't show ads, we don't sell data, and we don't track you across other
+    apps or websites.
+  </MudText>
+
+  <section data-testid="privacy-who">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Who we are</MudText>
+    <MudText Typo="Typo.body2">
+      HotDice is operated by <OwnerValue Value="@OwnerDetails.OperatorName" Label="@OwnerDetails.OperatorNameLabel" />.
+      For anything about this policy or your data, email
+      <OwnerValue Value="@OwnerDetails.ContactEmail" Label="@OwnerDetails.ContactEmailLabel" IsEmail="true" />.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-player-names">
+    <MudText Typo="Typo.h6" HtmlTag="h2">The name you play under</MudText>
+    <MudText Typo="Typo.body2">
+      To start or join a game you type a display name. It is stored with that game on our server
+      and shown to the other players. Anyone who has the game's code can see the names in that game,
+      so use a nickname rather than your full name.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-gameplay">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Games you play</MudText>
+    <MudText Typo="Typo.body2">
+      Every move in a game (joining, rolling, keeping or setting dice aside, passing, winning) is
+      recorded on our server as part of that game's history, with the time it happened, in a
+      PostgreSQL database. That history is how the game works: it is what every player's screen is
+      rebuilt from. While you are in a game your device holds a live connection (SignalR) to our
+      server so moves appear instantly; it carries game updates only.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-feedback">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Feedback you send</MudText>
+    <MudText Typo="Typo.body2">
+      If you use the feedback button, we store your message, your thumbs-up or thumbs-down, the page
+      you were on and, if you were in a game, its code. Feedback from the same browser or app is
+      grouped by a random identifier kept on your device (see below). Please don't put personal
+      details in feedback.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-accounts">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Accounts</MudText>
+    <MudText Typo="Typo.body2">
+      You don't need an account to play. HotDice has optional account support, which is switched off
+      unless the operator enables it. If an account is created, we store its email address and a
+      salted hash of its password (never the password itself), and the email address is recorded in
+      our server logs when the account is created and each time it signs in.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-telemetry">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Diagnostics and usage data</MudText>
+    <MudText Typo="Typo.body2">
+      To keep the game working we use Microsoft Application Insights. Our server records the requests
+      it handles, how long they took, errors, and its own logs. These are tagged with the game code and
+      a player number within that game (for example "g123456-p2") — not with your name.
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mt-2">
+      On the website only (not in the mobile apps), the Application Insights browser script also
+      records the pages you view, how long you stay, the requests your browser makes to our server,
+      script errors, and a few in-game actions such as rolling or keeping dice and bursts of rapid
+      clicking that suggest something is stuck. Microsoft receives your IP address when this data is
+      sent and uses it to estimate a rough location.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-storage">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Cookies and storage on your device</MudText>
+    <MudText Typo="Typo.body2">We keep only these on your device:</MudText>
+    <ul class="legal-list">
+      <li><MudText Typo="Typo.body2"><code>farkle:feedbackSessionId</code> (local storage) — the random identifier that groups your feedback. Created the first time you send feedback.</MudText></li>
+      <li><MudText Typo="Typo.body2"><code>farkle:game:&lt;code&gt;</code> (session storage) — your player number and name in a game, so a refresh puts you back in your seat. Cleared when the browser tab closes.</MudText></li>
+      <li><MudText Typo="Typo.body2"><code>ai_user</code> and <code>ai_session</code> (cookies, website only) — set by Application Insights to count visits and sessions.</MudText></li>
+    </ul>
+    <MudText Typo="Typo.body2">We use no advertising or cross-site tracking cookies.</MudText>
+  </section>
+
+  <section data-testid="privacy-third-parties">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Who else handles data</MudText>
+    <ul class="legal-list">
+      <li><MudText Typo="Typo.body2"><strong>Microsoft Azure</strong> hosts the server and the database
+        (region: <OwnerValue Value="@OwnerDetails.HostingRegion" Label="@OwnerDetails.HostingRegionLabel" />).</MudText></li>
+      <li><MudText Typo="Typo.body2"><strong>Microsoft Application Insights</strong> receives the diagnostics and usage data described above.</MudText></li>
+      <li><MudText Typo="Typo.body2"><strong>Google Fonts</strong> serves the website's fonts, so your browser sends your IP address to Google when the website loads. The mobile apps don't use it.</MudText></li>
+    </ul>
+    <MudText Typo="Typo.body2">We don't sell or share data with anyone else, except where the law requires it.</MudText>
+  </section>
+
+  <section data-testid="privacy-not-collected">
+    <MudText Typo="Typo.h6" HtmlTag="h2">What we don't collect</MudText>
+    <MudText Typo="Typo.body2">
+      No precise location, contacts, photos, microphone or camera, payment details, or advertising
+      identifiers. There are no in-app purchases and no ads.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-retention">
+    <MudText Typo="Typo.h6" HtmlTag="h2">How long we keep it</MudText>
+    <MudText Typo="Typo.body2">
+      Games, player names and feedback:
+      <OwnerValue Value="@OwnerDetails.GameDataRetention" Label="@OwnerDetails.GameDataRetentionLabel" />.
+      Diagnostics and server logs:
+      <OwnerValue Value="@OwnerDetails.TelemetryRetention" Label="@OwnerDetails.TelemetryRetentionLabel" />.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-rights">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Your choices and rights</MudText>
+    <MudText Typo="Typo.body2">
+      You can play without an account and under any nickname, and you can clear the storage above in
+      your browser or by reinstalling the app. To ask what we hold about you, or to have a game's
+      names, your feedback or an account deleted, email
+      <OwnerValue Value="@OwnerDetails.ContactEmail" Label="@OwnerDetails.ContactEmailLabel" IsEmail="true" />
+      and tell us the game code or account email so we can find it. Requests are handled by hand.
+      This policy is governed by the law of
+      <OwnerValue Value="@OwnerDetails.Jurisdiction" Label="@OwnerDetails.JurisdictionLabel" />.
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-children">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Children</MudText>
+    <MudText Typo="Typo.body2">
+      <OwnerValue Value="@OwnerDetails.AudienceStatement" Label="@OwnerDetails.AudienceStatementLabel" />
+    </MudText>
+  </section>
+
+  <section data-testid="privacy-changes">
+    <MudText Typo="Typo.h6" HtmlTag="h2">Changes to this policy</MudText>
+    <MudText Typo="Typo.body2">
+      If what we collect changes, we'll update this page and its effective date. Questions? See
+      <MudLink Href="support">Support</MudLink>.
+    </MudText>
+  </section>
+</LegalDocument>
