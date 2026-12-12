@@ -49,11 +49,12 @@
   }
 
   [Fact]
-  public void DiscloseThatFailedSignInAttemptsLogTheEmailToo()
+  public void SayThatAccountEmailsAreNotLogged()
   {
+    // The auth endpoints log the Identity user id, never the email (AuthLoggingShould in WebTests).
     var accounts = RenderPage().Find("[data-testid='privacy-accounts']").TextContent;
 
-    accounts.Should().Contain("whether or not");
+    accounts.Should().Contain("not written to our logs").And.NotContain("recorded in our server logs");
   }
 
   [Fact]
@@ -61,7 +62,9 @@
   {
     var feedback = RenderPage().Find("[data-testid='privacy-feedback']").TextContent;
 
-    feedback.Should().Contain("player number").And.Contain("stage").And.Contain("time");
+    // FeedbackService sends only the message, sentiment, game code and route; the server adds the time.
+    feedback.Should().Contain("message").And.Contain("thumbs").And.Contain("page")
+      .And.Contain("game").And.Contain("time").And.NotContain("player number");
   }
 
   [Fact]
