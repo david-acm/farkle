@@ -26,6 +26,12 @@ public partial class GameState
         State.Scoreboard      = p.Roster
           .Select(lp => new PlayerStanding(lp.PlayerId, lp.Name, 0, lp.Color))
           .ToList();
+        // Play begins with the first player awaiting a roll, nothing committed yet — the same reset
+        // the host's own BeginGame response makes, which the guard drops when this broadcast of the
+        // same version beat it (#422).
+        State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
+        State.HasActedThisTurn = false;
+        State.DiceKeptThisTurn = 0;
         return Task.CompletedTask;
       }
     }
