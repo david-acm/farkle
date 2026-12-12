@@ -88,7 +88,6 @@ public partial class GameState : State<GameState>
 
   public  string    ErrorMessage     { get; private set; } = string.Empty;
   public  bool      ShowError        { get; private set; }
-  public  object    LastErrorMessage { get; private set; } = string.Empty;
 
   public override void Initialize()
   {

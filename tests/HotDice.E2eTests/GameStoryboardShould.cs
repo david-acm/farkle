@@ -49,7 +49,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
         {
             // 1. Landing — before starting a new game.
             await GameFlow.GotoLandingAndWaitForWasmAsync(page);
-            await CaptureAsync(page, "01-landing", viewport);
+            await CaptureAsync(page, "01-landing", viewport, width, height);
 
             // Host starts a new game and auto-joins via the ?name= query param.
             var gameId = await GameFlow.StartNewGameAsync(page, "Alice");
@@ -58,7 +58,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             // 2. Lobby — add a second player so the host can begin, then capture before starting.
             await AddSecondPlayerAsync(gameId, "Bob");
             await WaitForStartEnabledAsync(page);
-            await CaptureAsync(page, "02-lobby", viewport);
+            await CaptureAsync(page, "02-lobby", viewport, width, height);
 
             // Begin the game; the host (Alice) is in turn.
             await page.ClickAsync("[data-testid='start-game-button']");
@@ -66,26 +66,26 @@ public class GameStoryboardShould(StoryboardFixture fixture)
 
             // 3. Roll — before rolling the dice.
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "03-roll", viewport);
-            await CaptureAsync(page, "03-roll", viewport);
+            await CaptureAsync(page, "03-roll", viewport, width, height);
             await page.ClickAsync("button:has-text('Roll')");
             await page.WaitForSelectorAsync(".die-container", new() { Timeout = 15_000 });
 
             // 4. Select — before tapping a scoring die to select it.
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "04-select", viewport);
-            await CaptureAsync(page, "04-select", viewport);
+            await CaptureAsync(page, "04-select", viewport, width, height);
             await GameFlow.TapDieAsync(page, 0);
             await page.Locator(".dice-tray-die.selected").First
                 .WaitForAsync(new() { Timeout = 10_000 });
 
             // 5. Keep — before committing the selected dice.
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "05-keep", viewport);
-            await CaptureAsync(page, "05-keep", viewport);
+            await CaptureAsync(page, "05-keep", viewport, width, height);
             await page.ClickAsync("button:has-text('Keep')");
             await page.WaitForTimeoutAsync(300);
 
             // 6. Pass — before passing the turn.
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "06-pass", viewport);
-            await CaptureAsync(page, "06-pass", viewport);
+            await CaptureAsync(page, "06-pass", viewport, width, height);
 
             // 7. Feedback hint (#277) — a rage burst pulses the icon and shows the prompt. The
             // widget is position: fixed, so neither the icon nor the prompt may add any scroll
@@ -95,7 +95,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             await AssertFeedbackWidgetIsUnobtrusiveAsync(page, "07-feedback-hint", viewport);
             (await GameFlow.IsFullyInViewportAsync(page, "[data-testid='feedback-hint']"))
                 .Should().BeTrue($"the prompt must be fully visible at {viewport}");
-            await CaptureAsync(page, "07-feedback-hint", viewport);
+            await CaptureAsync(page, "07-feedback-hint", viewport, width, height);
 
             // 8. Feedback form — opened over the game; it must fit the viewport without scroll.
             await page.ClickAsync("[data-testid='feedback-button']");
@@ -104,7 +104,7 @@ public class GameStoryboardShould(StoryboardFixture fixture)
                 .Should().Equal([0, 0], $"the open feedback form must not add scroll at {viewport}");
             (await GameFlow.IsFullyInViewportAsync(page, "[data-testid='feedback-form']"))
                 .Should().BeTrue($"the feedback form must fit the {viewport} viewport");
-            await CaptureAsync(page, "08-feedback-form", viewport);
+            await CaptureAsync(page, "08-feedback-form", viewport, width, height);
         }
         finally
         {
@@ -126,12 +126,24 @@ public class GameStoryboardShould(StoryboardFixture fixture)
             .Should().Equal([0, 0], $"the feedback widget must not add scroll at {step}/{viewport}");
     }
 
-    private static Task CaptureAsync(IPage page, string step, string viewport) =>
-        page.ScreenshotAsync(new()
+    // Captures a full-page frame and enforces the no-scroll rule (CLAUDE.md): a full-page capture
+    // is exactly the viewport only when the page fits; anything larger means the screen scrolls.
+    private static async Task CaptureAsync(IPage page, string step, string viewport, int width, int height)
+    {
+        var png = await page.ScreenshotAsync(new()
         {
             Path     = Path.Join(StoryboardDir, $"{step}-{viewport}.png"),
             FullPage = true,
         });
+
+        PngSize(png).Should().Be((width, height),
+            $"frame {step}-{viewport} must fit the {width}x{height} viewport without scrolling");
+    }
+
+    // Width and height from the PNG's IHDR chunk (big-endian, bytes 16-23).
+    private static (int Width, int Height) PngSize(byte[] png) =>
+        (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)),
+         System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)));
 
     private async Task AddSecondPlayerAsync(int gameId, string name)
     {

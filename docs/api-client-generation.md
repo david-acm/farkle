@@ -37,6 +37,13 @@ and `HotDice.WebTests`, so there's one regeneration command for all consumers.
    ```
 4. Commit the regenerated `swagger.json` + `HotDice.ApiClient/`.
 
+> **Nullable object properties.** The built-in generator writes a nullable object property
+> (e.g. `WinnerResponse? Winner`) as `oneOf: [{ type: null }, { $ref }]`, which Kiota 1.31.1 turns
+> into a composed wrapper it never fills — the value silently arrives empty. `src/WebApp/OpenApi/
+> NullableObjectAsReferenceTransformer.cs` rewrites such properties to a plain `$ref`, so Kiota emits
+> an ordinary (nullable) model property. The JSON on the wire is unaffected. Guarded by
+> `tests/HotDice.WebTests/CrossCutting/OpenApiDocumentShould.cs`.
+
 > Kiota is pinned to `1.31.1` in `.config/dotnet-tools.json`. The tooling needs
 > the **.NET 8 SDK** in addition to .NET 10 — in restricted sandboxes install
 > both per [`remote-sessions.md`](remote-sessions.md).

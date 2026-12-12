@@ -3,6 +3,13 @@
 
 <PageTitle>Play HotDice!</PageTitle>
 
+@* Shared error modal — e.g. a join the server rejects because the game is already in play.
+   Rendered only while open: a MudPopover registers with the layout's MudPopoverProvider. *@
+@if (GameState.ShowError)
+{
+  <HotDice.Ui.Features.Actions.Components.ErrorModal />
+}
+
 @if (!HasJoined)
 {
   <MudCard Class="mt-4" Style="max-width: 400px">
