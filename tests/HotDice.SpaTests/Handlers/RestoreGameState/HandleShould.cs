@@ -113,4 +113,64 @@ public class HandleShould : HandlerTestContext
     State.PlayerName.Value.Should().BeEmpty();
     State.GameId.Value.Should().Be(0);
   }
+
+  // #242 — missed-broadcast recovery: a resync after (re)joining the hub reports whether the server
+  // snapshot moved any shared part of the view, i.e. whether this client had missed a broadcast.
+  private List<(string Name, IReadOnlyDictionary<string, string?> Props)> Resyncs()
+  {
+    var tracked = new List<(string, IReadOnlyDictionary<string, string?>)>();
+    Telemetry
+      .Setup(t => t.TrackIntentAsync("Realtime.Resynced", It.IsAny<IReadOnlyDictionary<string, string?>>()))
+      .Callback<string, IReadOnlyDictionary<string, string?>>((n, p) => tracked.Add((n, p)))
+      .Returns(Task.CompletedTask);
+    return tracked;
+  }
+
+  [Fact]
+  public async Task ReportARecovery_WhenTheResyncMovedTheSharedView()
+  {
+    var resyncs = Resyncs();
+    Mock.Get(GameService).SetupSequence(s => s.GetGameStateAsync(It.IsAny<int>()))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1))
+      .ReturnsAsync(Snapshot(currentPlayerId: 7) with { TurnNumber = 2 });
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice"));
+
+    // The turn passed while this client was not in the hub group: the resync heals it.
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice", IsResync: true));
+
+    var (_, props) = resyncs.Should().ContainSingle().Subject;
+    props["recovered"].Should().Be("true");
+    props["drift"].Should().Be("currentPlayer,turn");
+    props["GameId"].Should().Be("42");
+    props["PlayerId"].Should().Be("7");
+  }
+
+  [Fact]
+  public async Task ReportNoRecovery_WhenTheResyncFoundNothingMissed()
+  {
+    var resyncs = Resyncs();
+    Mock.Get(GameService)
+      .Setup(s => s.GetGameStateAsync(It.IsAny<int>()))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1));
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice"));
+
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice", IsResync: true));
+
+    var (_, props) = resyncs.Should().ContainSingle().Subject;
+    props["recovered"].Should().Be("false");
+    props["drift"].Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task NotMeasureAPageRestore()
+  {
+    var resyncs = Resyncs();
+    Mock.Get(GameService)
+      .Setup(s => s.GetGameStateAsync(It.IsAny<int>()))
+      .ReturnsAsync(Snapshot(currentPlayerId: 1) with { Winner = new WinnerResponse(1, "Host", 10_000) });
+
+    await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 7, PlayerName: "Alice"));
+
+    resyncs.Should().BeEmpty();
+  }
 }

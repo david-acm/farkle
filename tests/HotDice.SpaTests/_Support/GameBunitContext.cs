@@ -29,6 +29,8 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
     Services.AddScoped<IGameHubService>(_ => HubService);
     Services.AddScoped<IRotationCalculator>(_ => Mock.Of<IRotationCalculator>());
     Services.AddScoped<IShareService>(_ => Mock.Of<IShareService>());
+    // #242 — RestoreGameState records the resync outcome; telemetry is best-effort and unasserted here.
+    Services.AddScoped<IUiTelemetry>(_ => Mock.Of<IUiTelemetry>());
     Services.AddMudServices();
     // The store's actions/handlers live in the shared UI library, not in the WASM host.
     Services.AddBlazorState(o => o.Assemblies = [typeof(ClientServiceExtensions).Assembly]);
