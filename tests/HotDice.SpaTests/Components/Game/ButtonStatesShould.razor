@@ -91,4 +91,29 @@
     Keep(cut).Find("button").HasAttribute("disabled").Should().BeTrue("Keep must be disabled off-turn");
     Pass(cut).Find("button").HasAttribute("disabled").Should().BeTrue("Pass must be disabled off-turn");
   }
+
+  // #409 — after a keep, a leftover scoring die of the same roll can be selected and kept.
+  [Fact]
+  public async Task AfterKeeping_SelectingALeftoverScoringDie_EnablesKeep()
+  {
+    Mock.Get(GameService)
+      .Setup(s => s.RollDiceAsync(It.IsAny<int>(), It.IsAny<int>()))
+      .ReturnsAsync(Result<IList<DieValue>>.Success(new List<DieValue> { DieValue.One, DieValue.Five, DieValue.Three }));
+    Mock.Get(GameService)
+      .Setup(s => s.KeepDiceAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IEnumerable<int>>()))
+      .ReturnsAsync(new KeepDiceResponse(0, 100));
+
+    var cut = Render(@<Game></Game>);
+    JoinGame(cut, "Alice", assignedPlayerId: 1);
+
+    await Roll(cut).Find("button").ClickAsync(new MouseEventArgs());
+    var sender = Services.GetRequiredService<ISender>();
+    await sender.Send(new GameState.SetDiceAside.Action(DiceInfo.Selected(0, DieValue.One)));
+    await Keep(cut).Find("button").ClickAsync(new MouseEventArgs());
+
+    var five = cut.FindAll(".dice-tray-die")[0];
+    await five.ClickAsync(new MouseEventArgs());
+
+    Keep(cut).Find("button").HasAttribute("disabled").Should().BeFalse("the leftover 5 scores and can be kept");
+  }
 }

@@ -64,6 +64,9 @@ public partial class GameState
           (State.PlayStage == HotDice.SharedKernel.Turns.GameStage.Keeping
            || snapshot.TurnScore > 0
            || snapshot.DiceKept.Count > 0);
+        // #409 — with the stage and has-acted flag, lets the shared policy tell a leftover of the
+        // current roll from the previous player's dice or a hot-dice echo on the restored table.
+        State.DiceKeptThisTurn = myTurn ? snapshot.DiceKept.Count : 0;
         State.DiceInPlay = myTurn
           ? snapshot.TableCenter
               .Select((v, i) => DiceInfo.Unselected(i, DieValue.FromValue(v)))
