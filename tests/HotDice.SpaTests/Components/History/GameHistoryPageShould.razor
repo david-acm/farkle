@@ -107,4 +107,28 @@
 
     cut.WaitForElement("[data-testid='history-error']").TextContent.Should().Contain("couldn't load");
   }
+
+  // A slow response must not overwrite a newer one: the list shows what the search box asked for.
+  [Fact]
+  public void ShowTheLatestSearchEvenWhenAnEarlierOneAnswersLast()
+  {
+    var service = History(new GameHistoryResponse(1, 10, 0, []));
+    var slow = new TaskCompletionSource<GameHistoryResponse>();
+    service.Setup(s => s.GetGameHistoryAsync(1, It.IsAny<int>(), "Alice")).Returns(slow.Task);
+    service.Setup(s => s.GetGameHistoryAsync(1, It.IsAny<int>(), "Bob"))
+      .ReturnsAsync(new GameHistoryResponse(1, 10, 1, [Entry(22, 1, new PlayerScore(1, "Bob", 5000))]));
+    var cut = Render<GameHistory>();
+    cut.WaitForElement("[data-testid='history-empty']");
+
+    cut.Find("input[placeholder='Player name']").Input("Alice");
+    cut.Find("[data-testid='history-search']").Click();
+    cut.Find("input[placeholder='Player name']").Input("Bob");
+    cut.Find("[data-testid='history-search']").Click();
+    cut.WaitForAssertion(() => cut.Find("[data-testid='history-code']").TextContent.Should().Contain("22"));
+
+    cut.InvokeAsync(() => slow.SetResult(
+      new GameHistoryResponse(1, 10, 1, [Entry(11, 1, new PlayerScore(1, "Alice", 5000))])));
+
+    cut.Find("[data-testid='history-code']").TextContent.Should().Contain("22");
+  }
 }

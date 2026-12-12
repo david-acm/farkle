@@ -101,6 +101,7 @@ public class GetGameHistoryShould(AppFixture fixture) : IntegrationTest(fixture)
   [InlineData(0, 20)]
   [InlineData(1, 0)]
   [InlineData(1, 101)]
+  [InlineData(int.MaxValue, 100)]   // (page - 1) * pageSize would overflow the SQL OFFSET
   public async Task RejectAnOutOfRangePageWithABadRequest(int page, int pageSize)
   {
     var ex = await Assert.ThrowsAsync<ApiException>(() => Client.Api.Games.History.GetAsync(c =>
@@ -133,5 +134,42 @@ public class GetGameHistoryShould(AppFixture fixture) : IntegrationTest(fixture)
     Assert.Equal(400_001, rebuilt.GameId);
     Assert.Equal("Alice", rebuilt.Players!.Single(p => p.PlayerId == rebuilt.WinnerPlayerId).Name);
     Assert.Equal(5100, rebuilt.TopScore);
+  }
+
+  // A game already in progress when the projection is deployed has no summary until its next event.
+  // That event must catch the summary up from the stream's history, not start a summary mid-game.
+  [Fact]
+  public async Task CatchUpAGameThatWasInProgressWhenTheProjectionArrived()
+  {
+    var events = WonGame(500_001, "Alice", "Bob");
+    await SeedAsync(500_001, events[..4]);
+    await using (var session = Store.LightweightSession())
+    {
+      session.DeleteWhere<GameSummary>(_ => true);
+      await session.SaveChangesAsync();
+    }
+
+    await using (var session = Store.LightweightSession())
+    {
+      session.Events.Append("game-500001", events[4..]);
+      await session.SaveChangesAsync();
+    }
+
+    var rebuilt = Assert.Single((await Client.Api.Games.History.GetAsync())!.Games!);
+    Assert.Equal(500_001, rebuilt.GameId);
+    Assert.Equal(["Alice", "Bob"], rebuilt.Players!.Select(p => p.Name));
+    Assert.True(rebuilt.StartedAt < rebuilt.FinishedAt, "the start time comes from GameStarted, not the catch-up event");
+  }
+
+  [Fact]
+  public async Task KeepNonGameStreamsOutOfTheHistoryModel()
+  {
+    await Client.Api.Feedback.PostAsync(new HotDice.ApiClient.Models.SubmitFeedbackRequest
+    {
+      SessionId = $"sess-{Guid.NewGuid():N}", Message = "dice look odd", Sentiment = "Down", Route = "/history",
+    });
+
+    await using var query = Store.QuerySession();
+    Assert.Equal(0, await query.Query<GameSummary>().CountAsync());
   }
 }

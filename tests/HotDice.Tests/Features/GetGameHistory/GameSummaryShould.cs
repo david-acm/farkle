@@ -92,9 +92,10 @@ public class GameSummaryShould
     var summary = Replay(
       new V1.GameStarted(7),
       new V2.PlayerJoined(1, "Alice", PlayerColors.For(1)),
-      new V1.PlayerJoined(2, "BOB"));
+      new V1.PlayerJoined(2, "BOB"),
+      new V2.PlayerJoined(3, " Cy ", PlayerColors.For(3)));
 
-    summary.PlayerNames.Should().Equal("alice", "bob");
+    summary.PlayerNames.Should().Equal("alice", "bob", "cy");
   }
 
   [Fact]

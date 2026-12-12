@@ -35,20 +35,20 @@ public class GameHistoryStoryboardShould(StoryboardFixture fixture)
         ("Carol", ["Dan", "Erin", "Alice"]),
     ];
 
-    private static int _seededFrom;
-
     private static System.Collections.Immutable.ImmutableArray<Player> Order(string[] names) =>
         [.. names.Select((n, seat) => new Player(seat + 1, n))];
 
     private async Task SeedFinishedGamesAsync()
     {
-        // Idempotent across the three viewport runs: seed once per fixture.
-        if (Interlocked.CompareExchange(ref _seededFrom, 1, 0) != 0) return;
-
+        // Idempotent: the three viewport runs (and a developer's reused FARKLE_TEST_PG database) share
+        // one store, so only append games whose streams don't exist yet.
         var store = fixture.Factory.Services.GetRequiredService<IDocumentStore>();
         for (var i = 0; i < 14; i++)
         {
             var code = 900_100 + i;
+            await using (var query = store.QuerySession())
+                if (await query.Events.FetchStreamStateAsync($"game-{code}") is not null) continue;
+
             var (winner, others) = Tables[i % Tables.Length];
             var names = new[] { winner }.Concat(others).ToArray();
             var events = new List<object> { new V1.GameStarted(code) };
