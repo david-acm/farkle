@@ -16,9 +16,11 @@ namespace HotDice.DeviceTests;
 /// It skips (not fails) when no device is configured, so it is inert outside the device workflow.
 ///
 /// Die faces are not in the DOM (a 3-D CSS cube) and Appium can't intercept the /rolls response the
-/// way Playwright does, so Keep needs a guaranteed scoring die. The gate boots the backend with
-/// Dice:Scripted=true (every roll is six 1s), so slot 0 is always a scoring die and Keep is a firm,
-/// asserted step rather than best-effort.
+/// way Playwright does, so the test reads the roll from the backend (GET /api/games/{id}) and taps a
+/// scoring selection chosen by <see cref="ScoringPick"/>. The PR gate boots the backend with
+/// Dice:Scripted=true (every roll is six 1s), so there Keep is always driven; against a deployed
+/// backend (#345) the dice are real and a roll with no simple scoring die ends the run after the
+/// roll, with a breadcrumb.
 /// </summary>
 public sealed partial class DeviceHappyPathShould
 {
@@ -72,10 +74,25 @@ public sealed partial class DeviceHappyPathShould
                 .Should().NotBeNull("rolling puts dice on the table");
             evidence.Capture("rolled");
 
-            // ── 6. Set a scoring die aside (scripted dice guarantee a 1 in slot 0) ──
-            driver.WaitForVisible(Selectors.TrayDie).Click();
-            driver.WaitForVisible(Selectors.SelectedTrayDie)
-                .Should().NotBeNull("tapping a die selects it (set-aside)");
+            // ── 6. Set a scoring selection aside. Faces aren't in the DOM, so read the roll from the
+            //       backend and pick the slots (scripted dice on the gate → slot 0; a deployed
+            //       backend, #345, rolls for real). ──
+            driver.WaitForVisible(Selectors.TrayDie);
+            var pick = ScoringPick.Choose(await backend.TableCenterAsync(gameId));
+            if (pick.Count == 0)
+            {
+                // No die scores on its own (~2% of real rolls): Keep cannot be exercised on this
+                // roll. Everything up to the roll is proven; leave a breadcrumb rather than fail.
+                evidence.Capture("no-scoring-die");
+                File.WriteAllText(Path.Combine(config.DiagnosticsDir, "keep-not-exercised.txt"),
+                    "The roll had no single 1/5 or three of a kind, so set-aside → keep was not driven.");
+                return;
+            }
+            // Re-find per tap: each tap re-renders the tray, which can stale an earlier reference.
+            foreach (var slot in pick)
+                driver.FindElements(Selectors.TrayDie)[slot].Click();
+            WaitForSelectedCount(driver, pick.Count)
+                .Should().BeTrue("tapping a die selects it (set-aside)");
             evidence.Capture("set-aside");
 
             // ── 7. Keep the selected die and confirm the turn score banked it ──
@@ -107,6 +124,17 @@ public sealed partial class DeviceHappyPathShould
         while (DateTime.UtcNow < deadline)
         {
             if (driver.Count(Selectors.RosterPlayer) >= expected) return true;
+            Thread.Sleep(300);
+        }
+        return false;
+    }
+
+    private static bool WaitForSelectedCount(AppiumDriver driver, int expected)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (driver.Count(Selectors.SelectedTrayDie) >= expected) return true;
             Thread.Sleep(300);
         }
         return false;
