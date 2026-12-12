@@ -85,6 +85,9 @@ public partial class Game : GameStateComponent, IAsyncDisposable
     try
     {
       await Mediator.Send(new GameState.JoinPlayer.Action(new(_playerName)));
+      // A rejected join leaves the player unjoined (the handler shows why): nothing to remember
+      // and no game group to subscribe to.
+      if (!HasJoined) return;
       await PersistSessionAsync();
       await ConnectHubAsync();
     }
