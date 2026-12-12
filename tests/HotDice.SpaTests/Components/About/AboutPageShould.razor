@@ -22,4 +22,27 @@
     // The version is surfaced (whatever AppVersion resolves to — never empty).
     cut.Find("[data-testid='app-version']").TextContent.Should().MatchRegex(@"Version\s+\S+");
   }
+
+  [Fact]
+  public void DescribeTheCurrentBackend_MartenOnPostgreSql()
+  {
+    SetUp();
+
+    var cut = Render(@<About></About>);
+
+    // The backend moved from EventStoreDB to Marten on PostgreSQL; About must say what runs today.
+    cut.Markup.Should().NotContain("EventStoreDB");
+    cut.Markup.Should().Contain("Marten").And.Contain("PostgreSQL");
+  }
+
+  [Fact]
+  public void LinkToThePrivacyPolicyAndSupportPages()
+  {
+    SetUp();
+
+    var cut = Render(@<About></About>);
+
+    cut.Find("a[href='privacy']").Should().NotBeNull();
+    cut.Find("a[href='support']").Should().NotBeNull();
+  }
 }

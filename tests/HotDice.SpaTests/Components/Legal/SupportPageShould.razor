@@ -1,0 +1,53 @@
+@inherits BunitContext
+@using MudBlazor.Services
+@using HotDice.Ui.Pages.Legal
+
+@code {
+  // The support page is the public support URL the app stores require: it must tell a player how
+  // to get help without signing in.
+
+  private IRenderedComponent<Support> RenderPage()
+  {
+    JSInterop.Mode = JSRuntimeMode.Loose;
+    Services.AddMudServices();
+    return Render<Support>();
+  }
+
+  [Fact]
+  public void OfferTheIssueTrackerAsAWayToGetHelp()
+  {
+    RenderPage().Find("a[href='https://github.com/david-acm/farkle/issues']").Should().NotBeNull();
+  }
+
+  [Fact]
+  public void PointAtTheInAppFeedbackButton()
+  {
+    RenderPage().Find("[data-testid='support-feedback']").TextContent.Should().Contain("feedback");
+  }
+
+  [Fact]
+  public void ShowTheContactAddressOrItsPlaceholder()
+  {
+    var contact = RenderPage().Find("[data-testid='support-contact']");
+
+    if (OwnerDetails.ContactEmail is null)
+      contact.QuerySelector("[data-testid='owner-placeholder']").Should().NotBeNull();
+    else
+      contact.QuerySelector($"a[href='mailto:{OwnerDetails.ContactEmail}']").Should().NotBeNull();
+  }
+
+  [Fact]
+  public void LinkToThePrivacyPolicyAndScoringRules()
+  {
+    var cut = RenderPage();
+
+    cut.Find("a[href='privacy']").Should().NotBeNull();
+    cut.Find("a[href='scoring']").Should().NotBeNull();
+  }
+
+  [Fact]
+  public void ShowTheRunningVersionForBugReports()
+  {
+    RenderPage().Find("[data-testid='app-version']").TextContent.Should().MatchRegex(@"Version\s+\S+");
+  }
+}
