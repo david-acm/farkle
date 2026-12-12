@@ -51,13 +51,16 @@ Each row was read from the code, not assumed. Re-check the "Evidence" file when 
 
 Neither is loaded by the app's page (`src/HotDice.Shell/wwwroot/index.html`).
 
-**A dependency to keep in view — account email in logs.** `src/WebApp/Auth/RegisterEndpoint.cs` and
-`LoginEndpoint.cs` log the account email address — on successful registration and login, and on every
-**failed** login attempt — which reaches Application Insights. The
-mobile app never calls those endpoints today (no sign-in screen), so the app-side answers "no email
-collected" are true **either way** — whether or not that logging is later removed. They stop being
-true the day a sign-in screen ships in the shared UI: that change must add *Email address* (Google)
-and *Contact Info → Email Address* (Apple), revisit "linked to the user", and bring the stores'
+**A dependency to keep in view — account email in logs.** This inventory and the three store
+declarations are written for the state **after** the account email address is removed from the
+register and login log lines (`src/WebApp/Auth/RegisterEndpoint.cs`, `LoginEndpoint.cs`). The owner has
+approved that removal and it is being made on branch `feature/341-privacy-support-pages`; **until that
+change is merged, those endpoints still log the email on registration, login and every failed login,
+and it reaches Application Insights.** The mobile app never calls those endpoints (it has no sign-in
+screen), so the app-side answer "no email collected" is true before and after — but do not submit a
+declaration, or publish the policy, before that change is on `main`. The answers stop being true the
+day a sign-in screen ships in the shared UI: that change must add *Email address* (Google) and
+*Contact Info → Email Address* (Apple), revisit "linked to the user", and bring the stores'
 account-deletion requirements into force.
 
 > If any change adds an SDK to the shell, a sign-in screen, the App Insights script to the app page,

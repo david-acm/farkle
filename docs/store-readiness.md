@@ -109,6 +109,7 @@ details behind it.
 | Who holds console access (people and service identities) | both enrollment runbooks | | | |
 | The lobby Share button and QR code fixed in the app before review | `app-store-privacy-and-age-rating.md` | | | |
 | Privacy policy text and contact address | `privacy-policy-and-support.md` | | | |
+| Account email removed from the auth log lines (merged to `main`) before any declaration is submitted | `privacy-policy-and-support.md` | | | |
 | Backend stays up during testing and review | `privacy-policy-and-support.md` | | | |
 | ⚠️ Play Data safety answers | `play-data-safety.md` | | | |
 | ⚠️ Play content rating, target audience, declarations | `play-content-rating.md` | | | |
