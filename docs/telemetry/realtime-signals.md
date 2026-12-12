@@ -20,8 +20,8 @@ under [`queries/`](queries/) next to the issue #224 set and follow the same form
 | `HotDice.<EventType>`: `GameStarted`, `PlayerJoined`, `GamePlayStarted`, `DiceRolled`, `DiceKept`, `DiceSetAside`, `DiceReturned`, `TurnPassed`, `GameWon` | Once per event a command **committed**, after the commit. | `EventType`, `GameId`, `PlayerId` (absent for `GameStarted`), `Position` (the event's global sequence), `GameEvent` (the destructured event, with player display names dropped). | `src/HotDice/Application/GameTelemetryHandler.cs`, `GameTelemetry.cs`, `src/WebApp/Telemetry/DomainEventLogProcessor.cs` |
 | `HotDice.<Rule>`: `PlayedOutOfTurn`, `RolledTwice`, `PassedWithoutRolling`, `DieNotAvailableToSetAside`, `DieNotSetAside`, `OnlyHostCanStartGame`, `NotEnoughPlayers`, `GameAlreadyInPlay` | Once per command the rules **rejected** (the 400). | Same names; `Position` is null, `GameEvent` is `{GameId, PlayerId, Rule}`. | `src/HotDice/Features/SliceOutcome.cs`, `GameTelemetry.LogRejected` |
 
-This is exactly the contract `docs/telemetry/README.md` (issue #224) lists for its dormant queries,
-so `dormant-01` and `dormant-02` light up once this is deployed.
+This is exactly the contract `docs/telemetry/README.md` (issue #224) lists; its former dormant
+queries are now live as `usage-10` and `usage-11`.
 
 **How it works.** Every slice endpoint already returns its broadcast notification through
 `SliceOutcome`, which now stamps it with the stream versions the command is about to append (from
@@ -86,9 +86,8 @@ skew-corrected figure.
 | [`usage-08-game-funnel-per-game.kql`](queries/usage-08-game-funnel-per-game.kql) | Each game's funnel and outcome (completed / abandoned / idle-abandoned / in play / lobby). | Funnel per game |
 | [`usage-09-game-funnel-rates.kql`](queries/usage-09-game-funnel-rates.kql) | Begin, completion and abandonment rates across games. | Funnel per game |
 
-When issue #224's catalogue (`docs/telemetry/README.md`) and workbook module
-(`infra/modules/telemetry-workbook.bicep`) are on `main`, each query above needs its row in the
-README and a `kqlItem(...)` in the module; `tests/scripts/telemetry-queries.test.sh` enforces it.
+Each is also catalogued in [`README.md`](README.md) and shown in the *HotDice telemetry* workbook
+(`infra/modules/telemetry-workbook.bicep`); `tests/scripts/telemetry-queries.test.sh` keeps the three in step.
 
 ## Known gaps
 

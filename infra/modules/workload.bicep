@@ -101,6 +101,16 @@ module applicationInsights 'br/public:avm/res/insights/component:0.6.0' = {
   }
 }
 
+// #224 — the canonical usage / diagnostics / performance workbook, alongside the component it
+// reads. Its queries are the saved KQL under docs/telemetry/queries (see docs/telemetry/README.md).
+module telemetryWorkbook 'telemetry-workbook.bicep' = {
+  name: 'telemetry-workbook'
+  params: {
+    location: location
+    applicationInsightsResourceId: applicationInsights.outputs.resourceId
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Data: PostgreSQL Flexible Server (managed)
 // ---------------------------------------------------------------------------

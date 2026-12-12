@@ -1,0 +1,12 @@
+// Performance — server request latency (ms) per endpoint: p50 / p95 / p99. This is the issue's
+// canonical query, limited to server-side requests.
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (UseAzureMonitor collects the requests)
+// Source: src/HotDice/Features/*/*Endpoint.cs (the routes that make up the request names)
+requests
+| where client_Type != "Browser"
+| summarize Requests = count(), percentiles(duration, 50, 95, 99) by name
+| project name, Requests,
+          P50Ms = round(percentile_duration_50, 1),
+          P95Ms = round(percentile_duration_95, 1),
+          P99Ms = round(percentile_duration_99, 1)
+| order by P95Ms desc

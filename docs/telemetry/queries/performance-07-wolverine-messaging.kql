@@ -1,0 +1,13 @@
+// Performance — the Wolverine message bus that carries the post-commit broadcasts (the Marten
+// outbox → GameBroadcastHandler → SignalR). Wolverine publishes these as OpenTelemetry metrics;
+// watch wolverine-execution-time (handler duration, ms), wolverine-effective-time (publish to
+// handled, ms), wolverine-execution-failure and wolverine-dead-letter-queue.
+// Source: src/WebApp/Telemetry/HotDiceTelemetryExtensions.cs (.AddMeter("Wolverine"))
+// Source: src/HotDice/Application/GameBroadcastHandler.cs (the handlers being measured)
+// Metric names are Wolverine's own (WolverineFx package), not defined in this repository.
+customMetrics
+| where name startswith "wolverine-"
+| summarize Samples = sum(valueCount), Total = sum(valueSum), Min = min(valueMin), Max = max(valueMax) by name
+| extend Average = iff(Samples > 0, round(Total / Samples, 2), real(null))
+| project name, Samples, Total, Average, Min, Max
+| order by name asc

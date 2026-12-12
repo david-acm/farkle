@@ -1,0 +1,24 @@
+// Performance — p95 latency (ms) of each game command over time, to spot regressions.
+// Source: src/HotDice/Features/*/*Endpoint.cs (the command routes)
+let GameRequests = requests
+    | where client_Type != "Browser"
+    | extend Path = tostring(parse_url(url).Path), Method = tostring(split(name, " ")[0])
+    | where Path startswith "/api/games"
+    | extend GameId = extract(@"^/api/games/(\d+)", 1, Path),
+             Seat = extract(@"^/api/games/\d+/players/(\d+)/", 1, Path)
+    | extend Command = case(
+        Method == "POST" and Path matches regex @"^/api/games/?$", "StartGame",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/players/?$", "JoinPlayer",
+        Method == "POST" and Path matches regex @"^/api/games/\d+/start/?$", "BeginGame",
+        Method == "POST" and Path endswith "/rolls", "RollDice",
+        Method == "POST" and Path endswith "/setasides", "SetDiceAside",
+        Method == "POST" and Path endswith "/putbacks", "ReturnDice",
+        Method == "POST" and Path endswith "/keeps", "KeepDice",
+        Method == "POST" and Path endswith "/turns", "PassTurn",
+        Method == "GET" and Path matches regex @"^/api/games/\d+/?$", "GetGame",
+        "Other");
+GameRequests
+| where Command != "Other"
+| summarize P95Ms = percentile(duration, 95) by Command, bin(timestamp, 1h)
+| order by timestamp asc
+| render timechart
