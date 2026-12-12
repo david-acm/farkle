@@ -53,6 +53,18 @@ public class GetGameShould(AppFixture fixture) : IntegrationTest(fixture)
     snapshot.Winner.Should().BeEquivalentTo(new ContractWinner(player1, "David", 5_000));
   }
 
+  // The other half of the winner contract: a game still in play reads back with no winner.
+  [Fact]
+  public async Task ReturnNoWinnerForAGameInPlayThroughTheClient()
+  {
+    var (gameId, _, _) = await StartTwoPlayerGameAsync();
+
+    var snapshot = await UiGameService.GetGameStateAsync(gameId);
+
+    snapshot!.Stage.Should().Be("Rolling");
+    snapshot.Winner.Should().BeNull();
+  }
+
   [Fact]
   public async Task ReturnNotFoundForAnUnknownGame()
   {

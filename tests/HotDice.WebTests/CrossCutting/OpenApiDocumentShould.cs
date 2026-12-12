@@ -24,4 +24,35 @@ public class OpenApiDocumentShould(AppFixture fixture) : IntegrationTest(fixture
     Assert.Equal("#/components/schemas/WinnerResponse", (string?)winner["$ref"]);
     Assert.Null(winner["oneOf"]);
   }
+
+  // No property anywhere in the document may fall back to the shape Kiota cannot read.
+  [Fact]
+  public async Task LeaveNoNullableOneOfReference()
+  {
+    var result = await Host.Scenario(s => s.Get.Url("/openapi/v1.json"));
+    var document = JsonNode.Parse(await result.ReadAsTextAsync())!;
+
+    Assert.Empty(NullableOneOfReferences(document, "#"));
+  }
+
+  private static IEnumerable<string> NullableOneOfReferences(JsonNode? node, string path)
+  {
+    switch (node)
+    {
+      case JsonObject obj:
+        if (obj["oneOf"] is JsonArray oneOf
+            && oneOf.Any(s => (string?)s?["type"] == "null")
+            && oneOf.Any(s => s?["$ref"] is not null))
+          yield return path;
+        foreach (var (key, child) in obj)
+          foreach (var hit in NullableOneOfReferences(child, $"{path}/{key}"))
+            yield return hit;
+        break;
+      case JsonArray array:
+        for (var i = 0; i < array.Count; i++)
+          foreach (var hit in NullableOneOfReferences(array[i], $"{path}/{i}"))
+            yield return hit;
+        break;
+    }
+  }
 }
