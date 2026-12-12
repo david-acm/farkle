@@ -35,6 +35,8 @@ public partial class GameState
 
         State.PlayerId        = new PlayerId(response.Id);
         State.PlayerName      = action.PlayerName;
+        // #422 — the seat is this player's either way; the lobby view only if nothing newer landed.
+        if (!State.ShouldApply(response.Version)) return;
         State.CurrentPlayerId = response.CurrentPlayerId;
         State.HostPlayerId    = response.HostPlayerId;
         State.GameStage       = response.Stage;

@@ -849,6 +849,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -945,6 +950,11 @@
             "items": {
               "$ref": "#/components/schemas/LobbyPlayer"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -987,6 +997,11 @@
           "turnScore": {
             "type": "integer",
             "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1044,6 +1059,11 @@
           "turnNumber": {
             "type": "integer",
             "format": "int32",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
             "default": 0
           }
         }
@@ -1121,6 +1141,11 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1166,6 +1191,11 @@
           "turnNumber": {
             "type": "integer",
             "format": "int32",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
             "default": 0
           }
         }
@@ -1249,6 +1279,11 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1269,6 +1304,11 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },
@@ -1303,6 +1343,11 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
           }
         }
       },

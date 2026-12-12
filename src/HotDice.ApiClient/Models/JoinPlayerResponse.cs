@@ -36,6 +36,8 @@ namespace HotDice.ApiClient.Models
 #else
         public string Stage { get; set; }
 #endif
+        /// <summary>The version property</summary>
+        public long? Version { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::HotDice.ApiClient.Models.JoinPlayerResponse"/> and sets the default values.
         /// </summary>
@@ -66,6 +68,7 @@ namespace HotDice.ApiClient.Models
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "roster", n => { Roster = n.GetCollectionOfObjectValues<global::HotDice.ApiClient.Models.LobbyPlayer>(global::HotDice.ApiClient.Models.LobbyPlayer.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "stage", n => { Stage = n.GetStringValue(); } },
+                { "version", n => { Version = n.GetLongValue(); } },
             };
         }
         /// <summary>
@@ -80,6 +83,7 @@ namespace HotDice.ApiClient.Models
             writer.WriteIntValue("id", Id);
             writer.WriteCollectionOfObjectValues<global::HotDice.ApiClient.Models.LobbyPlayer>("roster", Roster);
             writer.WriteStringValue("stage", Stage);
+            writer.WriteLongValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

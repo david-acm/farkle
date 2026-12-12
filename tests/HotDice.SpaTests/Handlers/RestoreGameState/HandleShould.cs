@@ -219,13 +219,13 @@ public class HandleShould : HandlerTestContext
     // Read again now, the server is at least as new as the broadcast that superseded the first read.
     Mock.Get(GameService).SetupSequence(s => s.GetGameStateAsync(It.IsAny<int>()))
       .Returns(staleRead.Task)
-      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling") with { TurnNumber = 1 });
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling") with { TurnNumber = 1, Version = 4 });
 
     var resync = Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 2, PlayerName: "Bob", IsResync: true));
     await Sender.Send(new GameState.RemoteGameBegan.Action(new LobbyStateResponse(
       GameId: 42, Stage: "Rolling", Roster: [new(1, "Alice"), new(2, "Bob")],
-      HostPlayerId: 1, CurrentPlayerId: 1, TurnNumber: 1)));
-    staleRead.SetResult(Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers"));
+      HostPlayerId: 1, CurrentPlayerId: 1, TurnNumber: 1, Version: 4)));
+    staleRead.SetResult(Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers") with { Version = 3 });
     await resync;
 
     State.IsInLobby.Should().BeFalse("the newer GameBegan broadcast wins over a snapshot read before it");
@@ -242,21 +242,22 @@ public class HandleShould : HandlerTestContext
     var staleRead = new TaskCompletionSource<GameStateResponse?>();
     Mock.Get(GameService).SetupSequence(s => s.GetGameStateAsync(It.IsAny<int>()))
       .Returns(staleRead.Task)
-      .ReturnsAsync(Snapshot(currentPlayerId: 2, stage: "Rolling") with { TurnNumber = 2 });
+      .ReturnsAsync(Snapshot(currentPlayerId: 2, stage: "Rolling") with { TurnNumber = 2, Version = 6 });
 
     var resync = Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 2, PlayerName: "Bob", IsResync: true));
     await Sender.Send(new GameState.RemoteTurnChanged.Action(new PassTurnResponse(
       GameId: 42, PlayerId: 1, NewScore: 300, Winner: null, CurrentPlayerId: 2,
-      Scoreboard: [new PlayerScore(1, "Alice", 300), new PlayerScore(2, "Bob", 0)], TurnNumber: 2)));
-    staleRead.SetResult(Snapshot(currentPlayerId: 1, stage: "Keeping"));
+      Scoreboard: [new PlayerScore(1, "Alice", 300), new PlayerScore(2, "Bob", 0)], TurnNumber: 2, Version: 6)));
+    staleRead.SetResult(Snapshot(currentPlayerId: 1, stage: "Keeping") with { Version = 5 });
     await resync;
 
     State.IsMyTurn.Should().BeTrue("the turn change pushed during the resync is newer than the snapshot");
     State.TurnNumber.Should().Be(2);
   }
 
-  // Live broadcasts keep landing during every read: give up after a bounded number of re-reads and
-  // keep what they pushed — they are what keeps the view current, and a read could only be staler.
+  // Live broadcasts keep landing during every read: keep what they pushed — they are what keeps the
+  // view current. #418 re-read up to three times and then gave up; since #422 the version guard
+  // drops the older snapshot outright, so one read is enough and nothing is read again.
   [Fact]
   public async Task KeepTheBroadcastsAndStopReading_WhenEveryReadIsOvertaken()
   {
@@ -268,13 +269,13 @@ public class HandleShould : HandlerTestContext
         reads++;
         await Sender.Send(new GameState.RemoteGameBegan.Action(new LobbyStateResponse(
           GameId: 42, Stage: "Rolling", Roster: [new(1, "Alice"), new(2, "Bob")],
-          HostPlayerId: 1, CurrentPlayerId: 1, TurnNumber: 1)));
-        return Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers");
+          HostPlayerId: 1, CurrentPlayerId: 1, TurnNumber: 1, Version: 4)));
+        return Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers") with { Version = 3 };
       });
 
     await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 2, PlayerName: "Bob", IsResync: true));
 
-    reads.Should().BeInRange(2, 5);
+    reads.Should().Be(1);
     State.IsInLobby.Should().BeFalse();
   }
 
@@ -284,7 +285,7 @@ public class HandleShould : HandlerTestContext
   {
     await RestoreInLobbyAsPlayer(2);
     Mock.Get(GameService).Setup(s => s.GetGameStateAsync(It.IsAny<int>()))
-      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling"));
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "Rolling") with { Version = 4 });
 
     await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: 2, PlayerName: "Bob", IsResync: true));
 
@@ -294,7 +295,7 @@ public class HandleShould : HandlerTestContext
   private async Task RestoreInLobbyAsPlayer(int playerId)
   {
     Mock.Get(GameService).Setup(s => s.GetGameStateAsync(It.IsAny<int>()))
-      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers"));
+      .ReturnsAsync(Snapshot(currentPlayerId: 1, stage: "WaitingForPlayers") with { Version = 3 });
     await Sender.Send(new GameState.RestoreGameState.Action(PlayerId: playerId, PlayerName: "Bob"));
   }
 }

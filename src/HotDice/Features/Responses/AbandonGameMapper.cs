@@ -19,5 +19,6 @@ internal static class AbandonGameMapper
       s.Winner == null
         ? null
         : new WinnerResponse(s.Winner.Id, s.Winner.Name, s.GameScoreFor(s.Winner.Id)),
-      TurnNumber: s.TurnNumber);
+      TurnNumber: s.TurnNumber,
+      Version: s.Version); // #422
 }

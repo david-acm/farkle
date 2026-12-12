@@ -17,6 +17,9 @@ public partial class GameState
       public override async Task Handle(Action action, CancellationToken aCancellationToken)
       {
         var response = await service.PassTurnAsync(State.GameId, State.PlayerId);
+        // #422 — a broadcast newer than this pass (someone left right after it) may have landed
+        // while the request was in flight; it already shows the turn this pass moved to.
+        if (!State.ShouldApply(response.Version)) return;
 
         State.CurrentPlayerId = response.CurrentPlayerId;
         State.TurnNumber = response.TurnNumber; // #244

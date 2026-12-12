@@ -73,11 +73,25 @@ public partial class GameState : State<GameState>
   // the dice on the table are still theirs to keep (see TurnActionPolicy.CanSelectDice).
   internal int           DiceKeptThisTurn { get; set; }
 
-  // #417 — counts the SignalR broadcasts handed to the store. The resync (RestoreGameState) reads
-  // the server snapshot over HTTP while already in the game group, so a broadcast can land during
-  // that read; comparing this count before and after tells it the snapshot may be older than what
-  // the broadcast just applied, and it reads again rather than overwrite the newer view.
-  internal long BroadcastsReceived { get; set; }
+  // #422 — the game stream version of the newest server snapshot applied to the shared view (lobby,
+  // turn, scoreboard, winner; a spectator's table). Snapshots reach the store from broadcasts, the
+  // player's own command responses and restores, in whatever order the network delivers them;
+  // every one passes through ShouldApply, so the view never moves back to an older version.
+  internal long AppliedVersion { get; set; }
+
+  // #422 — the one guard every server snapshot passes: apply it only if it is newer than what the
+  // store shows, and record it. Equal or older versions are dropped (GameNotifier re-reads the
+  // latest snapshot, so duplicates and coalesced versions are normal). Version 0 means unknown
+  // (a server revision from before #422, or a snapshot stored before Version existed): applied as
+  // it always was, without moving the guard. The in-turn player's own dice, selection and turn
+  // score are local state the guard never touches (see RollDice / KeepDice / SetDiceAside).
+  internal bool ShouldApply(long version)
+  {
+    if (version <= 0) return true;
+    if (version <= AppliedVersion) return false;
+    AppliedVersion = version;
+    return true;
+  }
 
   // Per-action validity from the shared policy, layered under "it's my turn" (off-turn or after
   // a win, everything is disabled). Bound by the Roll / Keep / Pass buttons.
@@ -119,6 +133,7 @@ public partial class GameState : State<GameState>
     PlayStage        = GameStageEnum.Rolling;
     HasActedThisTurn = false;
     DiceKeptThisTurn = 0;
+    AppliedVersion   = 0; // versions are per game stream; a new game starts from scratch
   }
 }
 

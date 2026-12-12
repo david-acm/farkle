@@ -25,7 +25,7 @@ public static class JoinPlayerEndpoint
       {
         var lobby = LobbyMapper.ToLobbyState(s);
         return new JoinPlayerResponse(
-          s.Players.Last().Id, s.PlayerInTurn, lobby.HostPlayerId, lobby.Stage, lobby.Roster);
+          s.Players.Last().Id, s.PlayerInTurn, lobby.HostPlayerId, lobby.Stage, lobby.Roster, lobby.Version);
       },
       new GameNotifications.LobbyChanged(gameId));
 }
