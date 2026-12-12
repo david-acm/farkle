@@ -12,6 +12,8 @@ on:
       - '.github/scripts/mobile-*.sh'
       - '.github/scripts/play-upload.sh'
       - '.github/scripts/testflight-upload.sh'
+      - '.github/scripts/select-xcode.sh'
+      - 'tests/scripts/select-xcode.test.sh'
       - '.github/workflows/mobile-release.yml'
       - '.github/workflows/mobile-scripts.yml'
       - 'tests/scripts/mobile-*.test.sh'
@@ -31,6 +33,9 @@ jobs:
 
       - name: Versioning (mobile-version.sh)
         run: bash tests/scripts/mobile-version.test.sh
+
+      - name: Xcode selection for the iOS toolchain (select-xcode.sh)
+        run: bash tests/scripts/select-xcode.test.sh
 
       - name: Store release (resolve / plan / Play / TestFlight)
         run: bash tests/scripts/mobile-release.test.sh
