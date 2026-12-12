@@ -319,6 +319,11 @@ run "$TESTFLIGHT" "${TF_ENV[@]}" IPA="$WORK/missing.ipa"
 [ "$RC" -ne 0 ]; check "a missing .ipa exits non-zero" "$?"
 ! grep -q "altool" "$WORK/calls"; check "altool never ran" "$?"
 
+echo "Shell: the iOS Info.plist answers export compliance, so an unattended TestFlight upload is not held"
+PLIST="$ROOT/src/HotDice.Shell/Platforms/iOS/Info.plist"
+python3 -c "import plistlib,sys; d=plistlib.load(open(sys.argv[1],'rb')); sys.exit(0 if d.get('ITSAppUsesNonExemptEncryption') is False else 1)" "$PLIST"
+check "ITSAppUsesNonExemptEncryption is false (HTTPS via the OS only — exempt)" "$?"
+
 echo ""
 if [ "$fail" = "0" ]; then echo "All mobile-release tests passed."; else echo "FAILURES above."; fi
 exit "$fail"
