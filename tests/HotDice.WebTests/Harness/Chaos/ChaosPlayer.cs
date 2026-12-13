@@ -42,9 +42,8 @@ public sealed class ChaosPlayer : IAsyncDisposable
   private readonly HttpClientRequestAdapter _adapter;
   private readonly TaskFactory _renderer = new(new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler);
   private readonly ConcurrentQueue<(int Session, long Version)> _versions = new();
-  private readonly ConcurrentDictionary<string, int> _applied = new();
+  private readonly ChangeFeed _changes = new();
   private readonly ConcurrentQueue<Exception> _faults = new();
-  private TaskCompletionSource _changed = NewSignal();
   private int _session;
 
   private ChaosPlayer(IAlbaHost host, string name, TimeProvider clock)
@@ -185,12 +184,11 @@ public sealed class ChaosPlayer : IAsyncDisposable
   public async Task WaitForBroadcastAsync(string message, int count = 1)
   {
     using var timeout = new CancellationTokenSource(Patience);
-    while (_applied.GetValueOrDefault(message) < count)
-      await NextChangeAsync(timeout.Token);
+    await _changes.WaitForAsync(message, count, timeout.Token);
   }
 
   /// <summary>Completes on the next dispatch this client finishes (any source).</summary>
-  public Task NextChangeAsync(CancellationToken ct) => Volatile.Read(ref _changed).Task.WaitAsync(ct);
+  public Task NextChangeAsync(CancellationToken ct) => _changes.NextChangeAsync(ct);
 
   private async Task OnRenderer(Func<Task> work)
   {
@@ -201,7 +199,7 @@ public sealed class ChaosPlayer : IAsyncDisposable
     finally
     {
       _versions.Enqueue((Volatile.Read(ref _session), State.AppliedVersion));
-      Interlocked.Exchange(ref _changed, NewSignal()).TrySetResult();
+      _changes.Record();
     }
   }
 
@@ -229,12 +227,9 @@ public sealed class ChaosPlayer : IAsyncDisposable
     }
     finally
     {
-      _applied.AddOrUpdate(message, 1, (_, n) => n + 1);
-      Interlocked.Exchange(ref _changed, NewSignal()).TrySetResult();
+      _changes.Record(message);
     }
   }
-
-  private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
   public async ValueTask DisposeAsync()
   {
