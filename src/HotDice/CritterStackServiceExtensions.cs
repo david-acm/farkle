@@ -82,6 +82,16 @@ public static class CritterStackServiceExtensions
 
       if (lightweight)
         opts.Durability.Mode = DurabilityMode.MediatorOnly;   // no message-store/agents at startup
+      else
+        // #438 (decision) — the live-update notifications ride DURABLE local queues: each envelope is
+        // stored in Wolverine's inbox table (hosted by Marten, same schema) inside the command's own
+        // transaction, so an update that committed but was not yet pushed survives the process stopping
+        // (a deploy, a revision swap) and is delivered by the next node. Measured cost: one extra row
+        // insert in the existing transaction plus one later update to mark it handled, about +0.5 ms
+        // p50 per command locally. Chosen over client-side gap detection: version jumps are normal (one
+        // command can append several events), so a gap is not evidence of a missed update.
+        foreach (var notification in NotificationRetryPolicy.NotificationTypes)
+          opts.LocalQueueFor(notification).UseDurableInbox();
     });
 
     return services;

@@ -34,6 +34,11 @@ public sealed class NotificationRetryPolicy : IHandlerPolicy
   {
     foreach (var chain in chains.Where(c => IsNotification(c.MessageType)))
     {
+      // #438 — a push cancelled because the host is stopping has not failed: hand the message back to
+      // its durable queue, which the stopping node releases to the next one, instead of spending the
+      // retry budget on a token that is already cancelled and dead-lettering a deliverable update.
+      chain.OnException<OperationCanceledException>().Requeue();
+
       chain.OnException<Exception>()
         .RetryTimes(2)
         .Then.RetryWithCooldown(Cooldowns)
@@ -43,6 +48,9 @@ public sealed class NotificationRetryPolicy : IHandlerPolicy
   }
 
   internal static bool IsNotification(Type messageType) => messageType.DeclaringType == typeof(GameNotifications);
+
+  internal static IEnumerable<Type> NotificationTypes =>
+    typeof(GameNotifications).GetNestedTypes().Where(t => !t.IsAbstract && IsNotification(t));
 
   private static ValueTask ReportDeadLetteredAsync(IWolverineRuntime runtime, IEnvelopeLifecycle lifecycle, Exception ex)
   {
