@@ -1,0 +1,20 @@
+/* #432 — a very short phone viewport (the Android API 36 shell is 320×568 CSS px) can't fit the
+   lobby even with the height-sized QR code from #425: with two players it was 596px tall. Tighten
+   the vertical spacing there. The wrapper div only scopes these rules; taller viewports (the CI
+   emulator's 616px and the storyboard's 844/800/1080) never match, so they keep their layout.
+   MudBlazor's spacing utilities are !important, hence the overrides are too. */
+@media (max-height: 600px) {
+    .lobby ::deep .mud-card {
+        margin-top: 0 !important;
+    }
+
+    .lobby ::deep .mb-3,
+    .lobby ::deep .mb-4 {
+        margin-bottom: 8px !important;
+    }
+
+    .lobby ::deep [data-testid='roster-player'] {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+}

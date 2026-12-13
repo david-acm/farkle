@@ -6,6 +6,7 @@
 @inject IShareService Share
 @inject ISnackbar Snackbar
 
+<div class="lobby">
 <MudCard Class="mt-4" data-testid="lobby" Style="max-width: 520px">
   <MudCardContent>
     <MudText Typo="Typo.h5" Class="mb-3">Game Lobby</MudText>
@@ -61,6 +62,7 @@
     }
   </MudCardActions>
 </MudCard>
+</div>
 
 @code {
   private string JoinUrl => JoinLink.For(Nav.BaseUri, GameState.GameId.Value);
