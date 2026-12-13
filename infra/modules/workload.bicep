@@ -86,6 +86,9 @@ module logAnalytics 'br/public:avm/res/operational-insights/workspace:0.15.1' = 
   params: {
     name: '${resourceAbbreviations.logAnalytics}-${namePrefix}-${environmentName}'
     location: location
+    // #341 — the privacy policy promises diagnostics and logs are kept 90 days
+    // (OwnerDetails.TelemetryRetention). Keep the two in step.
+    dataRetention: 90
   }
 }
 
@@ -98,6 +101,8 @@ module applicationInsights 'br/public:avm/res/insights/component:0.6.0' = {
     name: '${resourceAbbreviations.applicationInsights}-${namePrefix}-${environmentName}'
     location: location
     workspaceResourceId: logAnalytics.outputs.resourceId
+    // #341 — same 90 days as the workspace (the privacy policy states it).
+    retentionInDays: 90
   }
 }
 
