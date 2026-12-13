@@ -12,7 +12,7 @@ public static partial class LoadOptionsParser
     private static readonly string[] Keys =
     [
         "target", "scenario", "games", "players", "duration", "think", "turns", "warm-up", "ramp-step", "max-games",
-        "spike-factor", "writers", "readers", "allow-production", "production-hosts", "report-dir", "run-id",
+        "spike-factor", "writers", "readers", "allow-production", "production-hosts", "allowed-hosts", "report-dir", "run-id",
     ];
 
     // Only these fall back to the environment: the CI workflow passes them that way.
@@ -21,6 +21,7 @@ public static partial class LoadOptionsParser
         ["target"]           = "LOAD_TARGET_URL",
         ["allow-production"] = "LOAD_ALLOW_PRODUCTION",
         ["production-hosts"] = "LOAD_PRODUCTION_HOSTS",
+        ["allowed-hosts"]    = "LOAD_ALLOWED_HOSTS",
     };
 
     public static ParseResult Parse(IReadOnlyList<string> args, Func<string, string?> env, DateTimeOffset now)
@@ -53,8 +54,8 @@ public static partial class LoadOptionsParser
         var writers     = PositiveInt(Get("writers"), "writers", 20, errors);
         var readers     = PositiveInt(Get("readers"), "readers", games, errors);
         var allowProd   = ParseBool(Get("allow-production"), "allow-production", errors);
-        var prodHosts   = (Get("production-hosts") ?? "")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var prodHosts   = HostList(Get("production-hosts"));
+        var allowed     = HostList(Get("allowed-hosts"));
         var reportDir   = Get("report-dir") ?? "load-report";
         var runId       = Get("run-id") ?? now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         if (!RunIdPattern().IsMatch(runId))
@@ -64,7 +65,7 @@ public static partial class LoadOptionsParser
 
         return new ParseResult(new LoadOptions(
             target, scenario, games, players, duration, think, turns, warmUp, rampStep, maxGames, spikeFactor,
-            writers, readers, allowProd, prodHosts, Array.Empty<string>(), reportDir, runId), errors);
+            writers, readers, allowProd, prodHosts, allowed, reportDir, runId), errors);
     }
 
     private static Dictionary<string, string> ReadArguments(IReadOnlyList<string> args, List<string> errors)
@@ -202,6 +203,9 @@ public static partial class LoadOptionsParser
         errors.Add($"--{key} must be true or false (got '{text}').");
         return false;
     }
+
+    private static string[] HostList(string? text) =>
+        (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static string? NullIfBlank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
