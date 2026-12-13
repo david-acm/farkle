@@ -1,0 +1,11 @@
+{
+  "run_id": "49134755906",
+  "pr_number": "434",
+  "branch": "feature/423-load-testing",
+  "commit": "2326c28a5f83bbb34a82cd60b384d3c556c0adaf",
+  "timestamp": "2026-12-13T16:34:36Z",
+  "status": "failure",
+  "videos": [],
+  "screenshots": [],
+  "device": []
+}

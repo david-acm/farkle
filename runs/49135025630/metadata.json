@@ -1,0 +1,11 @@
+{
+  "run_id": "49135025630",
+  "pr_number": "439",
+  "branch": "feature/424-chaos-testing",
+  "commit": "a07b6c5aa689e25fd3614099d720b14db7bf002b",
+  "timestamp": "2026-12-13T16:46:27Z",
+  "status": "success",
+  "videos": ["ActivePlayerColour-Bob.webm", "ActivePlayerColourDrivesTheSharedUi.webm", "HappyPath-Bob.webm", "HappyPath.webm", "RestoreStateAfterRefresh-Bob.webm", "RestoreStateAfterRefresh.webm"],
+  "screenshots": [],
+  "device": []
+}

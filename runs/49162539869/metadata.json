@@ -1,0 +1,11 @@
+{
+  "run_id": "49162539869",
+  "pr_number": "448",
+  "branch": "dependabot/nuget/tests/HotDice.WebTests/Alba-9.0.0",
+  "commit": "6ff7f8f3993849e3e5b62a2d5f3f9896080f8abd",
+  "timestamp": "2026-12-13T21:02:17Z",
+  "status": "success",
+  "videos": ["ActivePlayerColour-Bob.webm", "ActivePlayerColourDrivesTheSharedUi.webm", "HappyPath-Bob.webm", "HappyPath.webm", "RestoreStateAfterRefresh-Bob.webm", "RestoreStateAfterRefresh.webm"],
+  "screenshots": [],
+  "device": []
+}

@@ -1,0 +1,11 @@
+{
+  "run_id": "49140054733",
+  "pr_number": "434",
+  "branch": "feature/423-load-testing",
+  "commit": "56c824b6f52886f681c32e1f5f8d7cfcb332ce79",
+  "timestamp": "2026-12-13T17:29:11Z",
+  "status": "success",
+  "videos": ["ActivePlayerColour-Bob.webm", "ActivePlayerColourDrivesTheSharedUi.webm", "HappyPath-Bob.webm", "HappyPath.webm", "RestoreStateAfterRefresh-Bob.webm", "RestoreStateAfterRefresh.webm"],
+  "screenshots": [],
+  "device": []
+}

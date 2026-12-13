@@ -1,0 +1,11 @@
+{
+  "run_id": "49142249553",
+  "pr_number": "445",
+  "branch": "feature/424-chaos-testing",
+  "commit": "7e8a7fb3017323bca04828422495edbe405eace2",
+  "timestamp": "2026-12-13T17:47:39Z",
+  "status": "success",
+  "videos": [],
+  "screenshots": ["01-landing-large.png", "01-landing-medium.png", "01-landing-mobile.png", "02-lobby-large.png", "02-lobby-medium.png", "02-lobby-mobile.png", "03-roll-large.png", "03-roll-medium.png", "03-roll-mobile.png", "04-select-large.png", "04-select-medium.png", "04-select-mobile.png", "05-keep-large.png", "05-keep-medium.png", "05-keep-mobile.png", "05b-keep-leftover-large.png", "05b-keep-leftover-medium.png", "05b-keep-leftover-mobile.png", "06-pass-large.png", "06-pass-medium.png", "06-pass-mobile.png", "07-feedback-hint-large.png", "07-feedback-hint-medium.png", "07-feedback-hint-mobile.png", "07-history-large.png", "07-history-medium.png", "07-history-mobile.png", "08-feedback-form-large.png", "08-feedback-form-medium.png", "08-feedback-form-mobile.png", "10-privacy-large.png", "10-privacy-medium.png", "10-privacy-mobile.png", "11-support-large.png", "11-support-medium.png", "11-support-mobile.png", "12-about-large.png", "12-about-medium.png", "12-about-mobile.png", "390-back-1-lobby-medium.png", "390-back-2-scoring-medium.png", "390-back-3-returned-medium.png", "390-back-4-after-start-medium.png", "390-play-1-lobby-medium.png", "390-play-2-scoring-medium.png", "390-play-3-returned-medium.png", "390-play-4-after-start-medium.png", "392-abandon-1-button-large.png", "392-abandon-1-button-medium.png", "392-abandon-1-button-mobile.png", "392-abandon-2-confirm-large.png", "392-abandon-2-confirm-medium.png", "392-abandon-2-confirm-mobile.png", "392-abandon-3-left-large.png", "392-abandon-3-left-medium.png", "392-abandon-3-left-mobile.png", "392-abandon-4-opponent-wins-large.png", "392-abandon-4-opponent-wins-medium.png", "392-abandon-4-opponent-wins-mobile.png"],
+  "device": []
+}

@@ -1,0 +1,11 @@
+{
+  "run_id": "49162979992",
+  "pr_number": "453",
+  "branch": "dependabot/nuget/tests/Blazor.Dice.Tests/multi-ba44902daa",
+  "commit": "afe046c8473f35e7e6631e5cd6e7b989f0348cf4",
+  "timestamp": "2026-12-13T21:04:44Z",
+  "status": "success",
+  "videos": ["ActivePlayerColour-Bob.webm", "ActivePlayerColourDrivesTheSharedUi.webm", "HappyPath-Bob.webm", "HappyPath.webm", "RestoreStateAfterRefresh-Bob.webm", "RestoreStateAfterRefresh.webm"],
+  "screenshots": [],
+  "device": []
+}
