@@ -10,6 +10,14 @@ public sealed record ConsistencyReport(
 /// </summary>
 public static class StreamConsistency
 {
-    public static ConsistencyReport Check(IReadOnlyCollection<long> acceptedVersions, long finalVersion) =>
-        throw new NotImplementedException();
+    public static ConsistencyReport Check(IReadOnlyCollection<long> acceptedVersions, long finalVersion)
+    {
+        var duplicates = acceptedVersions
+            .GroupBy(v => v).Where(g => g.Count() > 1).Select(g => g.Key).Order().ToArray();
+        var maxSeen = acceptedVersions.Count == 0 ? 0 : acceptedVersions.Max();
+
+        return new ConsistencyReport(
+            acceptedVersions.Count, duplicates, maxSeen, finalVersion,
+            Consistent: duplicates.Length == 0 && finalVersion == maxSeen);
+    }
 }

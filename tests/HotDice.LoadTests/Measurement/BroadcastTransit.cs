@@ -9,8 +9,14 @@ namespace HotDice.LoadTests.Measurement;
 /// </summary>
 public static class BroadcastTransit
 {
-    public static long? SentAtMs(JsonElement payload) => throw new NotImplementedException();
+    public static long? SentAtMs(JsonElement payload) =>
+        payload.ValueKind == JsonValueKind.Object
+        && payload.TryGetProperty("sentAtMs", out var sent)
+        && sent.ValueKind == JsonValueKind.Number
+        && sent.TryGetInt64(out var ms)
+            ? ms
+            : null;
 
     public static long? Measure(BroadcastClock clock, JsonElement payload, long receivedMs) =>
-        throw new NotImplementedException();
+        SentAtMs(payload) is { } sent ? clock.TransitMs(sent, receivedMs) : null;
 }

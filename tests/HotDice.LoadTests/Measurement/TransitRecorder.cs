@@ -6,7 +6,31 @@ public sealed record TransitSummary(string MessageType, int Received, int Measur
 /// <summary>Collects broadcast transit times from every virtual player. Thread-safe.</summary>
 public sealed class TransitRecorder
 {
-    public void Record(string messageType, long? transitMs) => throw new NotImplementedException();
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, (int Received, List<long> Transits)> _byType = new(StringComparer.Ordinal);
 
-    public IReadOnlyList<TransitSummary> Summarize() => throw new NotImplementedException();
+    public void Record(string messageType, long? transitMs)
+    {
+        lock (_gate)
+        {
+            if (!_byType.TryGetValue(messageType, out var entry))
+                entry = (0, []);
+            if (transitMs is { } t) entry.Transits.Add(t);
+            _byType[messageType] = (entry.Received + 1, entry.Transits);
+        }
+    }
+
+    public IReadOnlyList<TransitSummary> Summarize()
+    {
+        lock (_gate)
+        {
+            return _byType
+                .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                .Select(kv => new TransitSummary(
+                    kv.Key, kv.Value.Received, kv.Value.Transits.Count,
+                    Percentiles.Of(kv.Value.Transits, 50), Percentiles.Of(kv.Value.Transits, 95),
+                    kv.Value.Transits.Count == 0 ? null : kv.Value.Transits.Max()))
+                .ToArray();
+        }
+    }
 }
