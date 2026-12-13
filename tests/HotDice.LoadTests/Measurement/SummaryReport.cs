@@ -64,14 +64,18 @@ public static class SummaryReport
 
         if (hotStream is not null)
         {
-            var c = hotStream.Games[0].Consistency;
             md.AppendLine();
             md.AppendLine("### Hot stream (S5)");
             md.AppendLine();
-            var detail = $"{c.Successes} accepted, highest accepted version {c.MaxSeen}, read back {c.Final}";
-            if (c.DuplicateVersions.Count > 0)
-                detail += $", repeated versions {string.Join(", ", c.DuplicateVersions)}";
-            md.AppendLine(c.Consistent ? $"✅ consistent: {detail}" : $"❌ inconsistent: {detail}");
+            foreach (var game in hotStream.Games)
+            {
+                var c      = game.Consistency;
+                var detail = $"{c.Successes} accepted, highest accepted version {c.MaxSeen}, read back {c.Final}";
+                if (c.DuplicateVersions.Count > 0)
+                    detail += $", repeated versions {string.Join(", ", c.DuplicateVersions)}";
+                md.AppendLine($"- Game {game.GameId}: {(c.Consistent ? "✅ consistent" : "❌ inconsistent")}: {detail}");
+            }
+
             md.AppendLine();
             md.AppendLine("| Outcome | Count |");
             md.AppendLine("|---|---:|");
