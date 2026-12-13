@@ -14,12 +14,12 @@ namespace HotDice.WebTests.Chaos;
 [Trait("Category", "Chaos")]
 public class BroadcastFaultShould(ChaosAppFixture fixture) : ChaosExperiment(fixture)
 {
-  // FINDING (#424): fails today. With no error policy configured, Wolverine moves the notification to
+  // FINDING (#424, filed as #437): fails today. With no error policy configured, Wolverine moves the notification to
   // the dead-letter queue on its first failure: TurnChanged lands in tracked.MovedToErrorQueue after
   // one injected HubException and is never retried, so Bob is never told it is his turn (nothing
   // triggers a restore). Any throw in the chain does the same, including a transient database error
   // in GameNotifier's snapshot load (F5 during the broadcast rather than the command).
-  [Fact(Skip = "#424 finding: a notification whose push fails once is dead-lettered, not retried (reported, not fixed here)")]
+  [Fact(Skip = "#437: a notification whose push fails once is dead-lettered, not retried")]
   public async Task RetryAFailedTurnChangePushRatherThanLoseIt()
   {
     var alice = await PlayerAsync("Alice");

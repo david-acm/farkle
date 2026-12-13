@@ -14,7 +14,7 @@ namespace HotDice.WebTests.Chaos;
 /// the post-commit notifications are actually routed in the running host.
 /// </summary>
 /// <remarks>
-/// FINDING: the issue assumed durable outbox recovery. It does not apply: every notification goes to a
+/// FINDING (filed as #438): the issue assumed durable outbox recovery. It does not apply: every notification goes to a
 /// <see cref="EndpointMode.BufferedInMemory"/> local queue, which the Marten outbox releases from memory
 /// after the commit and never stores. A process that dies between the commit and the push loses that
 /// broadcast, and the telemetry re-read that shares its chain. Clients heal only by a restore: the
