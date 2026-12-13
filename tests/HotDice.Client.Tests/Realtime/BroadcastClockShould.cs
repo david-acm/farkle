@@ -100,7 +100,7 @@ public class BroadcastClockShould
     }, () => now, samples: 3);
 
     clock.RoundTripMs.Should().Be(20);
-    clock.OffsetMs.Should().Be(1_250 - (200 + 220) / 2); // the second sample: sent 200, back at 220
+    clock.OffsetMs.Should().Be(1_250 - ((200 + 220) / 2)); // the second sample: sent 200, back at 220
   }
 
   [Theory]

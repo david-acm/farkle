@@ -37,11 +37,13 @@ public static class ProductionGuard
             : null;
 
         if (productionWhy is not null)
+        {
             return allowProduction
                 ? new GuardDecision(true, true, $"{host} is production ({productionWhy}); allowed by --allow-production true.")
                 : new GuardDecision(false, true,
                     $"Refusing to load {host}: it is production ({productionWhy}). Only --allow-production true " +
                     "(and, in the workflow, a reviewer on load-test-production) lets a run through.");
+        }
 
         if (IsLoopback(host))
             return new GuardDecision(true, false, $"{host} is this machine.");

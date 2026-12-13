@@ -83,6 +83,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Open(move, $"hold push {message}", held.Release, () => Task.CompletedTask);
           break;
         }
+
         case 1 when holds < MaxOpenHolds:
         {
           var (name, held) = rng.Next(3) switch
@@ -94,6 +95,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Open(move, $"hold notification {name} before its load", held.Dispose, () => Task.CompletedTask);
           break;
         }
+
         case 2:
         {
           var message = Pushes[rng.Next(Pushes.Length)];
@@ -101,6 +103,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Log(move, $"duplicate every {message}");
           break;
         }
+
         case 3 when spectators.Count > 0:
         {
           var p = spectators[rng.Next(spectators.Count)];
@@ -110,6 +113,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Open(move, $"slow restore for {p.Name}", () => ReleaseRead(p), () => Task.CompletedTask);
           break;
         }
+
         case 4 when spectators.Count > 0:
         {
           var p = spectators[rng.Next(spectators.Count)];
@@ -119,6 +123,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Log(move, $"{p.Name} goes to the background");
           break;
         }
+
         case 5 when spectators.Count > 0:
         {
           var p = spectators[rng.Next(spectators.Count)];
@@ -128,6 +133,7 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
           Log(move, $"{p.Name} navigates away");
           break;
         }
+
         default:
           break;
       }
@@ -141,8 +147,9 @@ public class ChaosExploreShould(ChaosAppFixture fixture, ITestOutputHelper outpu
         await p.KeepAsync();
         Log(move, $"{p.Name} keeps");
       }
-      else if (turnScore > 0 && rng.Next(2) == 0) // the server's turn score: a spectator's local one can be stale
+      else if (turnScore > 0 && rng.Next(2) == 0)
       {
+        // the server's turn score: a spectator's local one can be stale
         await p.PassAsync();
         Log(move, $"{p.Name} passes");
       }

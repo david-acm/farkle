@@ -28,6 +28,7 @@ public class LeaveAndRejoinShould(ChaosAppFixture fixture) : ChaosExperiment(fix
       await alice.KeepAsync();            // happens while Bob is away
       await bob.ReturnAsync(gameId, bobId);
     }
+
     await bob.WaitForBroadcastAsync("TableChanged");
 
     await AssertSteadyStateAsync(gameId, alice, bob);

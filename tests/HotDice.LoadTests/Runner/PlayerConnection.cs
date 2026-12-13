@@ -29,8 +29,10 @@ internal sealed class PlayerConnection : IAsyncDisposable
         var hub   = new HubConnectionBuilder().WithUrl(new Uri(target, "hubs/game")).Build();
         var clock = new BroadcastClock();
         foreach (var message in Messages)
+        {
             hub.On<JsonElement, string?>(message, (payload, _) =>
                 transit.Record(message, BroadcastTransit.Measure(clock, payload, Now())));
+        }
 
         var connection = new PlayerConnection(hub);
         try

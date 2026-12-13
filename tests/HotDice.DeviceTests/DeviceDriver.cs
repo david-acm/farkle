@@ -71,6 +71,7 @@ internal static class DeviceDriver
             options.AddAdditionalAppiumOption("usePrebuiltWDA", true);
             options.AddAdditionalAppiumOption("derivedDataPath", wdaDerivedData);
         }
+
         // The WKWebView registers with the Web Inspector a beat after launch; let the driver wait
         // for it rather than report an empty context list on the first ask.
         options.AddAdditionalAppiumOption("webviewConnectTimeout", 20_000);
@@ -127,6 +128,7 @@ internal static class DeviceDriver
                 }
                 catch (WebDriverException) when (DateTime.UtcNow < deadline) { }
             }
+
             Thread.Sleep(PollInterval);
         }
 
@@ -137,7 +139,6 @@ internal static class DeviceDriver
     }
 
     // ── small poll helpers (no Selenium.Support) ─────────────────────────
-
     public static IWebElement WaitForVisible(this AppiumDriver driver, By by, TimeSpan? timeout = null) =>
         Wait(driver, by, e => e.Displayed, timeout);
 
@@ -162,6 +163,7 @@ internal static class DeviceDriver
             if (predicate(url)) return url;
             Thread.Sleep(PollInterval);
         }
+
         throw new WebDriverException($"URL did not match within timeout. Last URL: {driver.Url}");
     }
 
@@ -179,6 +181,7 @@ internal static class DeviceDriver
             catch (WebDriverException ex) { last = ex; }
             Thread.Sleep(PollInterval);
         }
+
         throw new WebDriverException($"Timed out waiting for {by} to be ready.", last);
     }
 }

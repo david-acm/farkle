@@ -92,17 +92,23 @@ public static class SteadyState
     inTurn.State.CanRoll.Should().Be(serverRolls,
       $"{inTurn.Name}'s Roll button must match the server, which is in {server.Stage}");
     if (server.Stage == nameof(GameStage.Keeping))
+    {
       inTurn.State.DiceInPlay.Count(d => !d.IsSelected).Should().BeGreaterThan(0,
         $"{inTurn.Name} must have the rolled dice to keep");
+    }
   }
 
   /// <summary>Monotonic view: within one page mount no player's applied version ever went backwards.</summary>
   public static void Monotonic(params ChaosPlayer[] players)
   {
     foreach (var player in players)
+    {
       foreach (var session in player.AppliedVersions.GroupBy(v => v.Session))
+      {
         session.Select(v => v.Version).Should().BeInAscendingOrder(
           $"{player.Name}'s view must never move back to an older snapshot (mount {session.Key}); dispatches: {string.Join(", ", player.DispatchLog)}");
+      }
+    }
   }
 
   /// <summary>No leaked 5xx: a game POST returns a 2xx or a 400 ProblemDetails, never a server error.</summary>

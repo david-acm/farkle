@@ -29,6 +29,7 @@ public class RestoreRacesShould(ChaosAppFixture fixture) : ChaosExperiment(fixtu
       await alice.PassAsync();
       await bob.WaitForBroadcastAsync("TurnChanged");
     }
+
     await restore;
 
     await AssertSteadyStateAsync(gameId, alice, bob);

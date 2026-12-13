@@ -76,8 +76,8 @@ internal static class GameFlow
     {
         var box = await page.Locator(inertSelector).First.BoundingBoxAsync()
                   ?? throw new InvalidOperationException($"'{inertSelector}' is not rendered");
-        var x = (float)(box.X + box.Width / 2);
-        var y = (float)(box.Y + box.Height / 2);
+        var x = (float)(box.X + (box.Width / 2));
+        var y = (float)(box.Y + (box.Height / 2));
         for (var i = 0; i < 5; i++)
             await page.Mouse.ClickAsync(x, y);
     }

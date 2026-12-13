@@ -32,14 +32,14 @@ public static class HttpResponses
     long Version = 0);
 
   public record PlayerScore(int PlayerId, string Name, int Score, string Color = "");
-  
+
   public record KeepDiceResponse(int Id, int TurnScore, long Version = 0); // #422
 
   // #159 — the in-turn player's current transient set-aside selection after the change.
   public record SetAsideResponse(int Id, IReadOnlyList<int> DiceSetAside, long Version = 0); // #422
-  
+
   public record RollDiceResponse(int Id, int[] DiceValues, long Version = 0); // #422
-  
+
   public record StartGameResponse(int Id, long Version = 0); // #422
 
   public record PassTurnResponse(int GameId, int PlayerId, int NewScore, WinnerResponse? Winner, int CurrentPlayerId = 0, IReadOnlyList<PlayerScore>? Scoreboard = null, int TurnNumber = 0,

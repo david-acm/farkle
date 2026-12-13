@@ -48,6 +48,7 @@ public class CoalescedTurnChangeShould(ChaosAppFixture fixture) : ChaosExperimen
       pass.Release();
       echo.Release();
     }
+
     await bob.WaitForBroadcastAsync("TableChanged");
 
     await AssertSteadyStateAsync(gameId, alice, bob);

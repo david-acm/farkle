@@ -36,6 +36,7 @@ public partial class GameState : State<GameState>
                 ?? Roster.FirstOrDefault(p => p.PlayerId == playerId)?.Color;
     return string.IsNullOrWhiteSpace(color) ? DefaultColor : color;
   }
+
   public string?    WinnerName      { get; internal set; }
   public bool       IsGameOver      => WinnerName is not null;
   public bool      Error     { get; private set; }
@@ -46,12 +47,12 @@ public partial class GameState : State<GameState>
   public IReadOnlyList<PlayerStanding> Roster { get; internal set; } = [];
   public bool       IsHost       => PlayerId.Value != 0 && PlayerId.Value == HostPlayerId;
   public bool       IsInLobby    => GameStage == "WaitingForPlayers";
-  
+
   public List<DiceInfo> DiceInPlay { get; private set; } =
   [
     DiceInfo.Unselected(index: 1, value: DieValue.One)
   ];
-  
+
   public List<DiceInfo> KeptDice => DiceInPlay.Where(d => d.IsSelected).ToList();
 
   // Derived from DiceInPlay so the UI and the server payload can never disagree.

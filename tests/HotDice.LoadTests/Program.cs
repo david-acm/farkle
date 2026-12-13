@@ -10,7 +10,6 @@ using NBomber.CSharp;
 // HotDice load and stress runner (#423). See README.md for the quickstart and docs/load-testing.md
 // for the scenarios, the proposed SLOs and how to read a run. Exit codes: 0 ran (the SLOs are
 // reported, not enforced), 2 bad options, 3 refused by the production guard, 4 target not ready.
-
 var parsed = LoadOptionsParser.Parse(args, Environment.GetEnvironmentVariable, DateTimeOffset.UtcNow);
 if (!parsed.IsValid)
 {
@@ -68,8 +67,10 @@ var summary   = SummaryReport.Markdown(
 
 await File.WriteAllTextAsync(Path.Combine(options.ReportDir, "summary.md"), summary);
 await File.WriteAllLinesAsync(Path.Combine(options.ReportDir, "transit.csv"),
-    ["message_type,received,measured,p50_ms,p95_ms,max_ms",
-     .. transit.Select(t => $"{t.MessageType},{t.Received},{t.Measured},{t.P50},{t.P95},{t.Max}")]);
+    [
+        "message_type,received,measured,p50_ms,p95_ms,max_ms",
+        .. transit.Select(t => $"{t.MessageType},{t.Received},{t.Measured},{t.P50},{t.P95},{t.Max}"),
+    ]);
 await File.WriteAllLinesAsync(Path.Combine(options.ReportDir, "load-games.txt"),
     run.CreatedGames.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
@@ -79,9 +80,12 @@ return 0;
 
 ScenarioProps Shape(ScenarioProps scenario, IReadOnlyList<LoadPhase> phases) =>
     (options.WarmUp > TimeSpan.Zero ? scenario.WithWarmUpDuration(options.WarmUp) : scenario.WithoutWarmUp())
-        .WithLoadSimulations([.. phases.Select(p => p.Kind == PhaseKind.Ramp
-            ? Simulation.RampingConstant(p.Copies, p.During)
-            : Simulation.KeepConstant(p.Copies, p.During))]);
+        .WithLoadSimulations(
+        [
+            .. phases.Select(p => p.Kind == PhaseKind.Ramp
+                ? Simulation.RampingConstant(p.Copies, p.During)
+                : Simulation.KeepConstant(p.Copies, p.During)),
+        ]);
 
 static async Task<IResponse> ReadHistoryAsync(LoadRun run, IScenarioContext ctx)
 {

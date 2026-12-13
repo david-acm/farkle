@@ -41,6 +41,7 @@ public class FailedCommandRollbackShould(ChaosAppFixture fixture) : ChaosExperim
       await alice.WaitForBroadcastAsync("PlayerAbandoned");
       alice.State.Scoreboard.Should().NotContain(p => p.PlayerId == carolId, "the departure was applied");
     }
+
     await keep;                           // fails: BlazorState rolls the store back
 
     await AssertSteadyStateAsync(gameId, alice, bob);
@@ -69,6 +70,7 @@ public class FailedCommandRollbackShould(ChaosAppFixture fixture) : ChaosExperim
       bob.State.AppliedVersion.Should().BeGreaterThan(before, "the roll was applied");
       read.Fail();                        // the connection drops before the answer arrives
     }
+
     await restore;                        // fails: BlazorState rolls the store back
 
     await AssertSteadyStateAsync(gameId, alice, bob);

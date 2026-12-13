@@ -12,7 +12,11 @@ namespace HotDice.DeviceTests;
 /// </summary>
 public sealed record UITestConfig
 {
-    public enum DevicePlatform { Android, IOS }
+    public enum DevicePlatform
+    {
+        Android,
+        IOS,
+    }
 
     /// <summary>android | ios — the only required variable; unset ⇒ the suite skips.</summary>
     public required DevicePlatform Platform { get; init; }
@@ -65,8 +69,10 @@ public sealed record UITestConfig
     public static UITestConfig FromEnvironment()
     {
         if (!TryParsePlatform(Environment.GetEnvironmentVariable("UITEST_PLATFORM"), out var platform))
+        {
             throw new InvalidOperationException(
                 "UITEST_PLATFORM is not set to 'android' or 'ios'. Guard with UITestConfig.IsConfigured.");
+        }
 
         var appPath = Require("UITEST_APP_PATH");
         var diagDir = Environment.GetEnvironmentVariable("UITEST_DIAG_DIR")

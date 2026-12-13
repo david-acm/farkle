@@ -98,6 +98,7 @@ public static class ScoreCalculator
                 points += count * 50;
                 components.Add(ScoringTrick.Fives);
             }
+
             // else: a 2/3/4/6 with fewer than three of it scores nothing — skip it.
         }
 

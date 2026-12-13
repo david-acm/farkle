@@ -34,9 +34,11 @@ public class NonTextContrastShould
     var selectedPip = Hex(css, @"\.die-container\.selected\s+\.pip\s*\{[^}]*background-color:\s*(#[0-9A-Fa-f]{6})");
 
     foreach (var color in PlayerColors.Palette)
+    {
       ContrastMath.Ratio(selectedPip, new MudColor(color))
         .Should().BeGreaterThanOrEqualTo(NonText,
           $"a selected die's dark pips must stay distinguishable from player colour {color}");
+    }
   }
 
   [Fact]
@@ -51,9 +53,11 @@ public class NonTextContrastShould
     var face = Hex(css, @"background-color:\s*(#[0-9A-Fa-f]{6})");
 
     foreach (var color in PlayerColors.Palette)
+    {
       ContrastMath.Ratio(new MudColor(color), face)
         .Should().BeGreaterThanOrEqualTo(NonText,
           $"player colour {color} must stay distinguishable as the die outline");
+    }
   }
 
   private static MudColor Hex(string source, string pattern)

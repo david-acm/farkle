@@ -32,6 +32,7 @@ public class DatabaseFaultsShould(ChaosAppFixture fixture) : ChaosExperiment(fix
         .Should().Be(HttpStatusCode.OK, "another game's commit is not held behind it");
       keep.IsCompleted.Should().BeFalse();
     }
+
     await keep;
     await bob.WaitForBroadcastAsync("TableChanged", 2);
 

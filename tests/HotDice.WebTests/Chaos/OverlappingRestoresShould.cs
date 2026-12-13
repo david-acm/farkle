@@ -32,6 +32,7 @@ public class OverlappingRestoresShould(ChaosAppFixture fixture) : ChaosExperimen
       connect = bob.RestoreAsync();       // the hub connect's resync (#236)
       reconnect = bob.RefreshAsync();     // the lifecycle's refresh after an automatic reconnect
     }
+
     await Task.WhenAll(pageLoad, connect, reconnect);
 
     bob.Http.Count(r => r == ClientHttpFaults.GameReadLine(gameId)).Should().Be(readsBefore + 2,

@@ -41,6 +41,7 @@ public sealed class RageClickDetector(
       _clicks.Clear();
       _reported = false;
     }
+
     _lastClick = now;
 
     if (_reported) return null; // same flurry, already reported

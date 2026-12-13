@@ -21,8 +21,10 @@ public class SetDiceAsideShould(AppFixture fixture) : IntegrationTest(fixture)
     {
       // One die per command (SetDiceAside takes a single die); the response accumulates the selection.
       foreach (var die in bestKeep)
+      {
         last = await Client.Api.Games[gameId].Players[player1].Setasides.PostAsync(
           new SetDiceAsideRequest { DieValue = die });
+      }
     });
 
     // Each set-aside cascades a TableChanged broadcast — assert they fired for this game.
@@ -34,5 +36,4 @@ public class SetDiceAsideShould(AppFixture fixture) : IntegrationTest(fixture)
     Assert.NotNull(last);
     Assert.Equal(bestKeep.OrderBy(d => d), last!.DiceSetAside!.Select(d => d!.Value).OrderBy(d => d));
   }
-
 }

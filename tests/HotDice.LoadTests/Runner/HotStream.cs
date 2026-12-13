@@ -104,12 +104,14 @@ internal sealed class HotStream(LoadRun run)
             return (state.TurnScore ?? 0) > 0 && random.NextDouble() < 0.5 ? Pass() : Roll();
 
         if (setAside.Length > 0)
+        {
             return random.NextDouble() switch
             {
                 < 0.5  => Keep(setAside),
                 < 0.75 => PutBack(setAside[0]),
                 _      => Pass(),
             };
+        }
 
         return scoring != 0 ? SetAside(scoring) : Pass();
     }
