@@ -51,39 +51,43 @@ jobs:
           # WebView far too old to run Blazor; a real device of that age updates its WebView from
           # the Play Store. API 31 is the oldest image worth watching.)
           #
-          # KNOWN GAP, tracked in #416: this image's System WebView is Chromium 91 and the app
-          # never gets past "Loading..." on it. Until the owner decides which WebView versions
-          # the app supports, the cell still runs and still reports its outcome and evidence, but
-          # `blocking: false` keeps it from failing the nightly — a matrix that is red every
-          # night for a known reason stops being read. Set it back to true when #416 is settled.
+          # This image's System WebView is Chromium 91, below the supported floor (Chromium 113,
+          # #416 — WebViewSupport.MinimumChromiumMajor). So this cell does NOT run the happy path:
+          # it checks the app shows the "please update Android System WebView" page instead of
+          # hanging on "Loading...". The other Android cells (API 34/36) run the happy path.
           - cell: older-os
             api-level: 31
             profile: ''
             ram-size: ''
-            blocking: false
+            scenario: webview-update
+            blocking: true
           # Newest OS: catches a platform behaviour change before users do.
           - cell: newest-os
             api-level: 36
             profile: ''
             ram-size: ''
+            scenario: happy-path
             blocking: true
           # Tablet: a wide layout the phone gate never renders.
           - cell: tablet
             api-level: 34
             profile: pixel_tablet
             ram-size: ''
+            scenario: happy-path
             blocking: true
           # Low-end: a small screen with little memory — where a cold WebView is slowest.
           - cell: low-end
             api-level: 34
             profile: small_phone
             ram-size: 1536M
+            scenario: happy-path
             blocking: true
     uses: ./.github/workflows/mobile-device-android.yml
     with:
       api-level: ${{ matrix.api-level }}
       profile: ${{ matrix.profile }}
       ram-size: ${{ matrix.ram-size }}
+      scenario: ${{ matrix.scenario }}
       artifact-name: device-nightly-android-${{ matrix.cell }}-${{ github.run_id }}
       blocking: ${{ matrix.blocking }}
 
@@ -139,6 +143,6 @@ jobs:
             echo "| Android (older OS, newest OS, tablet, low-end) | $ANDROID |"
             echo "| iOS (older OS, tablet, low-end) | $IOS |"
             echo
-            echo "Android \`older-os\` (API 31) is a known gap (#416) and does not fail the run; read its own section above for what it did. Otherwise a platform is \`success\` only when every cell passed. Per-cell detail is in the sections above; each cell's video, per-state frames and logs are in its \`device-nightly-*\` artifact. Runbook: docs/mobile-device-testing.md."
+            echo "Android \`older-os\` (API 31, Chromium 91 — below the supported WebView floor, #416) checks the \"please update Android System WebView\" page instead of the happy path. A platform is \`success\` only when every cell passed. Per-cell detail is in the sections above; each cell's video, per-state frames and logs are in its \`device-nightly-*\` artifact. Runbook: docs/mobile-device-testing.md."
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$ANDROID" = "success" ] && [ "$IOS" = "success" ]

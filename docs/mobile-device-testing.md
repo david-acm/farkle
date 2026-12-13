@@ -128,6 +128,8 @@ These are the reference app's hard-won lessons, ported because they each cost re
   `device-info.txt` reported `com.google.android.webview 113.0.5672.136` — the same Chromium 113 — and
   on that image the emulator **screen stopped updating after launch**: the test passed, but all seven
   frames and the video showed the landing page. CI therefore stays on the AOSP `default` image.
+- **Below the supported floor (Chromium 113, #416)** the app shows a "please update Android System
+  WebView" page instead of the game — see the nightly section below.
 - **Fix, if a newer WebView is ever needed:** install a current WebView APK into the emulator before
   the run, or use a newer API level. Read `device-info.txt` first — it records the WebView package and
   version of every run.
@@ -249,7 +251,7 @@ and it does not fail.
 | Runs when | a PR touches mobile code, the device tests, or the gate's own files | 07:23 UTC daily; manually; and on a PR when the `run-device-nightly` label is applied |
 | Android | API 34, default phone | API 31 (older OS), API 36 (newest OS), `pixel_tablet`, `small_phone` with 1.5 GB RAM (low-end) |
 | iOS | an iPhone on the newest installed runtime | an iPhone on the **oldest** installed runtime, an iPad, the entry-level "e" iPhone |
-| A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`), except the one known-gap cell (Android API 31, #416) |
+| A failed happy path | is reported, does **not** fail the check (`blocking: false`) | **fails the run** (`blocking: true`); the Android API 31 cell checks the WebView-update page instead (#416) |
 | Reports to | one upserted PR comment (a row per platform) + a Pages page with both recordings | its own run status + the run summary (a section per cell and a roll-up); never a PR |
 | Evidence | Pages `runs/{run_id}/device.html`, artifacts `device-<platform>-<run_id>` | artifacts `device-nightly-<platform>-<cell>-<run_id>` |
 
@@ -260,9 +262,24 @@ run Blazor) is a finding about what the app supports — record it and change th
 it red. GitHub disables scheduled workflows in a repository with no activity for 60 days; re-enable
 it from the Actions tab if the nightly has gone quiet.
 
-**The Android API 31 cell is a known gap (#416).** Its image ships System WebView Chromium 91, on
-which the app never gets past "Loading…". The cell still runs and reports, but is `blocking: false`
-until the owner sets the oldest WebView the app supports; flip it back when that is settled.
+**The supported Android System WebView floor is Chromium 113 (#416).** It is what CI's API 34
+emulator ships and the per-PR happy path proves works; it lives in one constant,
+`WebViewSupport.MinimumChromiumMajor` (`src/HotDice.Client/Platform/WebViewSupport.cs`). On launch the
+Android shell reads the System WebView's user agent natively (`Platforms/Android/WebViewGate.cs`)
+**before** it builds the BlazorWebView page; below the floor it shows a native "Please update Android
+System WebView" page (`WebViewUpdateRequiredPage`, with an *Open Play Store* button for
+`com.google.android.webview`) and Blazor never starts. An unreadable version is let through. The
+minimum Android version stays API 24 — a real device of any age updates its WebView from the Play
+Store. The web site and iOS never run the check (guarded by `WebViewFloorWiringShould`).
+
+So the nightly's **Android API 31 cell** (System WebView Chromium 91) does not run the happy path: it
+runs `WebViewUpdateRequiredShould` (`UITEST_SCENARIO=webview-update`, the `scenario` input of
+`mobile-device-android.yml`), which asserts the update page appears in the native context and that no
+WEBVIEW context is ever created. It is blocking like every other cell. The API 34 and 36 cells keep
+running the happy path. To try it locally on an old image:
+`UITEST_SCENARIO=webview-update UITEST_PLATFORM=android bash tests/scripts/device-happy-path.sh`.
+Raising the floor is a one-line change to the constant (and to this paragraph); move the nightly's
+cells so one stays below it and one at or above it.
 
 **iOS breadth is limited to what the runner image installs** — currently three minor versions of one
 major iOS release. Covering an older *major* would mean downloading a multi-gigabyte simulator

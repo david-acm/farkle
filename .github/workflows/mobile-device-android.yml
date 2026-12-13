@@ -68,6 +68,13 @@ on:
           bundletool conversion a released .aab takes (proves that path without a store build).
         type: string
         default: apk
+      scenario:
+        description: >
+          Which device test to drive: happy-path (default), or webview-update (#416) — on an image
+          whose System WebView is below the supported floor (Chromium 113), the app must show the
+          "please update Android System WebView" page instead of starting Blazor.
+        type: string
+        default: happy-path
       blocking:
         description: >
           false: a failed happy path is reported but does not fail the job (the per-PR gate while it
@@ -297,7 +304,7 @@ jobs:
           # weren't visible), whereas a one-line env prefix is guaranteed to reach bash and its
           # children (dotnet test). Keep it on ONE physical line — no backslash continuations.
           script: |
-            UITEST_PLATFORM=android UITEST_APP_PATH="${{ steps.convert.outputs.apk || steps.build.outputs.apk }}" UITEST_BACKEND_URL="${{ env.TEST_BACKEND_URL }}/" UITEST_DIAG_DIR="test-results/device/android" bash tests/scripts/device-happy-path.sh
+            UITEST_PLATFORM=android UITEST_SCENARIO="${{ inputs.scenario }}" UITEST_APP_PATH="${{ steps.convert.outputs.apk || steps.build.outputs.apk }}" UITEST_BACKEND_URL="${{ env.TEST_BACKEND_URL }}/" UITEST_DIAG_DIR="test-results/device/android" bash tests/scripts/device-happy-path.sh
 
       - name: Record smoke window end
         id: t1
@@ -315,12 +322,13 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ steps.happypath.outcome }}
+          SCENARIO: ${{ inputs.scenario }}
           ARTIFACT: ${{ inputs.artifact-name }}
           BACKEND: ${{ inputs.backend-url != '' && inputs.backend-url || 'local WebApp (scripted dice)' }}
           APP: ${{ inputs.aab-artifact != '' && format('released {0} (run {1}) via bundletool', inputs.aab-artifact, inputs.aab-run-id) || format('built from source ({0})', inputs.package-format) }}
         run: |
           {
-            echo "### Android device happy path — ${OUTCOME:-did not run}"
+            echo "### Android device test ($SCENARIO) — ${OUTCOME:-did not run}"
             echo
             echo "Backend: $BACKEND · App: $APP"
             [ -f test-results/device/android/keep-not-exercised.txt ] && \

@@ -14,6 +14,16 @@
 set -euo pipefail
 
 PLATFORM="${UITEST_PLATFORM:-android}"
+# Which device test to drive (#416): `happy-path` (default) or `webview-update` — a device whose
+# System WebView is below the supported floor must show the "please update" page instead.
+SCENARIO="${UITEST_SCENARIO:-happy-path}"
+case "$SCENARIO" in
+  happy-path)     TEST_CLASS=DeviceHappyPathShould;      TEST_NAME=DriveTheOpeningFlowOnDevice; MIN_VIDEO_BYTES=51200 ;;
+  # One static native page: its recording compresses far smaller than the moving happy path.
+  webview-update) TEST_CLASS=WebViewUpdateRequiredShould; TEST_NAME=ShowTheUpdateMessageInsteadOfStartingBlazor; MIN_VIDEO_BYTES=10240 ;;
+  *) echo "UITEST_SCENARIO must be happy-path or webview-update (got '$SCENARIO')." >&2; exit 1 ;;
+esac
+export UITEST_SCENARIO="$SCENARIO"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DIAG_DIR="${UITEST_DIAG_DIR:-$REPO_ROOT/test-results/device/$PLATFORM}"
 SHELL_CSPROJ="$REPO_ROOT/src/HotDice.Shell/HotDice.Shell.csproj"
@@ -204,7 +214,7 @@ start_app_log
 # ── Run the one UI class in isolation (a shared process can leak driver/session state). ─────────
 set +e
 dotnet test "$TEST_CSPROJ" -c "$CONFIGURATION" \
-  --filter "FullyQualifiedName~DeviceHappyPathShould" \
+  --filter "FullyQualifiedName~$TEST_CLASS" \
   --logger "trx;LogFileName=device-happy-path.trx" \
   --results-directory "$DIAG_DIR" 2>&1 | tee "$DIAG_DIR/dotnet-test.log"
 STATUS=${PIPESTATUS[0]}
@@ -212,8 +222,8 @@ set -e
 
 # A SKIPPED happy path must not read as success — a skipped xUnit test exits 0, which would let an
 # unconfigured/misdriven run report a false green. If the test skipped, fail loudly.
-if grep -q "DriveTheOpeningFlowOnDevice \[SKIP\]" "$DIAG_DIR/dotnet-test.log" 2>/dev/null; then
-  echo "::error::The device happy path SKIPPED — UITEST_* was not visible to the test process. Treating as failure."
+if grep -q "$TEST_NAME \[SKIP\]" "$DIAG_DIR/dotnet-test.log" 2>/dev/null; then
+  echo "::error::The device test ($SCENARIO) SKIPPED — UITEST_* was not visible to the test process. Treating as failure."
   STATUS=1
 fi
 
@@ -225,8 +235,8 @@ finalize_recording; finalize_app_log; trap - EXIT; [ -n "$APPIUM_PID" ] && kill 
 # (the video already shows the flow), so their absence is only a WARNING — with a breadcrumb left by the
 # test explaining why any given frame was lost.
 video_bytes="$([ -f "$VIDEO" ] && wc -c < "$VIDEO" 2>/dev/null || echo 0)"
-if [ "${video_bytes:-0}" -lt 51200 ]; then
-  echo "::error::Evidence check — video missing or under 50 KB (${video_bytes} bytes at $VIDEO); recording is blank or truncated."
+if [ "${video_bytes:-0}" -lt "$MIN_VIDEO_BYTES" ]; then
+  echo "::error::Evidence check — video missing or under $((MIN_VIDEO_BYTES / 1024)) KB (${video_bytes} bytes at $VIDEO); recording is blank or truncated."
   STATUS=1
 fi
 # The frames must show the screen CHANGING. A device whose display stops refreshing still passes a
