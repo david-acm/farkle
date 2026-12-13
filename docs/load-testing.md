@@ -160,6 +160,13 @@ From short smoke runs while building the runner: the app and Postgres 16 on a 4-
 - The baseline on a production-sized environment (dev from `infra/env/dev.bicepparam`): the maximum
   sustained games and players, the first bottleneck with evidence, the S5 retry-exhaustion point and
   S4 trends. Then confirm or revise the SLOs here.
+- Marten logs every optimistic-concurrency conflict at Error, with the SQL and a stack trace, before
+  the #310 retry handles it. In Azure each one is App Insights ingestion. Lower or filter that log
+  category when the retry succeeds.
+- The #310 retry budget (3 retries at 50/100/250 ms) against contention: S5 with 10 writers on one
+  game exhausted it 3 times in about 24 000 requests, giving 500s. Measure the exhaustion rate per
+  writer count on the baseline and decide whether the budget or the client's double-tap guard should
+  change.
 - A weekly S1 + S5 schedule against dev, then a regression gate against a committed baseline.
 - Optionally, a few real Playwright browsers during S1/S2 so `performance-05`/`-08` show real-user
   numbers under load.
