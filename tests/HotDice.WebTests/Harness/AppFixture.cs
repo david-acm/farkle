@@ -25,6 +25,12 @@ public class AppFixture : IAsyncLifetime
   // #242 — what the domain-event telemetry handler logged (see TelemetryCapture).
   public TelemetryCapture Telemetry { get; } = new();
 
+  // #437 — injected SignalR push failures, keyed by game (see BroadcastFaults).
+  public BroadcastFaults Broadcasts { get; } = new();
+
+  // #437 — what the broadcast path logged (a dead-lettered notification is reported here).
+  public LogCapture<HotDice.Application.GameNotifier> BroadcastLog { get; } = new();
+
   // The resolved Postgres connection, exposed so a test that needs its own throwaway host (the codegen
   // type-check) can reuse this database instead of spinning another container.
   public string ConnectionString { get; private set; } = string.Empty;
@@ -43,6 +49,8 @@ public class AppFixture : IAsyncLifetime
     Host = await HotDiceTestHost.StartAsync(ConnectionString, MartenSchema, services =>
     {
       services.AddSingleton<Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker>>(Telemetry);
+      BroadcastFaults.Decorate(services, Broadcasts);
+      services.AddSingleton<Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameNotifier>>(BroadcastLog);
       ConfigureTestServices(services);
     });
   }
