@@ -92,11 +92,74 @@ public class SharedViewShould : HandlerTestContext
     State.IsMyTurn.Should().BeFalse();
   }
 
+  // A PlayerJoined notification handled long after the join re-reads the finished game: its
+  // lobby-shaped payload carries the v9 stage and roster but no scores or winner, so it must not
+  // claim v9 — the PlayerAbandoned at v9 that announces the winner still applies.
+  [Fact]
+  public async Task ShowTheWinner_WhenALateLobbyBroadcastCarriesTheFinishedGamesVersion()
+  {
+    PlayerScore[] both = [new(Alice, "Alice", 10_000), new(Bob, "Bob", 0)];
+    PlayerScore[] aliceAlone = [new(Alice, "Alice", 10_050)];
+    await RestoreAs(Alice, "Alice", Table(version: 8, current: Alice, turn: 5, center: [1, 5, 3], stage: "Keeping", both));
+
+    await Sender.Send(new GameState.RemotePlayerJoined.Action(new LobbyStateResponse(
+      Game, "Finished", [new(Alice, "Alice")], HostPlayerId: Alice, CurrentPlayerId: Alice, TurnNumber: 5, Version: 9)));
+    await Sender.Send(new GameState.RemotePlayerAbandoned.Action(new PlayerAbandonedResponse(
+      Game, PlayerId: Bob, PlayerName: "Bob", Stage: "Finished", CurrentPlayerId: Alice, Scoreboard: aliceAlone,
+      Winner: AliceWon, TurnNumber: 5, Version: 9)));
+
+    State.WinnerName.Should().Be("Alice");
+    State.Scoreboard.Single().Score.Should().Be(10_050);
+  }
+
+  // A partial payload doesn't claim its version, but it still moves the view forward: an older
+  // lobby payload delivered after it (a join from before the game began) must not undo it.
+  [Fact]
+  public async Task StayInPlay_WhenAnOlderJoinArrivesAfterTheGameBegan()
+  {
+    await Sender.Send(new GameState.RemotePlayerJoined.Action(new LobbyStateResponse(
+      Game, "WaitingForPlayers", [new(Alice, "Alice"), new(Bob, "Bob")], Alice, Alice, Version: 2)));
+
+    await Sender.Send(new GameState.RemoteGameBegan.Action(new LobbyStateResponse(
+      Game, "Rolling", [new(Alice, "Alice"), new(Bob, "Bob"), new(Carol, "Carol")], Alice, Alice, TurnNumber: 1, Version: 4)));
+    await Sender.Send(new GameState.RemotePlayerJoined.Action(new LobbyStateResponse(
+      Game, "WaitingForPlayers", [new(Alice, "Alice"), new(Bob, "Bob"), new(Carol, "Carol")], Alice, Alice, Version: 3)));
+
+    State.IsInLobby.Should().BeFalse("the game began at v4; the v3 join is older");
+    State.TurnNumber.Should().Be(1);
+  }
+
+  // The host's BeginGame response repeats the GameBegan broadcast they already applied (same
+  // version). Applying it again would undo a roll the host made in between.
+  [Fact]
+  public async Task KeepTheHostsRoll_WhenTheirBeginResponseRepeatsTheBroadcast()
+  {
+    await RestoreAs(Alice, "Alice", Table(version: 3, current: Alice, turn: 0, center: [], stage: "WaitingForPlayers",
+      [new(Alice, "Alice", 0), new(Bob, "Bob", 0)]));
+    var begin = new TaskCompletionSource<LobbyStateResponse>();
+    Mock.Get(GameService).Setup(s => s.BeginGameAsync(It.IsAny<int>(), It.IsAny<int>())).Returns(begin.Task);
+    Mock.Get(GameService).Setup(s => s.RollDiceAsync(It.IsAny<int>(), It.IsAny<int>()))
+      .ReturnsAsync(Ardalis.Result.Result<IList<Blazor.Dice.DieValue>>.Success(
+        [Blazor.Dice.DieValue.One, Blazor.Dice.DieValue.Two]));
+    var began = new LobbyStateResponse(Game, "Rolling", [new(Alice, "Alice"), new(Bob, "Bob")], Alice, Alice, TurnNumber: 1, Version: 4);
+
+    var beginning = Sender.Send(new GameState.BeginGame.Action());
+    await Sender.Send(new GameState.RemoteGameBegan.Action(began));
+    await Sender.Send(new GameState.RollDice.Action());
+    begin.SetResult(began);
+    await beginning;
+
+    State.CanRoll.Should().BeFalse("the host already rolled");
+    State.DiceInPlay.Should().HaveCount(2);
+  }
+
   // ── The invariant: a handler that claims a version applies every shared field it carries ─────
 
   // The store starts on one view (v5, Carol spectating Alice's turn) and every case delivers a
   // newer one (v9) that differs in every field. Lobby-shaped payloads carry no scores or winner,
-  // so those two are checked only where the payload has them.
+  // so those two are checked only where the payload has them — and a lobby-shaped payload past the
+  // lobby is partial: it applies what it carries without claiming v9, so a full payload at v9 can
+  // still apply in full.
   public static TheoryData<string> VersionedHandlers =>
   [
     "RemoteTableChanged", "RemoteTableChanged (rolled)", "RemoteTableChanged (in-turn player)",
@@ -106,7 +169,7 @@ public class SharedViewShould : HandlerTestContext
 
   private sealed record Expected(
     string Stage, int CurrentPlayerId, int TurnNumber, int? HostPlayerId, string[] Names,
-    int[]? Scores = null, bool HasWinner = false, string? Winner = null, int[]? Table = null);
+    int[]? Scores = null, bool HasWinner = false, string? Winner = null, int[]? Table = null, bool Claims = true);
 
   private static readonly PlayerScore[] OldScores = [new(Alice, "Alice", 300), new(Bob, "Bob", 0), new(Carol, "Carol", 0)];
   private static readonly PlayerScore[] NewScores = [new(Bob, "Bob", 10_050), new(Carol, "Carol", 50)];
@@ -141,22 +204,23 @@ public class SharedViewShould : HandlerTestContext
           Game, Alice, "Alice", "Finished", Bob, NewScores, BobWon, TurnNumber: 4, Version: 9)),
         new Expected("Finished", Bob, 4, null, newNames, newScores, true, "Bob")),
       "RemoteGameBegan" => await Send(new GameState.RemoteGameBegan.Action(lobby),
-        new Expected("Rolling", Bob, 1, Bob, newNames)),
+        new Expected("Rolling", Bob, 1, Bob, newNames, Claims: false)),
       "RemotePlayerJoined" => await Send(new GameState.RemotePlayerJoined.Action(lobby),
-        new Expected("Rolling", Bob, 1, Bob, newNames)),
+        new Expected("Rolling", Bob, 1, Bob, newNames, Claims: false)),
       "RestoreGameState" => await Restore(table,
         new Expected("Finished", Bob, 4, Bob, newNames, newScores, true, "Bob")),
       "PassTurn" => await Command(s => s.PassTurnAsync(It.IsAny<int>(), It.IsAny<int>()), passed,
         new GameState.PassTurn.Action(), new Expected("Finished", Bob, 4, null, newNames, newScores, true, "Bob")),
       "BeginGame" => await Command(s => s.BeginGameAsync(It.IsAny<int>(), It.IsAny<int>()), lobby,
-        new GameState.BeginGame.Action(), new Expected("Rolling", Bob, 1, Bob, newNames)),
+        new GameState.BeginGame.Action(), new Expected("Rolling", Bob, 1, Bob, newNames, Claims: false)),
       "JoinPlayer" => await Command(s => s.JoinPlayerAsync(It.IsAny<int>(), It.IsAny<string>()),
         new JoinPlayerResponse(Carol, CurrentPlayerId: Bob, HostPlayerId: Bob, Stage: "Rolling", Roster: NewRoster, Version: 9),
-        new GameState.JoinPlayer.Action(new PlayerName("Carol")), new Expected("Rolling", Bob, 1, Bob, newNames)),
+        new GameState.JoinPlayer.Action(new PlayerName("Carol")), new Expected("Rolling", Bob, 1, Bob, newNames, Claims: false)),
       _ => throw new ArgumentOutOfRangeException(nameof(handler)),
     };
 
-    State.AppliedVersion.Should().Be(9, "the payload was newer than the view");
+    State.AppliedVersion.Should().Be(expected.Claims ? 9 : 5,
+      expected.Claims ? "the payload carries the whole shared view and is newer" : "a partial payload never claims its version");
     State.GameStage.Should().Be(expected.Stage, "stage");
     State.CurrentPlayerId.Should().Be(expected.CurrentPlayerId, "current player");
     if (handler != "JoinPlayer") State.TurnNumber.Should().Be(expected.TurnNumber, "turn number"); // a join carries none
@@ -166,6 +230,14 @@ public class SharedViewShould : HandlerTestContext
     if (expected.Scores is { } scores) State.Scoreboard.Select(p => p.Score).Should().Equal(scores, "scores");
     if (expected.HasWinner) State.WinnerName.Should().Be(expected.Winner, "winner");
     if (expected.Table is { } center) State.DiceInPlay.Select(d => (int)d.Value).Should().Equal(center, "the spectator's table");
+
+    if (expected.Claims) return;
+    // Nothing was claimed, so the full payload at the same version still applies — winner included.
+    await Sender.Send(new GameState.RemotePlayerAbandoned.Action(new PlayerAbandonedResponse(
+      Game, Alice, "Alice", "Finished", Bob, NewScores, BobWon, TurnNumber: 4, Version: 9)));
+    State.AppliedVersion.Should().Be(9);
+    State.WinnerName.Should().Be("Bob");
+    State.Scoreboard.Select(p => p.Score).Should().Equal(newScores);
   }
 
   private async Task<Expected> Send(BlazorState.IAction action, Expected expected)
