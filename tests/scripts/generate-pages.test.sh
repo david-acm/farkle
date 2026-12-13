@@ -74,7 +74,7 @@ echo "Test 5: a storyboard (screenshots) run writes a separate page"
 P3="$WORK/pages3"; mkdir -p "$P3"
 shots="$WORK/s1"; mkdir -p "$shots"
 for f in 01-landing 02-lobby 03-roll 04-drag 05-keep 06-pass; do
-  for vp in mobile medium large short; do printf 'x' > "$shots/$f-$vp.png"; done
+  for vp in mobile medium large short small; do printf 'x' > "$shots/$f-$vp.png"; done
 done
 PAGES_DIR="$P3" MODE=screenshots SCREENSHOTS_DIR="$shots" RUN_ID=2001 PR_NUMBER=7 \
   BRANCH=feature/s COMMIT_SHA=abcdef1234567 STATUS=success \
