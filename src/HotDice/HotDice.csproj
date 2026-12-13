@@ -9,10 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Ardalis.SmartEnum" Version="8.2.0" />
+    <PackageReference Include="Ardalis.SmartEnum" Version="9.0.0" />
     <!-- SmartEnum STJ converter — required for GameState (ImmutableArray<DieValue>) to round-trip
          as a Marten document (ADR 0004, spike-verified). -->
-    <PackageReference Include="Ardalis.SmartEnum.SystemTextJson" Version="8.1.0" />
+    <PackageReference Include="Ardalis.SmartEnum.SystemTextJson" Version="9.0.0" />
     <!-- #302 follow-up — input validators for the slice request DTOs (live next to their slice).
          The Wolverine.HTTP FluentValidation middleware (registered in the host) runs them ahead of
          the endpoint so bad input becomes a 400 ValidationProblem; DependencyInjectionExtensions
