@@ -10,21 +10,21 @@ namespace HotDice.Shell;
 /// </summary>
 internal sealed class WebViewUpdateRequiredPage : ContentPage
 {
-    private static readonly Color Background = Color.FromArgb("#050510");
+    private static readonly Color AppBar = Color.FromArgb("#050510");
     private static readonly Color Yellow = Color.FromArgb("#FFE600");
-    private static readonly Color Text = Color.FromArgb("#E8E8FF");
+    private static readonly Color Body = Color.FromArgb("#E8E8FF");
 
     public WebViewUpdateRequiredPage()
     {
         var installed = WebViewSupport.ChromiumMajor(WebViewGate.UserAgent());
-        BackgroundColor = Background;
+        BackgroundColor = AppBar;
         SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
 
         var openStore = new Button
         {
             Text = "Open Play Store",
             BackgroundColor = Yellow,
-            TextColor = Background,
+            TextColor = AppBar,
             FontAttributes = FontAttributes.Bold,
             CornerRadius = 8,
             HorizontalOptions = LayoutOptions.Fill,
@@ -43,7 +43,7 @@ internal sealed class WebViewUpdateRequiredPage : ContentPage
                 new Label
                 {
                     Text = "Please update Android System WebView",
-                    TextColor = Text, FontSize = 22, FontAttributes = FontAttributes.Bold,
+                    TextColor = Body, FontSize = 22, FontAttributes = FontAttributes.Bold,
                     HorizontalTextAlignment = TextAlignment.Center,
                     AutomationId = "webview-update-required",
                 },
@@ -52,7 +52,7 @@ internal sealed class WebViewUpdateRequiredPage : ContentPage
                     Text = "HotDice runs inside Android System WebView. The version on this device"
                          + (installed is { } v ? $" (Chromium {v})" : "")
                          + $" is too old. Update it to version {WebViewSupport.MinimumChromiumMajor} or newer from the Play Store, then reopen HotDice.",
-                    TextColor = Text, FontSize = 16, HorizontalTextAlignment = TextAlignment.Center,
+                    TextColor = Body, FontSize = 16, HorizontalTextAlignment = TextAlignment.Center,
                 },
                 openStore,
             },
