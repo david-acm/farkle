@@ -57,7 +57,7 @@ public static partial class LoadOptionsParser
         if (errors.Count > 0 || target is null) return new ParseResult(null, errors);
 
         return new ParseResult(new LoadOptions(
-            target, scenario, games, players, duration, think, turns, rampStep, maxGames, spikeFactor,
+            target, scenario, games, players, duration, think, turns, TimeSpan.Zero, rampStep, maxGames, spikeFactor,
             writers, readers, allowProd, prodHosts, reportDir, runId), errors);
     }
 

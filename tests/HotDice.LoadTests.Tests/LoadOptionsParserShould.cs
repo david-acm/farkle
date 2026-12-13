@@ -24,6 +24,7 @@ public class LoadOptionsParserShould
         o.Duration.Should().Be(TimeSpan.FromMinutes(15));
         o.Think.Should().Be(new ThinkTime(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)));
         o.TurnsPerPlayer.Should().Be(3);
+        o.WarmUp.Should().Be(TimeSpan.FromSeconds(30));
         o.AllowProduction.Should().BeFalse();
         o.ReportDir.Should().Be("load-report");
         o.RunId.Should().Be("20261213-090507");
@@ -85,6 +86,29 @@ public class LoadOptionsParserShould
             .Should().Be(TimeSpan.FromMilliseconds(ms));
     }
 
+    [Theory]
+    [InlineData(LoadScenario.S1, 30)]
+    [InlineData(LoadScenario.S2, 0)]
+    [InlineData(LoadScenario.S3, 0)]
+    [InlineData(LoadScenario.S4, 30)]
+    [InlineData(LoadScenario.S5, 30)]
+    [InlineData(LoadScenario.S6, 30)]
+    public void WarmUpOnlyTheSteadyScenariosByDefault(LoadScenario scenario, int seconds)
+    {
+        // A warm-up replays the first load phase; for S2/S3 that would pre-load the ramp or the spike.
+        Parse(["--target", "http://x", "--scenario", scenario.ToString()]).Options!.WarmUp
+            .Should().Be(TimeSpan.FromSeconds(seconds));
+    }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("10s", 10)]
+    public void ReadTheWarmUp(string text, int seconds)
+    {
+        Parse(["--target", "http://x", "--warm-up", text]).Options!.WarmUp
+            .Should().Be(TimeSpan.FromSeconds(seconds));
+    }
+
     [Fact]
     public void AcceptNoThinkTime()
     {
@@ -131,6 +155,7 @@ public class LoadOptionsParserShould
     [InlineData(new[] { "--target", "http://x", "--players", "2-9" }, "--players")]
     [InlineData(new[] { "--target", "http://x", "--duration", "15" }, "--duration")]
     [InlineData(new[] { "--target", "http://x", "--think", "3-1" }, "--think")]
+    [InlineData(new[] { "--target", "http://x", "--warm-up", "soon" }, "--warm-up")]
     [InlineData(new[] { "--target", "http://x", "--allow-production", "yes" }, "--allow-production")]
     [InlineData(new[] { "--target", "http://x", "--bogus", "1" }, "--bogus")]
     [InlineData(new[] { "--target", "http://x", "--games" }, "--games")]

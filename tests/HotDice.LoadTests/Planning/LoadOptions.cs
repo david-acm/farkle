@@ -18,6 +18,7 @@ public sealed record LoadOptions(
     TimeSpan              Duration,
     ThinkTime             Think,
     int                   TurnsPerPlayer,
+    TimeSpan              WarmUp,
     int                   RampStep,
     int                   MaxGames,
     int                   SpikeFactor,
