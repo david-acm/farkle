@@ -20,6 +20,7 @@ to check the result, and what depends on it.
 |---|---|
 | [`remote-sessions.md`](remote-sessions.md) | Working in a cloud/remote container without the .NET SDK or a browser |
 | [`api-client-generation.md`](api-client-generation.md) | An API contract changed and `swagger.json` + the Kiota client must be regenerated |
+| [`load-testing.md`](load-testing.md) | Load or stress testing a deployment (NBomber, scenarios S1–S6); the **proposed** SLOs |
 | [`../infra/OPERATIONS.md`](../infra/OPERATIONS.md) | Deploying, tearing down or diagnosing the Azure workload |
 
 ## Mobile
