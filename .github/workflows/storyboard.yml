@@ -205,7 +205,7 @@ jobs:
               marker,
               `## Storyboard screenshots ${outcome}`,
               '',
-              `🖼️ **[View the multi-viewport storyboard](${pagesRun})** — mobile, medium and large desktop frames.`,
+              `🖼️ **[View the multi-viewport storyboard](${pagesRun})** — mobile, short phone, medium and large desktop frames.`,
               '',
               `[All runs](${pagesRoot}) · [Actions run](${actionsRun})`,
             ].join('\n');
