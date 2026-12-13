@@ -46,4 +46,32 @@ public class FailedCommandRollbackShould(ChaosAppFixture fixture) : ChaosExperim
     await AssertSteadyStateAsync(gameId, alice, bob);
     alice.State.Scoreboard.Should().NotContain(p => p.PlayerId == carolId, "a failed keep must not bring Carol back");
   }
+
+  // FINDING (#443, seen first with CHAOS_SEED=26): a restore whose read fails is rolled back the same
+  // way. The roll's broadcast is applied while Bob's read is in flight; when the read fails, the store
+  // returns to the copy taken before the restore started, and the roll is gone from his view. Observed:
+  //   server { Version = 5 }   Bob { Version = 4 } (the roll's v5 had been applied, asserted mid-test)
+  [Fact(Skip = "#443: a failed restore's rollback undoes broadcasts applied during it")]
+  public async Task KeepABroadcastThatArrivedWhileAFailingRestoreWasInFlight()
+  {
+    var alice = await PlayerAsync("Alice");
+    var bob = await PlayerAsync("Bob");
+    var gameId = await StartGameWithAsync(alice, bob);
+    var before = bob.State.AppliedVersion;
+
+    Task restore;
+    using (var read = bob.Http.HoldResponse(ClientHttpFaults.GameRead(gameId)))
+    {
+      restore = bob.RestoreAsync();       // the resync after a reconnect, say
+      await read.Reached;
+      await alice.RollAsync();
+      await bob.WaitForBroadcastAsync("DiceRolled");
+      bob.State.AppliedVersion.Should().BeGreaterThan(before, "the roll was applied");
+      read.Fail();                        // the connection drops before the answer arrives
+    }
+    await restore;                        // fails: BlazorState rolls the store back
+
+    await AssertSteadyStateAsync(gameId, alice, bob);
+    bob.State.DiceInPlay.Should().HaveCount(6, "a failed restore must not hide Alice's roll from Bob");
+  }
 }

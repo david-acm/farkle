@@ -75,5 +75,9 @@ public sealed class HeldResponse : IDisposable
   }
 
   public void Release() => _released.TrySetResult();
+
+  /// <summary>Lets the held request fail instead of answer, as a dropped connection would.</summary>
+  public void Fail() => _released.TrySetException(new HttpRequestException("Injected: the connection dropped before the answer arrived"));
+
   public void Dispose() => Release();
 }
