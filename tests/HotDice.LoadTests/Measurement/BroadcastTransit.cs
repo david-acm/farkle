@@ -1,0 +1,16 @@
+using System.Text.Json;
+using HotDice.Client.Realtime;
+
+namespace HotDice.LoadTests.Measurement;
+
+/// <summary>
+/// Server send → client receive for one broadcast, with the same algorithm as the production SLI
+/// (#242): the payload's <c>sentAtMs</c> on the server clock, corrected by <see cref="BroadcastClock"/>.
+/// </summary>
+public static class BroadcastTransit
+{
+    public static long? SentAtMs(JsonElement payload) => throw new NotImplementedException();
+
+    public static long? Measure(BroadcastClock clock, JsonElement payload, long receivedMs) =>
+        throw new NotImplementedException();
+}
