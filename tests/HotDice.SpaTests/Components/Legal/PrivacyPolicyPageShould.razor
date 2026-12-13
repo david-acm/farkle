@@ -137,6 +137,59 @@
   }
 
   [Fact]
+  public void LeaveOnlyTheContactEmailJurisdictionAndEffectiveDateForTheOwner()
+  {
+    // #341: the owner has answered operator, audience, retention and region; these three are open.
+    OwnerDetails.Missing.Should().BeEquivalentTo(
+      OwnerDetails.ContactEmailLabel,
+      OwnerDetails.JurisdictionLabel,
+      OwnerDetails.EffectiveDateLabel);
+  }
+
+  [Fact]
+  public void NameTheOperator()
+  {
+    var who = RenderPage().Find("[data-testid='privacy-who']").TextContent;
+
+    who.Should().Contain("david-acm");
+  }
+
+  [Fact]
+  public void NameTheHostingRegion()
+  {
+    // The deployed Container Apps environment and resource groups are in eastus2 (infra/OPERATIONS.md).
+    var parties = RenderPage().Find("[data-testid='privacy-third-parties']").TextContent;
+
+    parties.Should().Contain("East US 2");
+  }
+
+  [Fact]
+  public void SayGameDataIsKeptWhileTheServiceRunsAndNothingDeletesItAutomatically()
+  {
+    var retention = RenderPage().Find("[data-testid='privacy-retention']").TextContent;
+
+    retention.Should().Contain("as long as HotDice runs").And.Contain("nothing deletes them automatically");
+  }
+
+  [Fact]
+  public void SayDiagnosticsAreKeptNinetyDays()
+  {
+    // Matches the Log Analytics / Application Insights retention set in infra/modules/workload.bicep.
+    var retention = RenderPage().Find("[data-testid='privacy-retention']").TextContent;
+
+    retention.Should().Contain("90 days");
+  }
+
+  [Fact]
+  public void SayTheGameIsNotDirectedAtChildrenUnder13()
+  {
+    var children = RenderPage().Find("[data-testid='privacy-children']");
+
+    children.TextContent.Should().Contain("general-audience").And.Contain("not directed at children under 13");
+    children.QuerySelectorAll("[data-testid='owner-placeholder']").Should().BeEmpty();
+  }
+
+  [Fact]
   public void LinkToTheSupportPage()
   {
     RenderPage().Find("a[href='support']").Should().NotBeNull();
