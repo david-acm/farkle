@@ -61,14 +61,14 @@ public class CoalescedBroadcastsShould(ChaosAppFixture fixture) : ChaosExperimen
   // the notification that actually carries the change. A table change carries no winner: if it lands
   // first, the PlayerAbandoned that does is dropped as "not newer".
   //
-  // FINDING (#424): fails today. Alice's store reaches the server's version 9 through the coalesced
+  // FINDING (#424, filed as #433): fails today. Alice's store reaches the server's version 9 through the coalesced
   // TableChanged, whose handler (RemoteTableChanged.ApplyShared) sets the turn and scoreboard but not
   // the winner; the PlayerAbandoned at the same version 9 is then dropped by ShouldApply, and so is
   // every later restore (also version 9, and a finished game never gets a newer one). Observed:
   //   server  { CurrentPlayerId = 1, Scoreboard = 1:Alice:0, Winner = Alice, Version = 9 }
   //   Alice   { CurrentPlayerId = 1, Scoreboard = 1:Alice:0, Winner = ,      Version = 9 }
   // The same shape applies to a winning pass whose TurnChanged is beaten by a coalesced TableChanged.
-  [Fact(Skip = "#424 finding: a coalesced TableChanged at the final version hides the winner (reported, not fixed here)")]
+  [Fact(Skip = "#433: a coalesced TableChanged at the final version hides the winner")]
   public async Task ShowTheWinnerWhenACoalescedTableChangeBeatsTheAbandonThatEndedTheGame()
   {
     var alice = await PlayerAsync("Alice");
