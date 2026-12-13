@@ -76,7 +76,8 @@ public static class SteadyState
 
   /// <summary>
   /// No stuck turn: unless the game is over, the player whose turn it is has a legal action in their
-  /// own store (TurnActionPolicy), and every player agrees whose turn it is.
+  /// own store (TurnActionPolicy), offers a roll exactly when the server would accept one, and has
+  /// dice to keep when the server is waiting for a keep; and every player agrees whose turn it is.
   /// </summary>
   public static void NoStuckTurn(GameStateResponse server, params ChaosPlayer[] players)
   {
@@ -88,6 +89,12 @@ public static class SteadyState
     if (inTurn is null) return; // the in-turn seat has no client in this experiment
     (inTurn.State.CanRoll || inTurn.State.CanKeep || inTurn.State.CanPass).Should().BeTrue(
       $"{inTurn.Name} is in turn and must have a legal action");
+    var serverRolls = server.Stage == nameof(GameStage.Rolling);
+    inTurn.State.CanRoll.Should().Be(serverRolls,
+      $"{inTurn.Name}'s Roll button must match the server, which is in {server.Stage}");
+    if (server.Stage == nameof(GameStage.Keeping))
+      inTurn.State.DiceInPlay.Count(d => !d.IsSelected).Should().BeGreaterThan(0,
+        $"{inTurn.Name} must have the rolled dice to keep");
   }
 
   /// <summary>Monotonic view: within one page mount no player's applied version ever went backwards.</summary>
@@ -96,7 +103,7 @@ public static class SteadyState
     foreach (var player in players)
       foreach (var session in player.AppliedVersions.GroupBy(v => v.Session))
         session.Select(v => v.Version).Should().BeInAscendingOrder(
-          $"{player.Name}'s view must never move back to an older snapshot (mount {session.Key})");
+          $"{player.Name}'s view must never move back to an older snapshot (mount {session.Key}); dispatches: {string.Join(", ", player.DispatchLog)}");
   }
 
   /// <summary>No leaked 5xx: a game POST returns a 2xx or a 400 ProblemDetails, never a server error.</summary>
