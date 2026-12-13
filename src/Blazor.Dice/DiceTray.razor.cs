@@ -7,7 +7,9 @@ namespace Blazor.Dice;
 // finished). Read-only consumers (spectators) pass ReadOnly so taps are ignored.
 public partial class DiceTray
 {
-  [Parameter, EditorRequired] public IReadOnlyList<DiceInfo> Dice { get; set; } = [];
+  [Parameter]
+  [EditorRequired]
+  public IReadOnlyList<DiceInfo> Dice { get; set; } = [];
 
   [Parameter] public bool ReadOnly { get; set; }
 

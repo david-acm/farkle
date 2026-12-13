@@ -200,9 +200,11 @@ if (!app.Environment.IsEnvironment("NSwag"))
 app.UseCors("HotDicePolicy");
 
 var requireAuth = builder.Configuration.GetValue<bool>("Auth:RequireAuthorization");
-if(requireAuth)
+if (requireAuth)
+{
   app.UseAuthentication()
       .UseAuthorization();
+}
 
 // #310 (was #237): Wolverine.HTTP endpoints do NOT run through Wolverine's message-retry policies, so
 // a Marten optimistic-concurrency conflict on a concurrent same-stream write (two players / a rapid
@@ -304,7 +306,6 @@ if (!app.Environment.IsEnvironment("NSwag") && !skipIdentitySeed)
 
     // Marten manages its own schema (auto-create); no read-model DbContext migration to apply —
     // the GameView read model is now the Inline GameState snapshot (ADR 0004).
-
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
     const string seedEmail = "player1@email.com";
     if (await userManager.FindByEmailAsync(seedEmail) is null)

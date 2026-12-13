@@ -10,7 +10,6 @@ public partial class GameDiceTray : GameStateComponent
   [Inject]
   public ILogger<GameDiceTray> Logger { get; set; } = null!;
 
-
   // A tap toggles the die between selected (SetAside) and unselected (Rolled) via the same
   // SetDiceAside action selection uses (#159): the choice is persisted and broadcast to
   // spectators. The presentational tray already ignores taps when ReadOnly; this guards too.

@@ -23,8 +23,10 @@ namespace HotDice.E2eTests;
 public class GameStoryboardShould(StoryboardFixture fixture)
 {
     private static readonly string[] Steps =
-        ["01-landing", "02-lobby", "03-roll", "04-select", "05-keep", "05b-keep-leftover", "06-pass",
-         "07-feedback-hint", "08-feedback-form"];
+        [
+            "01-landing", "02-lobby", "03-roll", "04-select", "05-keep", "05b-keep-leftover", "06-pass",
+            "07-feedback-hint", "08-feedback-form",
+        ];
 
     private static string StoryboardDir =>
         Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
@@ -125,8 +127,10 @@ public class GameStoryboardShould(StoryboardFixture fixture)
         }
 
         foreach (var step in Steps)
+        {
             File.Exists(Path.Join(StoryboardDir, $"{step}-{viewport}.png"))
                 .Should().BeTrue($"frame {step}-{viewport}.png should have been captured");
+        }
     }
 
     // Waits until a keep has landed: the kept dice left the tray and nothing is selected.

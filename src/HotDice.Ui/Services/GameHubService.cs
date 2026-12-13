@@ -150,6 +150,7 @@ public sealed class GameHubService(HttpClient http, IUiTelemetry telemetry, Time
             // players never left the server group is visible rather than guesswork.
             await TrackConnectionAsync("Realtime.LeaveFailed", ex.GetType().Name);
         }
+
         await _connection.StopAsync(ct);
     }
 

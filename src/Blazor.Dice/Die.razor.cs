@@ -20,11 +20,13 @@ public partial class Die : IAsyncDisposable
   private const string SpinModulePath = "./_content/Blazor.Dice/die-spin.js";
 
   /// <summary>The die face to show (None or One–Six).</summary>
-  [Parameter, EditorRequired] public DieValue DieValue { get; set; } = null!;
+  [Parameter]
+  [EditorRequired]
+  public DieValue DieValue { get; set; } = null!;
 
   /// <summary>Die size in pixels (drives the <c>--die-size</c> custom property).</summary>
   [Parameter] public int Size { get; set; } = 50;
-  
+
   [Parameter] public string? Class { get; set; }
 
   // #182 — a selected (tapped) die: yellow face + dark pips, applied by Die.razor.css off
@@ -176,7 +178,7 @@ public partial class Die : IAsyncDisposable
     Scale(1.4);
     StateHasChanged();
   }
-  
+
   private void Scale(double scale) =>
     _scale = scale;
 }

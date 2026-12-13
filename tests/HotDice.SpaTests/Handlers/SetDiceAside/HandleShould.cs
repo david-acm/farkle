@@ -44,7 +44,7 @@ public class HandleShould : HandlerTestContext
     await Sender.Send(new GameState.SetDiceAside.Action(
       DiceInfo.Selected(1, DieValue.Five), Selected: true));
 
-    State.DiceInPlay[0].IsSelected.Should().BeFalse( "first Five must remain in play");
+    State.DiceInPlay[0].IsSelected.Should().BeFalse("first Five must remain in play");
     State.DiceInPlay[1].IsSelected.Should().BeTrue("only the targeted Five moves");
   }
 

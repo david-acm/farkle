@@ -46,7 +46,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
   {
     // Arrange
     Game.RollDiceV2(new RollDiceCommand(1, 1));
-    
+
     // Act
     Game.KeepDice(new KeepDiceCommand(1, 1, new[] { DieValue.Four }));
 
@@ -93,7 +93,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
     });
     Game.RollDiceV2(new RollDiceCommand(1, 1));
 
-    //Act
+    // Act
     Game.KeepDice(new KeepDiceCommand(1, 1,
         new[] { DieValue.Four, DieValue.Four, DieValue.Four, DieValue.Four }));
 
@@ -114,7 +114,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
       6
     });
     Game.RollDiceV2(new RollDiceCommand(1, 1));
-    
+
     // Act
     Game.KeepDice(new KeepDiceCommand(1, 1,
       new[] { DieValue.One, DieValue.Two, DieValue.Three, DieValue.Four, DieValue.Five, DieValue.Six }));
@@ -167,7 +167,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
 
     var last           = State.TableCenter!;
     var diceToKeep     = diceValues.Where(d => !last.Contains(d));
-    
+
     // Act
     Game.KeepDice(new KeepDiceCommand(1, 1, diceToKeep));
 
@@ -215,7 +215,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
 
     diceToKeep = State.DiceKept.First();
 
-    //Act
+    // Act
     Game.KeepDice(new KeepDiceCommand(1, 1, new[] { diceToKeep }));
 
     // Assert
@@ -256,7 +256,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
     // Arrange
     SetupDiceToRoll(rolledDice);
     Game.RollDiceV2(new RollDiceCommand(1, 1));
-    
+
     // Act
     Game.KeepDice(new KeepDiceCommand(1, 1, diceToKeep));
 
@@ -362,7 +362,7 @@ public class KeepDiceShould : GameWithThreePlayersTest
       4, 4, 4, 4, 1, 5
     });
     Game.RollDiceV2(new RollDiceCommand(1, 1));
-    
+
     // Act: Keep the straight
     Game.KeepDice(new KeepDiceCommand(1, 1,
         new[] { DieValue.Four, DieValue.Four, DieValue.Four, DieValue.Four }));

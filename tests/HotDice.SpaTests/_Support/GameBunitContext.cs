@@ -99,6 +99,7 @@ public class GameBunitContext : BunitContext, Xunit.IAsyncLifetime
       IsConnected = false;
       return Task.CompletedTask;
     }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     public void Dispose() { }
     public void RaiseTurnChanged(PassTurnResponse payload, string? traceId = null) => OnTurnChanged?.Invoke(payload, traceId);

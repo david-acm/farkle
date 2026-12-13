@@ -94,6 +94,7 @@ public sealed partial class DeviceHappyPathShould
                 layout.AssertNothingScrolled();
                 return;
             }
+
             // Re-find per tap: each tap re-renders the tray, which can stale an earlier reference.
             foreach (var slot in pick)
                 driver.FindElements(Selectors.TrayDie)[slot].Click();
@@ -141,6 +142,7 @@ public sealed partial class DeviceHappyPathShould
             if (driver.Count(Selectors.RosterPlayer) >= expected) return true;
             Thread.Sleep(300);
         }
+
         return false;
     }
 
@@ -152,6 +154,7 @@ public sealed partial class DeviceHappyPathShould
             if (driver.Count(Selectors.SelectedTrayDie) >= expected) return true;
             Thread.Sleep(300);
         }
+
         return false;
     }
 
@@ -165,6 +168,7 @@ public sealed partial class DeviceHappyPathShould
             Thread.Sleep(300);
             text = driver.FindElement(Selectors.TurnScore).Text.Trim();
         }
+
         return text;
     }
 

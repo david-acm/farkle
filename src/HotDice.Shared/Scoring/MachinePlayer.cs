@@ -35,11 +35,13 @@ public static class MachinePlayer
             var subset = new List<int>(n);
             var indices = new List<int>(n);
             for (var i = 0; i < n; i++)
+            {
                 if ((mask & (1 << i)) != 0)
                 {
                     subset.Add(rolledDice[i]);
                     indices.Add(i);
                 }
+            }
 
             var points = ScoreCalculator.Evaluate(subset).Points;
             if (points > bestPoints)

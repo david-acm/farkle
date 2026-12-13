@@ -53,9 +53,11 @@ public class DependencyRulesShould
     // HotDice.Shared (the merged Contracts + SharedKernel) is the pure leaf shared by the server core
     // and the WASM client: it must not depend on any other HotDice project or infrastructure library.
     ForbiddenDependencies(SharedAsm,
-        [.. InfrastructureLibraries,
-         "HotDice.Domain", "HotDice.Application",
-         InfraAsm, HostAsm])
+        [
+          .. InfrastructureLibraries,
+          "HotDice.Domain", "HotDice.Application",
+          InfraAsm, HostAsm
+        ])
       .Should().BeEmpty("HotDice.Shared is a pure, infra-free leaf — it must not depend on other HotDice projects");
   }
 

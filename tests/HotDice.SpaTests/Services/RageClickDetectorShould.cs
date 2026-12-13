@@ -21,6 +21,7 @@ public class RageClickDetectorShould
       reports.Add(_sut.RegisterClick(x, y));
       _time.AdvanceMs(gapMs);
     }
+
     return reports;
   }
 

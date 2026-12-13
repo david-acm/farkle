@@ -29,8 +29,10 @@ public class DocumentPagesShould(StoryboardFixture fixture)
             ("mobile", 390, 844), ("medium", 1280, 800), ("large", 1920, 1080),
         ];
         foreach (var p in pages)
-        foreach (var v in viewports)
-            yield return [p.Step, p.Route, p.Heading, v.Name, v.Width, v.Height];
+        {
+            foreach (var v in viewports)
+                yield return [p.Step, p.Route, p.Heading, v.Name, v.Width, v.Height];
+        }
     }
 
     [Theory]

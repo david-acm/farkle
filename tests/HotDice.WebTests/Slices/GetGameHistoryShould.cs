@@ -124,6 +124,7 @@ public class GetGameHistoryShould(AppFixture fixture) : IntegrationTest(fixture)
       session.DeleteWhere<GameSummary>(_ => true);   // as if the stream predates the projection
       await session.SaveChangesAsync();
     }
+
     Assert.Equal(0, (await Client.Api.Games.History.GetAsync())!.TotalCount);
 
     using var daemon = await Store.BuildProjectionDaemonAsync();

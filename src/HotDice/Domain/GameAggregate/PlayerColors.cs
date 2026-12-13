@@ -23,7 +23,7 @@ internal static class PlayerColors
   // game with more players than colours still gets a valid, deterministic colour.
   public static string For(int playerId)
   {
-    var index = ((playerId - 1) % Palette.Length + Palette.Length) % Palette.Length;
+    var index = (((playerId - 1) % Palette.Length) + Palette.Length) % Palette.Length;
     return Palette[index];
   }
 }

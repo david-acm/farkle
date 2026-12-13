@@ -49,7 +49,6 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
             "test-results", "screenshots"));
 
     // ── video wrapper ────────────────────────────────────────────
-
     private async Task WithVideoAsync(Func<IPage, Task> test,
         [CallerMemberName] string testName = "")
     {
@@ -94,7 +93,6 @@ public class GameHappyPathShould(PlaywrightFixture fixture)
     // the shared GameFlow class so the storyboard capture reuses the exact same flow.
 
     // ── test ─────────────────────────────────────────────────
-
     [Fact]
     public Task HappyPath() => WithVideoAsync(async alicePage =>
     {

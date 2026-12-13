@@ -31,9 +31,11 @@ public sealed class HotDiceApiConnection : IDisposable
         // through and fail later as an opaque connection error on a device.
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
             (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+        {
             throw new ArgumentException(
                 $"The backend URL must be an absolute http(s) URL for a standalone client (got '{baseUrl}').",
                 nameof(baseUrl));
+        }
 
         // A caller-supplied handler belongs to the caller — disposing it here would break its owner
         // (and double-dispose once their own `using` runs). We only dispose the one we create.

@@ -13,7 +13,9 @@ namespace HotDice.SpaTests.Handlers.VersionedSnapshots;
 public class ApplyShould : HandlerTestContext
 {
   private const int Game = 42;
-  private const int Alice = 1, Bob = 2, Carol = 3;
+  private const int Alice = 1;
+  private const int Bob = 2;
+  private const int Carol = 3;
 
   private static readonly PlayerScore[] ThreeSeated =
     [new(Alice, "Alice", 300), new(Bob, "Bob", 0), new(Carol, "Carol", 0)];
@@ -163,7 +165,6 @@ public class ApplyShould : HandlerTestContext
   }
 
   // ── The in-turn player's local selection is theirs: the guard never discards it ──────────────
-
   [Fact]
   public async Task KeepTheInTurnPlayersSelection_WhenANewerResyncArrives()
   {

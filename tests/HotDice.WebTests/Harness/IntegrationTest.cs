@@ -116,7 +116,6 @@ public abstract class IntegrationTest : IAsyncLifetime
   }
 
   // --- Shared game-driving helpers (Kiota) so each slice test sets up just enough state. ---
-
   protected async Task<int> StartGameAsync() =>
     (await Client.Api.Games.PostAsync())?.Id ?? 0;
 

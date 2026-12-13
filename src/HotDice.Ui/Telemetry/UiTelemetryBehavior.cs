@@ -87,8 +87,10 @@ public sealed class UiTelemetryBehavior<TRequest, TResponse>(IUiTelemetry teleme
     // monotonic clock only, so it needs no clock-skew correction; the transit half is
     // Realtime.BroadcastReceived.transitMs.
     if (request is ICausedByBroadcast)
+    {
       props["applyMs"] = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds
         .ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     await telemetry.TrackIntentAsync($"UI.{intent}", props);
   }

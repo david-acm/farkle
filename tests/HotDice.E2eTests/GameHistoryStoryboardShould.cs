@@ -57,11 +57,12 @@ public class GameHistoryStoryboardShould(StoryboardFixture fixture)
             for (var seat = 2; seat <= names.Length; seat++)
             {
                 events.Add(new V2.DiceRolled(seat, [5, 2, 3, 4, 6, 2], new Score(0), GameStage.Keeping));
-                events.Add(new V1.TurnPassed(seat, Order(names), 250 * seat + 50 * i));
+                events.Add(new V1.TurnPassed(seat, Order(names), (250 * seat) + (50 * i)));
             }
+
             events.Add(new V2.DiceRolled(1, [1, 1, 1, 1, 5, 5], new Score(0), GameStage.Keeping));
-            events.Add(new V1.TurnPassed(1, Order(names), 5000 + 50 * i));
-            events.Add(new V1.GameWon(1, 5000 + 50 * i));
+            events.Add(new V1.TurnPassed(1, Order(names), 5000 + (50 * i)));
+            events.Add(new V1.GameWon(1, 5000 + (50 * i)));
 
             await using var session = store.LightweightSession();
             session.Events.StartStream($"game-{code}", events.ToArray());

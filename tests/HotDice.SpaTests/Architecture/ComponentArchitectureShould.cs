@@ -34,6 +34,7 @@ public class ComponentArchitectureShould
       if (current.FullName == "BlazorState.BlazorStateComponent") return true;
       current = current.BaseType;
     }
+
     return false;
   }
 }

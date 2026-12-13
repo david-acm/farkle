@@ -22,7 +22,7 @@ public class RollShould : GameWithThreePlayersTest
   {
     // Arrange
     Game.RollDiceV2(new RollDiceCommand(1, 1));
-    
+
     // Act
     Game.PassTurn(new PassTurnCommand(1, 1));
 
@@ -89,7 +89,7 @@ public class RollShould : GameWithThreePlayersTest
       2,
       3
     });
-    
+
     // Act
     Game.RollDiceV2(new RollDiceCommand(1, 1));
 
@@ -114,7 +114,7 @@ public class RollShould : GameWithThreePlayersTest
       2,
       3
     });
-    
+
     // Act
     Game.RollDiceV2(new RollDiceCommand(1, 2));
 

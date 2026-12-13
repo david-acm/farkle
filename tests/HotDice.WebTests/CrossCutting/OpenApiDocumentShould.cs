@@ -51,8 +51,11 @@ public class OpenApiDocumentShould(AppFixture fixture) : IntegrationTest(fixture
         break;
       case JsonArray array:
         for (var i = 0; i < array.Count; i++)
+        {
           foreach (var hit in NullableOneOfReferences(array[i], $"{path}/{i}"))
             yield return hit;
+        }
+
         break;
     }
   }

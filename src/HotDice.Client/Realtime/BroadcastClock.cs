@@ -31,7 +31,7 @@ public sealed class BroadcastClock
         if (roundTrip < 0 || roundTrip >= RoundTripMs) return;
 
         RoundTripMs = roundTrip;
-        OffsetMs    = serverMs - (clientSentMs + clientReceivedMs) / 2;
+        OffsetMs    = serverMs - ((clientSentMs + clientReceivedMs) / 2);
     }
 
     /// <summary>

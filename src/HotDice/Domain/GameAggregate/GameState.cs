@@ -58,7 +58,7 @@ public record GameState
   internal int PlayerInTurn => Players.IsEmpty ? 0 : Players[0].Id;
 
   // How many dice the next roll throws: the six minus whatever is already kept this turn.
-  internal int DiceToRoll => 6 - DiceKept.Length % 6;
+  internal int DiceToRoll => 6 - (DiceKept.Length % 6);
 
   // #409 — the dice of the current turn's latest roll that are not kept yet: the only dice the
   // in-turn player may set aside or keep. TableCenter alone can't say this (at turn start it holds

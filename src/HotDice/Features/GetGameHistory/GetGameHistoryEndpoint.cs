@@ -27,10 +27,12 @@ public static class GetGameHistoryEndpoint
     var size = pageSize ?? DefaultPageSize;
     // The offset (page - 1) * pageSize must fit the int Marten pages with, or the SQL OFFSET overflows.
     if (pageNumber < 1 || size is < 1 or > MaxPageSize || (long)(pageNumber - 1) * size > int.MaxValue)
+    {
       return TypedResults.Problem(
         statusCode: 400,
         title: "InvalidPage",
         detail: $"page must be at least 1 and pageSize between 1 and {MaxPageSize}.");
+    }
 
     var games = query.Query<GameSummary>().Where(s => s.IsFinished);
     if (!string.IsNullOrWhiteSpace(player))

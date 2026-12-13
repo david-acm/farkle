@@ -56,7 +56,6 @@ public static class HotDiceModuleServiceExtensions
 
     // The write/read store (Marten) + command bus (Wolverine) are wired by the host via
     // AddHotDiceCritterStack; SignalR delivery via AddSignalR + MapHub in the host.
-
     logger.Information("{Module} module services registered", "HotDice.Domain");
 
     return services;
