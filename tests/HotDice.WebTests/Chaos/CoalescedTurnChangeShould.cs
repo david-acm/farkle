@@ -16,12 +16,12 @@ namespace HotDice.WebTests.Chaos;
 [Trait("Category", "Chaos")]
 public class CoalescedTurnChangeShould(ChaosAppFixture fixture) : ChaosExperiment(fixture)
 {
-  // FINDING (#424 phase 2): fails today. The shared view converges, but Bob's own turn is wiped:
+  // FINDING (#424 phase 2, filed as #444): fails today. The shared view converges, but Bob's own turn is wiped:
   //   "Expected inTurn.State.CanRoll to be False because Bob's Roll button must match the server,
   //    which is in Keeping, but found True."
   // His dice are cleared, so Keep has nothing to keep, and the Roll the store offers is RolledTwice on
   // the server: the turn is stuck until a restore.
-  [Fact(Skip = "#424 phase 2 finding: a late TurnChanged wipes the in-turn player's own roll (reported)")]
+  [Fact(Skip = "#444: a late TurnChanged wipes the in-turn player's own roll")]
   public async Task KeepTheInTurnPlayersRollWhenTheTurnChangeThatStartedItArrivesLate()
   {
     var alice = await PlayerAsync("Alice");

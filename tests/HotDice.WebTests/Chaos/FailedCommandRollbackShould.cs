@@ -14,12 +14,12 @@ namespace HotDice.WebTests.Chaos;
 [Trait("Category", "Chaos")]
 public class FailedCommandRollbackShould(ChaosAppFixture fixture) : ChaosExperiment(fixture)
 {
-  // FINDING (#424 phase 2): fails today. The departure is applied (checked mid-test), then the failed
+  // FINDING (#424 phase 2, filed as #443): fails today. The departure is applied (checked mid-test), then the failed
   // keep's rollback undoes it. Observed:
   //   server { Scoreboard = 1:Alice:0, 2:Bob:0,          Version = 8 }
   //   Alice  { Scoreboard = 1:Alice:0, 2:Bob:0, 3:Carol:0, Version = 7 }
   // No later broadcast or restore is due, so the view stays wrong.
-  [Fact(Skip = "#424 phase 2 finding: a failed command's rollback undoes broadcasts applied during it (reported)")]
+  [Fact(Skip = "#443: a failed command's rollback undoes broadcasts applied during it")]
   public async Task KeepABroadcastThatArrivedWhileAFailingCommandWasInFlight()
   {
     var alice = await PlayerAsync("Alice");
