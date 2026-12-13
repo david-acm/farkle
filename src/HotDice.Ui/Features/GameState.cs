@@ -78,6 +78,9 @@ public partial class GameState : State<GameState>
   // player's own command responses and restores, in whatever order the network delivers them;
   // every one passes through ShouldApply, so the view never moves back to an older version.
   internal long AppliedVersion { get; set; }
+  // #433 — the newest version applied at all, claimed or not (>= AppliedVersion): a partial payload
+  // moves the view forward without claiming its version, and nothing older may then undo it.
+  internal long SeenVersion { get; set; }
 
   // #422 — the one guard every server snapshot passes: apply it only if it is newer than what the
   // store shows, and record it. Equal or older versions are dropped (GameNotifier re-reads the
@@ -85,11 +88,17 @@ public partial class GameState : State<GameState>
   // (a server revision from before #422, or a snapshot stored before Version existed): applied as
   // it always was, without moving the guard. The in-turn player's own dice, selection and turn
   // score are local state the guard never touches (see RollDice / KeepDice / SetDiceAside).
-  internal bool ShouldApply(long version)
+  //
+  // #433 — claiming a version drops every other payload at it, so only a payload that carries the
+  // whole shared view may claim (SharedView.IsComplete). A partial one (claimsVersion: false) applies
+  // only if it is newer than anything applied so far, and leaves the version for the full payload.
+  internal bool ShouldApply(long version, bool claimsVersion = true)
   {
     if (version <= 0) return true;
     if (version <= AppliedVersion) return false;
-    AppliedVersion = version;
+    if (claimsVersion ? version < SeenVersion : version <= SeenVersion) return false;
+    SeenVersion = version;
+    if (claimsVersion) AppliedVersion = version;
     return true;
   }
 
@@ -134,6 +143,7 @@ public partial class GameState : State<GameState>
     HasActedThisTurn = false;
     DiceKeptThisTurn = 0;
     AppliedVersion   = 0; // versions are per game stream; a new game starts from scratch
+    SeenVersion      = 0;
   }
 }
 

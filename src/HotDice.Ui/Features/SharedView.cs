@@ -11,9 +11,10 @@ public partial class GameState
   // with, it applies all of this through ApplySharedView — never a hand-picked subset.
   //
   // A field a payload type does not carry is null and leaves the store's value alone: a pass carries
-  // no host (it only matters in the lobby), a join carries no turn number, and a lobby-shaped payload
-  // (join / begin) carries neither scores nor a winner — at the version it was built for there are
-  // none, and a late re-read keeps what the store already knows.
+  // no host (it only matters in the lobby) and a join carries no turn number. A lobby-shaped payload
+  // (join / begin) carries neither scores nor a winner nor a table: in the lobby there are none, so it
+  // is complete there; past the lobby (a begin, or a late re-read) it is partial — it applies what it
+  // carries, keeps the store's scores and winner, and must not claim its version (IsComplete).
   internal sealed record SharedView(
     string? Stage,
     int CurrentPlayerId,
@@ -24,6 +25,9 @@ public partial class GameState
     bool HasWinner,
     string? WinnerName)
   {
+    // Whether this payload is the whole shared view at its version — the only kind that may claim it.
+    public bool IsComplete => HasScores && HasWinner;
+
     public static SharedView Of(GameStateResponse p) =>
       new(p.Stage, p.CurrentPlayerId, p.TurnNumber, p.HostPlayerId, StandingsOf(p.Scoreboard), true, true, p.Winner?.Name);
 
@@ -36,10 +40,12 @@ public partial class GameState
       new(p.Stage, p.CurrentPlayerId, p.TurnNumber, null, StandingsOf(p.Scoreboard), true, true, p.Winner?.Name);
 
     public static SharedView Of(LobbyStateResponse p) =>
-      new(p.Stage, p.CurrentPlayerId, p.TurnNumber, p.HostPlayerId, StandingsOf(p.Roster), false, false, null);
+      new(p.Stage, p.CurrentPlayerId, p.TurnNumber, p.HostPlayerId, StandingsOf(p.Roster), InLobby(p.Stage), InLobby(p.Stage), null);
 
     public static SharedView Of(JoinPlayerResponse p) =>
-      new(p.Stage, p.CurrentPlayerId, null, p.HostPlayerId, StandingsOf(p.Roster), false, false, null);
+      new(p.Stage, p.CurrentPlayerId, null, p.HostPlayerId, StandingsOf(p.Roster), InLobby(p.Stage), InLobby(p.Stage), null);
+
+    private static bool InLobby(string stage) => stage == nameof(SharedKernel.Turns.GameStage.WaitingForPlayers);
 
     private static List<PlayerStanding> StandingsOf(IEnumerable<PlayerScore>? scores) =>
       (scores ?? []).Select(s => new PlayerStanding(s.PlayerId, s.Name, s.Score, s.Color)).ToList();

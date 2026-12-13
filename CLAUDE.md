@@ -179,7 +179,9 @@ if it is newer than `AppliedVersion` (`GameState.ShouldApply`, one guard for eve
 doesn't matter; `0` means unknown (an older server) and applies as before. The in-turn player's dice,
 tap-selection and turn score are local and never discarded by the guard. A handler that passes the guard
 claims that version for good, so it must apply the **whole** shared view its payload carries (stage, turn, host,
-scoreboard/roster, winner) through `GameState.ApplySharedView(SharedView.Of(payload))` — never a subset (#433). Restores run one at a time
+scoreboard/roster, winner) through `GameState.ApplySharedView(SharedView.Of(payload))` — never a subset (#433).
+A payload that can't carry the whole view (a lobby-shaped one past the lobby) is partial: `ShouldApply(version,
+claimsVersion: false)` applies it only if newer than anything seen (`SeenVersion`) and leaves the version unclaimed. Restores run one at a time
 (`HotDice.Client.Realtime.SerialSnapshotReads`): a trigger during a read shares one follow-up read.
 
 ---

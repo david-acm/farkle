@@ -18,9 +18,10 @@ public partial class GameState
       {
         // Only the host can begin; the button is hidden for everyone else.
         var lobby = await service.BeginGameAsync(State.GameId, State.PlayerId);
-        if (!State.ShouldApply(lobby.Version)) return; // #422 — a newer broadcast already landed
+        var view = SharedView.Of(lobby);
+        if (!State.ShouldApply(lobby.Version, view.IsComplete)) return; // #422/#433 — a newer broadcast already landed
 
-        State.ApplySharedView(SharedView.Of(lobby)); // #433
+        State.ApplySharedView(view);
         // #286 — play begins with the first player awaiting a roll, nothing committed yet.
         State.PlayStage        = HotDice.SharedKernel.Turns.GameStage.Rolling;
         State.HasActedThisTurn = false;

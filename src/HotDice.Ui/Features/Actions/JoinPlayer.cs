@@ -36,8 +36,9 @@ public partial class GameState
         State.PlayerId        = new PlayerId(response.Id);
         State.PlayerName      = action.PlayerName;
         // #422 — the seat is this player's either way; the lobby view only if nothing newer landed.
-        if (!State.ShouldApply(response.Version)) return;
-        State.ApplySharedView(SharedView.Of(response)); // #433
+        var view = SharedView.Of(response);
+        if (!State.ShouldApply(response.Version, view.IsComplete)) return; // #433
+        State.ApplySharedView(view);
         // A join answered before any roster is known seeds the scoreboard with this player alone.
         if (State.Scoreboard.Count == 0)
           State.Scoreboard = [new PlayerStanding(response.Id, action.PlayerName.Value, 0)];
