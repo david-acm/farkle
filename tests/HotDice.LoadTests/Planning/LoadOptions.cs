@@ -26,6 +26,7 @@ public sealed record LoadOptions(
     int                   Readers,
     bool                  AllowProduction,
     IReadOnlyList<string> ProductionHosts,
+    IReadOnlyList<string> AllowedHosts,
     string                ReportDir,
     string                RunId)
 {

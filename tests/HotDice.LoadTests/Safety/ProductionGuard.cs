@@ -9,7 +9,8 @@ public sealed record GuardDecision(bool Allowed, bool IsProduction, string Reaso
 /// </summary>
 public static class ProductionGuard
 {
-    public static GuardDecision Evaluate(Uri target, bool allowProduction, IReadOnlyCollection<string> productionHosts)
+    public static GuardDecision Evaluate(
+        Uri target, bool allowProduction, IReadOnlyCollection<string> productionHosts, IReadOnlyCollection<string> allowedHosts)
     {
         var host      = target.Host;
         var listed    = productionHosts.Any(h => string.Equals(h.Trim(), host, StringComparison.OrdinalIgnoreCase));

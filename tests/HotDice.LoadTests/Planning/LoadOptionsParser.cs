@@ -64,7 +64,7 @@ public static partial class LoadOptionsParser
 
         return new ParseResult(new LoadOptions(
             target, scenario, games, players, duration, think, turns, warmUp, rampStep, maxGames, spikeFactor,
-            writers, readers, allowProd, prodHosts, reportDir, runId), errors);
+            writers, readers, allowProd, prodHosts, Array.Empty<string>(), reportDir, runId), errors);
     }
 
     private static Dictionary<string, string> ReadArguments(IReadOnlyList<string> args, List<string> errors)

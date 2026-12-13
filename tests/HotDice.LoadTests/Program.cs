@@ -19,7 +19,7 @@ if (!parsed.IsValid)
 }
 
 var options = parsed.Options!;
-var guard   = ProductionGuard.Evaluate(options.Target, options.AllowProduction, options.ProductionHosts);
+var guard   = ProductionGuard.Evaluate(options.Target, options.AllowProduction, options.ProductionHosts, options.AllowedHosts);
 Console.WriteLine(guard.Reason);
 if (!guard.Allowed) return 3;
 

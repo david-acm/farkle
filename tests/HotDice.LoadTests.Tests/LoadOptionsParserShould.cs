@@ -37,7 +37,8 @@ public class LoadOptionsParserShould
             "--target=https://dev.example.com/", "--scenario", "s5", "--games=7", "--players", "3",
             "--duration", "90s", "--think", "0.5-1", "--turns", "2", "--ramp-step", "4", "--max-games", "40",
             "--spike-factor", "8", "--writers", "30", "--readers", "6", "--allow-production", "true",
-            "--production-hosts", "a.example.com, b.example.com", "--report-dir", "out", "--run-id", "ci-42",
+            "--production-hosts", "a.example.com, b.example.com", "--allowed-hosts", "load.example.com",
+            "--report-dir", "out", "--run-id", "ci-42",
         ]);
 
         result.IsValid.Should().BeTrue(string.Join("; ", result.Errors));
@@ -55,6 +56,7 @@ public class LoadOptionsParserShould
         o.Readers.Should().Be(6);
         o.AllowProduction.Should().BeTrue();
         o.ProductionHosts.Should().Equal("a.example.com", "b.example.com");
+        o.AllowedHosts.Should().Equal("load.example.com");
         o.ReportDir.Should().Be("out");
         o.RunId.Should().Be("ci-42");
         o.PlayerName(2).Should().Be("load-ci-42-p2");
@@ -124,12 +126,14 @@ public class LoadOptionsParserShould
             ["LOAD_TARGET_URL"]       = "http://env-target:8080",
             ["LOAD_ALLOW_PRODUCTION"] = "true",
             ["LOAD_PRODUCTION_HOSTS"] = "hotdice.example.com",
+            ["LOAD_ALLOWED_HOSTS"]    = "load-a.example.com,load-b.example.com",
         });
 
         result.IsValid.Should().BeTrue(string.Join("; ", result.Errors));
         result.Options!.Target.Should().Be(new Uri("http://env-target:8080"));
         result.Options.AllowProduction.Should().BeTrue();
         result.Options.ProductionHosts.Should().Equal("hotdice.example.com");
+        result.Options.AllowedHosts.Should().Equal("load-a.example.com", "load-b.example.com");
     }
 
     [Fact]
