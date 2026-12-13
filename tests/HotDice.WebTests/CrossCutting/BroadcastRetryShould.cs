@@ -62,6 +62,10 @@ public class BroadcastRetryShould(AppFixture fixture) : IntegrationTest(fixture)
 
     tracked.MovedToErrorQueue.MessagesOf<GameNotifications.TurnChanged>()
       .Should().ContainSingle().Which.GameId.Should().Be(gameId);
+    // The report is written by the dead-letter continuation, which can land just after the session ends.
+    var deadline = DateTime.UtcNow + Patience;
+    while (!Fixture.BroadcastLog.ForGame(gameId).Any(e => e.Level == LogLevel.Error) && DateTime.UtcNow < deadline)
+      await Task.Delay(20);
     Fixture.BroadcastLog.ForGame(gameId).Should().ContainSingle(e => e.Level == LogLevel.Error)
       .Which.Exception.Should().BeOfType<Microsoft.AspNetCore.SignalR.HubException>();
   }
