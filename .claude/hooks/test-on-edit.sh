@@ -35,7 +35,8 @@ set -uo pipefail
 
 MAX_BLOCKS="${HOTDICE_TEST_ON_EDIT_MAX_BLOCKS:-2}"
 TIMEOUT_S="${HOTDICE_TEST_ON_EDIT_TIMEOUT:-480}"
-EXCLUDE="${HOTDICE_TEST_ON_EDIT_EXCLUDE:-HotDice.WebTests HotDice.E2eTests HotDice.DeviceTests}"
+# HotDice.LoadTests is the NBomber console runner (#423), not a test project; its unit tests run.
+EXCLUDE="${HOTDICE_TEST_ON_EDIT_EXCLUDE:-HotDice.WebTests HotDice.E2eTests HotDice.DeviceTests HotDice.LoadTests}"
 DOTNET="${HOTDICE_DOTNET:-dotnet}"
 
 # ── Hook input (absent when run by hand). Parsed without jq so it works on a bare macOS too. ────
