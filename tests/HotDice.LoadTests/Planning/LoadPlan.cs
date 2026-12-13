@@ -1,6 +1,10 @@
 namespace HotDice.LoadTests.Planning;
 
-public enum PhaseKind { Ramp, Hold }
+public enum PhaseKind
+{
+    Ramp,
+    Hold,
+}
 
 /// <summary>
 /// One stretch of a load shape: <see cref="PhaseKind.Ramp"/> moves linearly to <paramref name="Copies"/>

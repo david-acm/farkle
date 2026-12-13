@@ -307,6 +307,8 @@ tab_width = 2
 max_line_length = 120
 # SA0001: XML documentation is not required, so the doc-comment analysis it asks for stays off.
 dotnet_diagnostic.SA0001.severity = none
+# SA1100: `base.` states intent when an explicit interface implementation calls the base class's method.
+dotnet_diagnostic.SA1100.severity = none
 # SA1101: the repo never prefixes members with `this.` (dotnet_style_qualification_* = false).
 dotnet_diagnostic.SA1101.severity = none
 # SA1107: aligned one-line members (`{ IsSelected = true; return this; }`) are a deliberate idiom.

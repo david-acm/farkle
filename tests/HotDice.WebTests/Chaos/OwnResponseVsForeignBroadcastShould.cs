@@ -26,6 +26,7 @@ public class OwnResponseVsForeignBroadcastShould(ChaosAppFixture fixture) : Chao
       await carol.AbandonAsync();
       await alice.WaitForBroadcastAsync("PlayerAbandoned");
     }
+
     await keep;
 
     await AssertSteadyStateAsync(gameId, alice, bob);
@@ -46,6 +47,7 @@ public class OwnResponseVsForeignBroadcastShould(ChaosAppFixture fixture) : Chao
       await alice.KeepAsync();
       await alice.WaitForBroadcastAsync("TableChanged", 2);
     }
+
     await alice.WaitForBroadcastAsync("PlayerAbandoned");
 
     await AssertSteadyStateAsync(gameId, alice, bob);

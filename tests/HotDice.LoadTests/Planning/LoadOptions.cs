@@ -1,7 +1,15 @@
 namespace HotDice.LoadTests.Planning;
 
 /// <summary>The scenarios of #423. S6 is S1 plus history readers.</summary>
-public enum LoadScenario { S1, S2, S3, S4, S5, S6 }
+public enum LoadScenario
+{
+    S1,
+    S2,
+    S3,
+    S4,
+    S5,
+    S6,
+}
 
 /// <summary>An inclusive whole-number range, such as players per game.</summary>
 public sealed record IntRange(int Min, int Max);

@@ -27,7 +27,7 @@ internal sealed class LoadRun(LoadOptions options, HotDiceApiClient api, TimePro
         var (min, max) = (Options.Think.Min, Options.Think.Max);
         if (max <= TimeSpan.Zero) return Task.CompletedTask;
 
-        var pause = min + (max - min) * ctx.Random.NextDouble();
+        var pause = min + ((max - min) * ctx.Random.NextDouble());
         return Task.Delay(pause, Time, ctx.ScenarioCancellationToken);
     }
 }

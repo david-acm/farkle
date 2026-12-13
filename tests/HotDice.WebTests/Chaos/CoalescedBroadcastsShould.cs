@@ -94,6 +94,7 @@ public class CoalescedBroadcastsShould(ChaosAppFixture fixture) : ChaosExperimen
       keep.Release();
       abandon.Release();
     }
+
     await alice.WaitForBroadcastAsync("PlayerAbandoned");
 
     var server = await ReadServerAsync(gameId);

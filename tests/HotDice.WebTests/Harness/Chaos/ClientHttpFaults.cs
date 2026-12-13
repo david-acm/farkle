@@ -43,6 +43,7 @@ public sealed class ClientHttpFaults(HttpMessageHandler inner) : DelegatingHandl
       await response.Content.LoadIntoBufferAsync(ct);
       await held.WaitForReleaseAsync(ct);
     }
+
     return response;
   }
 

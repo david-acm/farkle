@@ -28,6 +28,7 @@ public class BackgroundAndForegroundShould(ChaosAppFixture fixture) : ChaosExper
       await bob.Lifecycle.OnForegroundedAsync(); // reconnect, then refresh: the set-aside
       bob.Lifecycle.IsConnected.Should().BeTrue();
     }
+
     await bob.WaitForBroadcastAsync("DiceRolled"); // reaches the new connection, older than the view
 
     await AssertSteadyStateAsync(gameId, alice, bob);
@@ -51,6 +52,7 @@ public class BackgroundAndForegroundShould(ChaosAppFixture fixture) : ChaosExper
       await alice.SetAsideAScoringDieAsync();
       await bob.WaitForBroadcastAsync("TableChanged");
     }
+
     await foreground;
 
     await AssertSteadyStateAsync(gameId, alice, bob);
