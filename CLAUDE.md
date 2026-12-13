@@ -181,7 +181,7 @@ tap-selection and turn score are local and never discarded by the guard. A handl
 claims that version for good, so it must apply the **whole** shared view its payload carries (stage, turn, host,
 scoreboard/roster, winner) through `GameState.ApplySharedView(SharedView.Of(payload))` — never a subset (#433).
 A payload that can't carry the whole view (a lobby-shaped one past the lobby) is partial: `ShouldApply(version,
-claimsVersion: false)` applies it only if newer than anything seen (`SeenVersion`) and leaves the version unclaimed. Restores run one at a time
+claimsVersion: false)` applies it only if newer than the view (`AppliedVersion`) and leaves the version unclaimed (`ClaimedVersion`). Restores run one at a time
 (`HotDice.Client.Realtime.SerialSnapshotReads`): a trigger during a read shares one follow-up read.
 
 ---

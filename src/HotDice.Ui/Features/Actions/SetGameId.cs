@@ -15,7 +15,7 @@ public partial class GameState
       public override Task Handle(Action action, CancellationToken cancellationToken)
       {
         // #422 — versions are per game stream: another game's snapshots start from their own.
-        if (State.GameId != action.GameId) State.AppliedVersion = State.SeenVersion = 0;
+        if (State.GameId != action.GameId) State.AppliedVersion = State.ClaimedVersion = 0;
         State.GameId = action.GameId;
         return Task.CompletedTask;
       }
