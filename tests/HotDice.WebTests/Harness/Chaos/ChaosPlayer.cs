@@ -12,6 +12,7 @@ using HotDice.Ui.Services;
 using MediatR;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using static HotDice.Contracts.HttpResponses;
@@ -27,7 +28,7 @@ namespace HotDice.WebTests.Harness.Chaos;
 /// </summary>
 /// <remarks>
 /// Every dispatch runs on one exclusive scheduler, standing in for the renderer's synchronization
-/// context: handlers never run at the same moment, but a handler that awaits (a restore waiting on
+/// context (shared by all players, see the field): handlers never run at the same moment, but a handler that awaits (a restore waiting on
 /// its GET) lets broadcasts in, exactly the interleaving the #422 failure modes need. The player
 /// records the store's applied version after every dispatch, so an experiment can assert the view
 /// never moved backwards.
@@ -40,7 +41,12 @@ public sealed class ChaosPlayer : IAsyncDisposable
   private readonly AsyncServiceScope _scope;
   private readonly HttpClient _http;
   private readonly HttpClientRequestAdapter _adapter;
-  private readonly TaskFactory _renderer = new(new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler);
+  // One renderer for every player in the process. Each real client runs its store on one UI thread
+  // (WebAssembly, or the MAUI dispatcher), so its BlazorState clones never overlap. Several stores in
+  // one test process would clone on different threads at once, and AnyClone's shared cache is not
+  // thread-safe ("An item with the same key has already been added", found by CHAOS_SEED=1): a race
+  // that only this harness can produce. Sharing the renderer keeps the harness faithful.
+  private static readonly TaskFactory _renderer = new(new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler);
   private readonly ConcurrentQueue<(int Session, long Version)> _versions = new();
   private readonly ConcurrentDictionary<string, int> _applied = new();
   private readonly ConcurrentQueue<Exception> _faults = new();
@@ -58,7 +64,9 @@ public sealed class ChaosPlayer : IAsyncDisposable
     };
 
     var services = new ServiceCollection();
-    services.AddLogging();
+    // Errors the store's pipeline logs (BlazorState logs a handler's exception before it rolls back)
+    // go into the dispatch log, so a failing experiment shows why a dispatch moved the view.
+    services.AddLogging(b => b.AddProvider(new ErrorLog(_log)));
     services.AddSingleton(new HotDiceApiClient(_adapter));
     services.AddScoped<IGameService, GameService>();
     services.AddSingleton<IUiTelemetry>(Telemetry);
@@ -179,7 +187,11 @@ public sealed class ChaosPlayer : IAsyncDisposable
 
   /// <summary>Dispatches an action on the renderer and records the version the store reached.</summary>
   public Task DispatchAsync(IAction action) =>
-    OnRenderer(() => _scope.ServiceProvider.GetRequiredService<ISender>().Send(action));
+    OnRenderer(() => _scope.ServiceProvider.GetRequiredService<ISender>().Send(action), action);
+
+  /// <summary>Each dispatch in completion order: the action and the version the store showed after it.</summary>
+  public IReadOnlyList<string> DispatchLog => [.. _log];
+  private readonly ConcurrentQueue<string> _log = new();
 
   /// <summary>Completes once this client's store has applied <paramref name="count"/> broadcasts of the message.</summary>
   public async Task WaitForBroadcastAsync(string message, int count = 1)
@@ -192,7 +204,7 @@ public sealed class ChaosPlayer : IAsyncDisposable
   /// <summary>Completes on the next dispatch this client finishes (any source).</summary>
   public Task NextChangeAsync(CancellationToken ct) => Volatile.Read(ref _changed).Task.WaitAsync(ct);
 
-  private async Task OnRenderer(Func<Task> work)
+  private async Task OnRenderer(Func<Task> work, IAction? action = null)
   {
     try
     {
@@ -201,6 +213,7 @@ public sealed class ChaosPlayer : IAsyncDisposable
     finally
     {
       _versions.Enqueue((Volatile.Read(ref _session), State.AppliedVersion));
+      _log.Enqueue($"{action?.GetType().DeclaringType?.Name ?? "refresh"} -> v{State.AppliedVersion}");
       Interlocked.Exchange(ref _changed, NewSignal()).TrySetResult();
     }
   }
@@ -248,6 +261,25 @@ public sealed class ChaosPlayer : IAsyncDisposable
       await _root.DisposeAsync();
       _adapter.Dispose();
       _http.Dispose();
+    }
+  }
+}
+
+internal sealed class ErrorLog(ConcurrentQueue<string> log) : Microsoft.Extensions.Logging.ILoggerProvider
+{
+  public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Logger(log);
+  public void Dispose() { }
+
+  private sealed class Logger(ConcurrentQueue<string> log) : Microsoft.Extensions.Logging.ILogger
+  {
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => logLevel >= Microsoft.Extensions.Logging.LogLevel.Warning;
+
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+      TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+      if (IsEnabled(logLevel))
+        log.Enqueue($"[{logLevel}: {formatter(state, exception)} {exception?.GetType().Name}: {exception?.Message}]");
     }
   }
 }
