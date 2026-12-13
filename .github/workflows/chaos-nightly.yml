@@ -1,0 +1,137 @@
+name: CI - Chaos Nightly
+
+# #424 phase 2 — the exploratory chaos run. It is never triggered by a pull request.
+#
+#  - explore: the seeded fault schedule (ChaosExploreShould, Category=ChaosExplore). It plays a
+#    scripted three-player game while broadcasts, notifications and restores are held, duplicated
+#    and delayed and players go to the background or away and back, then asserts the steady state.
+#    Several seeds per night. Every seed is printed in the summary and in its TRX name, so a failure
+#    reproduces locally with:
+#      CHAOS_SEED=<seed> dotnet test tests/HotDice.WebTests --filter Category=ChaosExplore
+#    and then becomes a deterministic experiment under tests/HotDice.WebTests/Chaos.
+#  - network: Toxiproxy between the app and Postgres (NetworkFaultsShould, Category=ChaosNetwork):
+#    latency, an outage and connection resets at the socket. Testcontainers only; nothing here
+#    reaches Azure.
+#
+# Non-blocking while it settles (continue-on-error): a red job is a signal to read, not a gate.
+# Failures that are already filed stay in the summary until their fix lands.
+
+on:
+  schedule:
+    # 03:41 UTC daily: off the hour, and outside the busiest window for hosted runners.
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'First seed (default: the run id). Seeds run are seed, seed+1, ...'
+        required: false
+        default: ''
+      seeds:
+        description: 'How many seeds to explore'
+        required: false
+        default: '5'
+
+concurrency:
+  group: chaos-nightly
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  explore:
+    name: Exploratory chaos (seeded)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build tests/HotDice.WebTests/HotDice.WebTests.csproj
+
+      - name: Pull Docker images
+        run: docker pull postgres:16-alpine
+
+      - name: Explore
+        env:
+          FIRST_SEED: ${{ inputs.seed || github.run_id }}
+          SEEDS: ${{ inputs.seeds || '5' }}
+        run: |
+          set -uo pipefail
+          # Seeds are ints for System.Random; keep the run id's low digits so they fit.
+          first=$(( FIRST_SEED % 2000000000 ))
+          failed=()
+          {
+            echo "## Exploratory chaos"
+            echo
+            echo "| Seed | Result | Reproduce |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for i in $(seq 0 $(( SEEDS - 1 ))); do
+            seed=$(( first + i ))
+            echo "::group::CHAOS_SEED=$seed"
+            if CHAOS_SEED=$seed dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --no-build \
+                 --filter "Category=ChaosExplore" \
+                 --logger "trx;LogFileName=chaos-explore-seed-$seed.trx" --results-directory test-results; then
+              result="✅ passed"
+            else
+              result="❌ failed"; failed+=("$seed")
+            fi
+            echo "::endgroup::"
+            echo "| $seed | $result | \`CHAOS_SEED=$seed dotnet test tests/HotDice.WebTests --filter Category=ChaosExplore\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::Exploratory chaos failed for seeds: ${failed[*]} (schedule and failure in each TRX)"
+            exit 1
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chaos-explore-${{ github.run_id }}
+          path: test-results/*.trx
+          if-no-files-found: warn
+
+  network:
+    name: Network chaos (Toxiproxy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build tests/HotDice.WebTests/HotDice.WebTests.csproj
+
+      - name: Pull Docker images
+        run: |
+          docker pull postgres:16-alpine
+          docker pull ghcr.io/shopify/toxiproxy:2.12.0
+
+      - name: Network experiments
+        env:
+          CHAOS_NETWORK: '1'
+        run: >
+          dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --no-build
+          --filter "Category=ChaosNetwork"
+          --logger "trx;LogFileName=chaos-network.trx" --results-directory test-results
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chaos-network-${{ github.run_id }}
+          path: test-results/*.trx
+          if-no-files-found: warn

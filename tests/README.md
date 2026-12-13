@@ -142,6 +142,7 @@ back to an older version, and no 5xx leaks. The fault seams are:
 | `ChaosNotificationGates` | hold a notification before its snapshot is loaded |
 | `ChaosCommitFaults` | delay a game's commit, or fail it with a database or concurrency error |
 | `ClientHttpFaults` | hold a client's response |
+| `ToxiproxyControl` (`NetworkChaosAppFixture`) | slow, cut or reset the app's Postgres connections (nightly only) |
 
 `ChaosPlayer` drives the real `HotDice.Ui` store, `GameHubService` and `GameSessionLifecycle`. Faults
 are released with gates, never with sleeps, so every run is the same. An experiment that exposes a
@@ -150,5 +151,24 @@ bug stays in the suite, skipped with the issue number and the observed failure.
 ```bash
 dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --filter "Category=Chaos"
 ```
+
+Two more categories run in the **CI - Chaos Nightly** workflow (`chaos-nightly.yml`), which is
+scheduled, never runs on a PR, and is non-blocking. Both skip themselves unless their variable is set:
+
+- **`ChaosExplore`** plays a scripted three-player game under a fault schedule drawn from
+  `CHAOS_SEED`. The seed is printed in the run summary and in the TRX name, and the test output lists
+  the whole schedule. To reproduce a failing night locally, then turn it into a deterministic
+  experiment:
+
+  ```bash
+  CHAOS_SEED=<seed> dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --filter "Category=ChaosExplore"
+  ```
+
+- **`ChaosNetwork`** puts Toxiproxy (`ghcr.io/shopify/toxiproxy`) between the app and Postgres, both
+  as Testcontainers, and adds latency, an outage or connection resets at the socket. It needs Docker:
+
+  ```bash
+  CHAOS_NETWORK=1 dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --filter "Category=ChaosNetwork"
+  ```
 
 📊 Coverage helpers live in `scripts/` (`coverage.sh`, `coverage-html.sh`, `diff-coverage.sh`).

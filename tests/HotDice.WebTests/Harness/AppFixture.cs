@@ -37,7 +37,7 @@ public class AppFixture : IAsyncLifetime
   // scripted IGameIdGenerator to drive the collision-retry path).
   protected virtual void ConfigureTestServices(IServiceCollection services) { }
 
-  public async Task InitializeAsync()
+  public virtual async Task InitializeAsync()
   {
     ConnectionString = await ResolvePostgresAsync();
     Host = await HotDiceTestHost.StartAsync(ConnectionString, MartenSchema, services =>
@@ -49,7 +49,7 @@ public class AppFixture : IAsyncLifetime
 
   // CI runs without Docker-in-the-hook, so spin a throwaway Postgres Testcontainer; a developer (or a
   // session with the Postgres SessionStart hook) points FARKLE_TEST_PG at an existing instance.
-  private async Task<string> ResolvePostgresAsync()
+  protected virtual async Task<string> ResolvePostgresAsync()
   {
     var local = Environment.GetEnvironmentVariable("FARKLE_TEST_PG");
     if (!string.IsNullOrWhiteSpace(local)) return local;
@@ -77,7 +77,7 @@ public class AppFixture : IAsyncLifetime
   public Task ResetAsync() =>
     Host.Services.GetRequiredService<IDocumentStore>().Advanced.ResetAllData(CancellationToken.None);
 
-  public async Task DisposeAsync()
+  public virtual async Task DisposeAsync()
   {
     await HotDiceTestHost.StopTolerantlyAsync(Host);
     if (_postgres is not null) await _postgres.DisposeAsync();

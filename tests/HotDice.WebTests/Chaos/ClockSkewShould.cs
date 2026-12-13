@@ -34,7 +34,9 @@ public class ClockSkewShould(ClockSkewAppFixture fixture) : IntegrationTest(fixt
     await TrackAsync(() => RollAsync(gameId, player1));
     await player.WaitForBroadcastAsync("DiceRolled");
 
-    var received = player.Telemetry.Named("Realtime.BroadcastReceived").Single();
+    // Only the roll's: the begin's GameBegan is sent after BeginAsync returns, so it can still reach
+    // the freshly connected client (it did on CI), measured with the clocks before they moved.
+    var received = player.Telemetry.Named("Realtime.BroadcastReceived").Single(e => e["messageType"] == "DiceRolled");
     received["clockOffsetMs"].Should().Be((-clientHoursFromServer * 3_600_000L).ToString(CultureInfo.InvariantCulture));
     received["clockRttMs"].Should().Be("0", "frozen clocks: the sync round trip takes no client time");
     received["transitMs"].Should().Be("25");
