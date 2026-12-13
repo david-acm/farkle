@@ -18,7 +18,7 @@ resharper_csharp_blank_lines_around_invocable = 0
 resharper_csharp_indent_size = 2
 resharper_csharp_insert_final_newline = true
 resharper_csharp_int_align_comments = true
-resharper_csharp_max_line_length = 6279
+resharper_csharp_max_line_length = 120
 resharper_csharp_remove_blank_lines_near_braces_in_code = false
 resharper_csharp_remove_blank_lines_near_braces_in_declarations = false
 resharper_csharp_space_around_alias_eq = false
@@ -297,3 +297,74 @@ tab_width = 4
 indent_style = space
 indent_size = 2
 tab_width = 2
+
+###############################
+# StyleCop.Analyzers (#30)    #
+###############################
+# Every StyleCop rule is on at its default (warning → error under TreatWarningsAsErrors) except the
+# ones below, which fight this repo's established conventions. Each says why in one line.
+[*.cs]
+max_line_length = 120
+# SA0001: XML documentation is not required, so the doc-comment analysis it asks for stays off.
+dotnet_diagnostic.SA0001.severity = none
+# SA1101: the repo never prefixes members with `this.` (dotnet_style_qualification_* = false).
+dotnet_diagnostic.SA1101.severity = none
+# SA1107: aligned one-line members (`{ IsSelected = true; return this; }`) are a deliberate idiom.
+dotnet_diagnostic.SA1107.severity = none
+# SA1116/SA1117/SA1118: argument wrapping follows the ReSharper layout, not one-parameter-per-line.
+dotnet_diagnostic.SA1116.severity = none
+dotnet_diagnostic.SA1117.severity = none
+dotnet_diagnostic.SA1118.severity = none
+# SA1122: `""` is idiomatic modern C#; `string.Empty` adds nothing.
+dotnet_diagnostic.SA1122.severity = none
+# SA1127/SA1128: short `where` constraints and `: base(...)` initializers stay on the declaration line.
+dotnet_diagnostic.SA1127.severity = none
+dotnet_diagnostic.SA1128.severity = none
+# SA1134: attributes may share a line with short members (resharper_place_*_attribute_on_same_line).
+dotnet_diagnostic.SA1134.severity = none
+# SA1143: aligned multi-line conditional expressions are the repo's layout (resharper_int_align_*).
+dotnet_diagnostic.SA1143.severity = none
+# SA1200: usings go outside the file-scoped namespace (csharp_style_namespace_declarations = file_scoped).
+dotnet_diagnostic.SA1200.severity = none
+# SA1201-SA1204/SA1214: members are ordered by reading flow (slice/decider first), not by kind or access.
+dotnet_diagnostic.SA1201.severity = none
+dotnet_diagnostic.SA1202.severity = none
+dotnet_diagnostic.SA1203.severity = none
+dotnet_diagnostic.SA1204.severity = none
+dotnet_diagnostic.SA1214.severity = none
+# SA1208-SA1210/SA1216: using order is left to the IDE (dotnet_sort_system_directives_first); not gated.
+dotnet_diagnostic.SA1208.severity = none
+dotnet_diagnostic.SA1209.severity = none
+dotnet_diagnostic.SA1210.severity = none
+dotnet_diagnostic.SA1216.severity = none
+# SA1309: private fields are `_camelCase` across the codebase.
+dotnet_diagnostic.SA1309.severity = none
+# SA1315: framework overrides keep short names (`ct`, BlazorState's `action`) rather than the base's.
+dotnet_diagnostic.SA1315.severity = none
+# SA1316: tuple element names follow the local (camelCase) naming used in tests and deconstructions.
+dotnet_diagnostic.SA1316.severity = none
+# SA1401: nested state holders and test fixtures expose fields on purpose (e.g. for Interlocked).
+dotnet_diagnostic.SA1401.severity = none
+# SA1402/SA1649: related small types share a file (GameEvents.cs, GameNotifications.cs, Contracts/).
+dotnet_diagnostic.SA1402.severity = none
+dotnet_diagnostic.SA1649.severity = none
+# SA1413: no trailing commas in multi-line initializers.
+dotnet_diagnostic.SA1413.severity = none
+# SA1414: Wolverine endpoints return positional tuples `(Results<…>, Events, Notification?)` by convention.
+dotnet_diagnostic.SA1414.severity = none
+# SA1501-SA1503: single-line guard statements without braces are allowed (csharp_prefer_braces = silent);
+# SA1519/SA1520 still require braces when a child statement spans several lines.
+dotnet_diagnostic.SA1501.severity = none
+dotnet_diagnostic.SA1502.severity = none
+dotnet_diagnostic.SA1503.severity = none
+# SA1025: multiple spaces are used to align assignments and comments (resharper_int_align_*).
+dotnet_diagnostic.SA1025.severity = none
+# SA1515/SA1516: blank lines around comments and members follow the ReSharper layout (blank_lines_around_invocable = 0).
+dotnet_diagnostic.SA1515.severity = none
+dotnet_diagnostic.SA1516.severity = none
+# SA1600-SA1651: documentation rules — XML docs are written where they help, not required everywhere.
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
+
+# Generated code is never analysed: regenerating it must not produce analyzer churn.
+[{src/WebApp/Internal/Generated/**.cs,src/HotDice.ApiClient/**.cs,**/*.g.cs}]
+generated_code = true
