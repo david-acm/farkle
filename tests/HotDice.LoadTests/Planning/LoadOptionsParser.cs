@@ -11,7 +11,7 @@ public static partial class LoadOptionsParser
 {
     private static readonly string[] Keys =
     [
-        "target", "scenario", "games", "players", "duration", "think", "turns", "ramp-step", "max-games",
+        "target", "scenario", "games", "players", "duration", "think", "turns", "warm-up", "ramp-step", "max-games",
         "spike-factor", "writers", "readers", "allow-production", "production-hosts", "report-dir", "run-id",
     ];
 
@@ -41,6 +41,12 @@ public static partial class LoadOptionsParser
         var duration    = Get("duration") is { } d ? ParseDuration(d, "duration", errors) : DefaultDuration(scenario);
         var think       = ParseThink(Get("think"), errors);
         var turns       = PositiveInt(Get("turns"), "turns", 3, errors);
+        var warmUp      = Get("warm-up") switch
+        {
+            null => DefaultWarmUp(scenario),
+            "0"  => TimeSpan.Zero,
+            var w => ParseDuration(w, "warm-up", errors),
+        };
         var rampStep    = PositiveInt(Get("ramp-step"), "ramp-step", 2, errors);
         var maxGames    = PositiveInt(Get("max-games"), "max-games", 50, errors);
         var spikeFactor = PositiveInt(Get("spike-factor"), "spike-factor", 10, errors);
@@ -57,7 +63,7 @@ public static partial class LoadOptionsParser
         if (errors.Count > 0 || target is null) return new ParseResult(null, errors);
 
         return new ParseResult(new LoadOptions(
-            target, scenario, games, players, duration, think, turns, TimeSpan.Zero, rampStep, maxGames, spikeFactor,
+            target, scenario, games, players, duration, think, turns, warmUp, rampStep, maxGames, spikeFactor,
             writers, readers, allowProd, prodHosts, reportDir, runId), errors);
     }
 
@@ -122,6 +128,11 @@ public static partial class LoadOptionsParser
         LoadScenario.S4                    => TimeSpan.FromHours(2),
         _                                  => TimeSpan.FromMinutes(2), // S2/S3: the hold; S5: the hammering
     };
+
+    // NBomber's warm-up replays the first load phase unmeasured: right for a steady load, wrong for
+    // S2 (it would pre-load the ramp) and S3 (it would pre-spike).
+    private static TimeSpan DefaultWarmUp(LoadScenario scenario) =>
+        scenario is LoadScenario.S2 or LoadScenario.S3 ? TimeSpan.Zero : TimeSpan.FromSeconds(30);
 
     private static int PositiveInt(string? text, string key, int fallback, List<string> errors)
     {
