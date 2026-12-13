@@ -77,7 +77,7 @@ controls, then capabilities, then content descriptors with a frequency.
 | **Contests** (players "compete with one another for rankings, rewards, or the achievement of personal goals") | ⚠️ Owner to decide — proposed **Infrequent/Mild** | Players do compete for the win within a game, but there are no rankings, leaderboards or rewards. "None" is defensible; "Infrequent" is the cautious reading. **Both produce 4+** |
 | Loot boxes | **None** | |
 | Profanity, horror, alcohol/tobacco/drugs, medical, sexual content, violence, weapons | **None** | |
-| Made for Kids | **No** — consistent with the proposed audience; revisit if the owner's `<OWNER_DECISION_AUDIENCE>` includes under-13s | Selecting it is hard to undo and brings the Kids Category rules |
+| Made for Kids | **No** — the owner decided HotDice is a general-audience game not directed at children under 13 (#341); revisit only if that changes | Selecting it is hard to undo and brings the Kids Category rules |
 
 Expected result: **4+**.
 
