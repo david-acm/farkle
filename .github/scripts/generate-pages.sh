@@ -356,7 +356,7 @@ else
     else
       mapfile -t FRAMES < <(printf '%s' "$SHOTS_JSON" | grep -o '"[^"]*"' | sed 's/^"//; s/"$//' | sort)
       # Group frames by viewport (the trailing -{viewport} suffix), each in step order.
-      for vp in mobile medium large; do
+      for vp in mobile medium large short; do
         section=""
         for f in "${FRAMES[@]}"; do
           fvp="${f##*-}"; fvp="${fvp%.png}"
