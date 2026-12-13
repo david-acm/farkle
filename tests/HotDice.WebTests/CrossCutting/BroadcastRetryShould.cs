@@ -25,11 +25,11 @@ public class BroadcastRetryShould(AppFixture fixture) : IntegrationTest(fixture)
     var (gameId, player1, player2) = await StartTwoPlayerGameAsync();
     await TrackAsync(() => RollAsync(gameId, player1));
     await using var waiting = await ListenAsync(gameId);
-    Fixture.Broadcasts.Fail(gameId, "TurnChanged", times: 1);
+    Fixture.PushFaults.Fail(gameId, "TurnChanged", times: 1);
 
     var tracked = await PassTrackedAsync(gameId, player1);
 
-    Fixture.Broadcasts.FailuresFor(gameId, "TurnChanged").Should().Be(1, "the fault fired");
+    Fixture.PushFaults.FailuresFor(gameId, "TurnChanged").Should().Be(1, "the fault fired");
     tracked.MovedToErrorQueue.MessagesOf<GameNotifications.TurnChanged>().Should().BeEmpty("the push is retried, not dead-lettered");
     (await waiting.TurnChanged.Task.WaitAsync(Patience)).CurrentPlayerId.Should().Be(player2);
     waiting.TurnChangedCount.Should().Be(1);
@@ -41,7 +41,7 @@ public class BroadcastRetryShould(AppFixture fixture) : IntegrationTest(fixture)
     var (gameId, player1, _) = await StartTwoPlayerGameAsync();
     await TrackAsync(() => RollAsync(gameId, player1));
     var before = Fixture.Telemetry.ForGame(gameId).Count;
-    Fixture.Broadcasts.Fail(gameId, "TurnChanged", times: 2);
+    Fixture.PushFaults.Fail(gameId, "TurnChanged", times: 2);
 
     await PassTrackedAsync(gameId, player1);
 
@@ -56,7 +56,7 @@ public class BroadcastRetryShould(AppFixture fixture) : IntegrationTest(fixture)
   {
     var (gameId, player1, _) = await StartTwoPlayerGameAsync();
     await TrackAsync(() => RollAsync(gameId, player1));
-    Fixture.Broadcasts.Fail(gameId, "TurnChanged", times: int.MaxValue);
+    Fixture.PushFaults.Fail(gameId, "TurnChanged", times: int.MaxValue);
 
     var tracked = await PassTrackedAsync(gameId, player1);
 

@@ -26,7 +26,7 @@ public class AppFixture : IAsyncLifetime
   public TelemetryCapture Telemetry { get; } = new();
 
   // #437 — injected SignalR push failures, keyed by game (see BroadcastFaults).
-  public BroadcastFaults Broadcasts { get; } = new();
+  public BroadcastFaults PushFaults { get; } = new();
 
   // #437 — what the broadcast path logged (a dead-lettered notification is reported here).
   public LogCapture<HotDice.Application.GameNotifier> BroadcastLog { get; } = new();
@@ -49,7 +49,7 @@ public class AppFixture : IAsyncLifetime
     Host = await HotDiceTestHost.StartAsync(ConnectionString, MartenSchema, services =>
     {
       services.AddSingleton<Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameTelemetryMarker>>(Telemetry);
-      BroadcastFaults.Decorate(services, Broadcasts);
+      BroadcastFaults.Decorate(services, PushFaults);
       services.AddSingleton<Microsoft.Extensions.Logging.ILogger<HotDice.Application.GameNotifier>>(BroadcastLog);
       ConfigureTestServices(services);
     });

@@ -6,6 +6,7 @@ using FluentAssertions;
 using HotDice.WebTests.Harness;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 using Wolverine.Runtime;
 
 namespace HotDice.WebTests.CrossCutting;
@@ -63,8 +64,27 @@ public class NotificationDurabilityShould(AppFixture fixture)
     }
   }
 
+  // Short durability timings so the new host recovers the first host's envelopes within seconds rather
+  // than after Wolverine's production defaults (tens of seconds, a minute or more after a crash).
   private Task<IAlbaHost> StartAsync(BroadcastFaults faults) =>
-    HotDiceTestHost.StartAsync(fixture.ConnectionString, Schema, services => BroadcastFaults.Decorate(services, faults));
+    HotDiceTestHost.StartAsync(fixture.ConnectionString, Schema, services =>
+    {
+      BroadcastFaults.Decorate(services, faults);
+      services.ConfigureWolverine(o =>
+      {
+        var quick = TimeSpan.FromMilliseconds(250);
+        o.Durability.FirstHealthCheckExecution = TimeSpan.Zero;
+        o.Durability.HealthCheckPollingTime = quick;
+        o.Durability.CheckAssignmentPeriod = quick;
+        o.Durability.ScheduledJobFirstExecution = TimeSpan.Zero;
+        o.Durability.ScheduledJobPollingTime = quick;
+        o.Durability.FirstNodeReassignmentExecution = TimeSpan.Zero;
+        o.Durability.NodeReassignmentPollingTime = quick;
+        // A stop does not always release the node's claim on its inbox (the row stays owned, as after a
+        // crash); the next host then recovers it once it judges that node stale.
+        o.Durability.StaleNodeTimeout = TimeSpan.FromSeconds(2);
+      });
+    });
 
   // A previous run's streams and envelopes would otherwise leak into this one.
   private static async Task ClearAsync(IAlbaHost host)

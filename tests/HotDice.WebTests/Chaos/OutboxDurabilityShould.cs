@@ -14,20 +14,19 @@ namespace HotDice.WebTests.Chaos;
 /// the post-commit notifications are actually routed in the running host.
 /// </summary>
 /// <remarks>
-/// FINDING (filed as #438): the issue assumed durable outbox recovery. It does not apply: every notification goes to a
-/// <see cref="EndpointMode.BufferedInMemory"/> local queue, which the Marten outbox releases from memory
-/// after the commit and never stores. A process that dies between the commit and the push loses that
-/// broadcast, and the telemetry re-read that shares its chain. Clients heal only by a restore: the
-/// restart drops their socket, and the lifecycle refreshes after the automatic reconnect (#412, #419).
-/// A client of another revision that stays connected (F10) is not healed until its next resync. If
-/// that changes (durable local queues), this test fails and should be rewritten as a restart experiment.
+/// FINDING (filed as #438, fixed there): every notification used to go to a
+/// <see cref="EndpointMode.BufferedInMemory"/> local queue, which the Marten outbox released from memory
+/// after the commit and never stored, so a process that stopped between the commit and the push lost the
+/// broadcast. The notification queues are now <see cref="EndpointMode.Durable"/>: the envelope is stored
+/// in the command's transaction. This checks the routing; the restart experiment itself (a committed,
+/// unpushed TurnChanged delivered by the next host) is <c>CrossCutting.NotificationDurabilityShould</c>.
 /// </remarks>
 [Collection(ChaosCollection.Name)]
 [Trait("Category", "Chaos")]
 public class OutboxDurabilityShould(ChaosAppFixture fixture) : ChaosExperiment(fixture)
 {
   [Fact]
-  public void RouteEveryNotificationToAnInMemoryLocalQueueThatARestartDoesNotRecover()
+  public void RouteEveryNotificationToADurableLocalQueueThatARestartRecovers()
   {
     foreach (var notification in AllNotifications())
     {
@@ -35,7 +34,7 @@ public class OutboxDurabilityShould(ChaosAppFixture fixture) : ChaosExperiment(f
       routes.Should().ContainSingle($"{notification.GetType().Name} has one route")
         .Which.Destination!.Scheme.Should().Be("local");
       var endpoint = Runtime.Options.Transports.AllEndpoints().Single(e => e.Uri == routes[0].Destination);
-      endpoint.Mode.Should().Be(EndpointMode.BufferedInMemory, $"{notification.GetType().Name} is not stored before it is handled");
+      endpoint.Mode.Should().Be(EndpointMode.Durable, $"{notification.GetType().Name} is stored before it is handled");
     }
   }
 
