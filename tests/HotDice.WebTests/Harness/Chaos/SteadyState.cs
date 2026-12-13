@@ -55,10 +55,11 @@ public static class SteadyState
     var server = SharedView.Of(await readServer());
     while (true)
     {
+      // Signals first, then the check: a change landing in between still wakes this wait.
+      var anyChange = Task.WhenAny(players.Select(p => p.NextChangeAsync(window.Token)).ToList());
       var diverged = players.Where(p => p.View != server).ToList();
       if (diverged.Count == 0) return;
 
-      var anyChange = Task.WhenAny(players.Select(p => p.NextChangeAsync(window.Token)));
       try
       {
         await (await anyChange);

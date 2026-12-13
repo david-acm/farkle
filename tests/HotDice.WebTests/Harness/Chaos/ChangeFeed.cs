@@ -30,10 +30,14 @@ public sealed class ChangeFeed
   /// <summary>Completes once <paramref name="count"/> broadcasts of the message have been applied.</summary>
   public async Task WaitForAsync(string message, int count, CancellationToken ct)
   {
-    while (Applied(message) < count)
+    while (true)
     {
+      // Take the signal BEFORE checking: a change recorded after the check completes this signal (it
+      // is the one Record swaps out), so the wait cannot miss it.
+      var next = Volatile.Read(ref _changed).Task;
+      if (Applied(message) >= count) return;
       BetweenCheckAndWait?.Invoke();
-      await NextChangeAsync(ct);
+      await next.WaitAsync(ct);
     }
   }
 
