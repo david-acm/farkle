@@ -61,6 +61,15 @@ public sealed record UITestConfig
     public static bool IsConfigured =>
         TryParsePlatform(Environment.GetEnvironmentVariable("UITEST_PLATFORM"), out _);
 
+    /// <summary>
+    /// Which device test the run drives (UITEST_SCENARIO): <c>happy-path</c> (the default) or
+    /// <c>webview-update</c> (#416 — a device below the supported System WebView).
+    /// </summary>
+    public static string ScenarioFromEnvironment() =>
+        Environment.GetEnvironmentVariable("UITEST_SCENARIO") is { Length: > 0 } s
+            ? s.Trim().ToLowerInvariant()
+            : "happy-path";
+
     /// <summary>Reads the environment into a config. Only call when <see cref="IsConfigured"/>.</summary>
     public static UITestConfig FromEnvironment()
     {

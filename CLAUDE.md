@@ -37,6 +37,12 @@ The codebase prioritizes architectural patterns and test-driven development:
 > The data-safety / rating / privacy answers are **legal declarations**: drafts live in the runbooks,
 > only the owner submits them, and a change to what the app sends off-device must update the data
 > inventory in [`docs/privacy-policy-and-support.md`](docs/privacy-policy-and-support.md) first.
+> **Minimum Android System WebView: Chromium 113 (#416)** — one constant,
+> `WebViewSupport.MinimumChromiumMajor` (`src/HotDice.Client/Platform/`). The Android head checks the
+> WebView user agent natively before it builds the BlazorWebView page and, below the floor, shows a native
+> "Please update Android System WebView" page instead (Blazor never starts). The web site and iOS never
+> run the check; min Android stays API 24. The nightly's API 31 cell (Chromium 91) asserts that page
+> (`UITEST_SCENARIO=webview-update`); details in [`docs/mobile-device-testing.md`](docs/mobile-device-testing.md).
 > **The shell is deliberately not in `HotDice.sln`** (a solution-wide build on a runner without the MAUI
 > workloads would fail); it has its own `CI - Mobile Shell` workflow.
 
