@@ -107,6 +107,8 @@ tests/
 ├── HotDice.SpaTests/               # bUnit component + BlazorState handler tests
 ├── HotDice.Client.Tests/           # Client core (lifecycle, API-client factory) — fakes only
 ├── HotDice.DeviceTests/            # Appium device happy path (not in HotDice.sln)
+├── HotDice.LoadTests/              # NBomber load/stress runner, S1–S6 (#423) — a console app, not run by `dotnet test`
+├── HotDice.LoadTests.Tests/        # Unit tests for the load runner's guard, options, plans and measurements
 ├── Blazor.Dice.Tests/             # Dice component rendering tests
 └── HotDice.ArchitectureTests/      # ArchUnitNET guardrails (decider purity, slices inward-only)
 ```
@@ -339,6 +341,7 @@ dotnet test tests/HotDice.Tests/HotDice.Tests.csproj --filter "FullyQualifiedNam
 - E2E (Playwright): `dotnet test tests/HotDice.E2eTests/HotDice.E2eTests.csproj --filter "FullyQualifiedName~GameHappyPath"`
 - Client core, the **fast mobile tier** (device-free, < 1 s): `dotnet test tests/HotDice.Client.Tests/HotDice.Client.Tests.csproj`
 - Device, the **slow mobile tier** (needs a booted emulator/simulator; deliberately **not** in `HotDice.sln`, so `dotnet test HotDice.sln` never reaches it — no filter needed): `UITEST_PLATFORM=android bash tests/scripts/device-happy-path.sh`
+- Load and stress (#423), a console runner kept out of `dotnet test`: `dotnet run --project tests/HotDice.LoadTests -c Release -- --target http://localhost:5157 --scenario s1` against an app started with `Dice__Scripted=true`. Its pure parts are tested in `tests/HotDice.LoadTests.Tests`. Scenarios, the **proposed** SLOs and the manual `Ops - Load Test` workflow (`load-test.yml`, never on a PR; fails closed: only loopback or a `LOAD_ALLOWED_HOSTS` host, and the live app only with `allow_production`): [`docs/load-testing.md`](docs/load-testing.md).
 - Just what your uncommitted change can affect: `.claude/hooks/test-on-edit.sh --affected` lists those fast projects (the Stop hook below runs them).
 
 **Run it locally against a local backend:** `tests/scripts/run-local.sh web|android|ios` boots Postgres and the WebApp, then for a mobile target deploys the shell to one pinned emulator/simulator with the backend URL baked in. Runbook: [`docs/mobile-local-loop.md`](docs/mobile-local-loop.md).

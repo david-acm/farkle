@@ -184,10 +184,13 @@ grep -q -- '-p:NuGetAudit=false' "$WORK/calls"; check "arg reaches dotnet test" 
 
 echo "Test 20: the real repo's graph maps a client-core change to its fast consumers only"
 got="$(cd "$REPO_ROOT" && bash "$HOOK" --affected src/HotDice.Client/Foo.cs | xargs -n1 basename | sort | paste -sd' ' -)"
-[ "$got" = "HotDice.ArchitectureTests.csproj HotDice.Client.Tests.csproj HotDice.SpaTests.csproj" ]
-check "Client → Client.Tests, SpaTests, ArchitectureTests (got: $got)" "$?"
+[ "$got" = "HotDice.ArchitectureTests.csproj HotDice.Client.Tests.csproj HotDice.LoadTests.Tests.csproj HotDice.SpaTests.csproj" ]
+check "Client → Client.Tests, SpaTests, ArchitectureTests, LoadTests.Tests (got: $got)" "$?"
 got="$(cd "$REPO_ROOT" && bash "$HOOK" --affected src/HotDice.Shell/MauiProgram.cs tests/HotDice.DeviceTests/X.cs tests/HotDice.WebTests/X.cs)"
 [ -z "$got" ]; check "Shell/DeviceTests/WebTests changes run nothing" "$?"
+got="$(cd "$REPO_ROOT" && bash "$HOOK" --affected tests/HotDice.LoadTests/Program.cs | xargs -n1 basename | sort | paste -sd' ' -)"
+[ "$got" = "HotDice.LoadTests.Tests.csproj" ]
+check "the load runner (a console app, #423) is never run as tests, only its unit tests (got: $got)" "$?"
 
 echo "Test 22: the deadline spans ALL projects, not each one, and kills what it started"
 new_repo; echo '// edit' >> "$R/src/A/X.cs"   # → A.Tests then B.Tests, 2 s each

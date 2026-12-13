@@ -95,6 +95,15 @@ jobs:
           --logger "trx;LogFileName=client-results.trx"
           --results-directory test-results
 
+      # The load runner's pure parts (#423): production guard, options, plans, percentiles, transit,
+      # consistency, summary. The runner itself is a console app that only load-test.yml runs.
+      - name: Load runner unit tests
+        run: >
+          dotnet test tests/HotDice.LoadTests.Tests/HotDice.LoadTests.Tests.csproj
+          --no-build
+          --logger "trx;LogFileName=load-runner-results.trx"
+          --results-directory test-results
+
       # New-code coverage gate: every line this PR adds or changes, in a file the suites above
       # actually cover, must be tested. Files absent from every report (the MAUI shell, generated
       # code) are out of scope by construction — the gate never blocks what it could not measure.
