@@ -35,6 +35,8 @@ public class GameStoryboardShould(StoryboardFixture fixture)
         ["mobile", 390, 844],   // common phone portrait
         ["medium", 1280, 800],  // medium desktop / laptop
         ["large", 1920, 1080],  // large desktop
+        ["short", 320, 568],    // #432 — a short phone (the Android API 36 shell's CSS viewport)
+        ["small", 360, 568],    // #432 — the nightly low-end cell (Android small_phone profile)
     ];
 
     [Theory]

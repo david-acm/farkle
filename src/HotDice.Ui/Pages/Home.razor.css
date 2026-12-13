@@ -1,0 +1,23 @@
+/* #432 — on a very short phone viewport (320×568 CSS px, the Android API 36 shell) the two
+   landing cards were 682px tall: the pixel-font titles wrap to two and three lines. Shrink the
+   titles and the spacing there only; taller viewports never match, so they keep their layout. */
+@media (max-height: 600px) {
+    .home ::deep .mud-container {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    .home ::deep .mud-grid-item {
+        padding-top: 8px !important;
+        padding-bottom: 8px !important;
+    }
+
+    .home ::deep .mb-3 {
+        margin-bottom: 4px !important;
+    }
+
+    .home ::deep .mud-typography-h5 {
+        font-size: 1rem;
+        line-height: 1.3;
+    }
+}
