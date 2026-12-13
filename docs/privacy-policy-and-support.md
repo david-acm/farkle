@@ -102,7 +102,7 @@ account-deletion requirements into force.
    mobile at once.
 2. **A contact address.** The draft uses the placeholder `<SUPPORT_EMAIL>`. It must be an address the
    owner reads; it will be public. (Google also shows the developer account email on the listing.)
-3. **The publisher's legal name** (`<PUBLISHER_NAME>` in the draft, `<LEGAL_NAME>` in
+3. **The publisher's legal name** (the draft now names the operator, david-acm; `<LEGAL_NAME>` in
    `assets/appstore/en-US/copyright.txt`).
 4. **The backend must stay up.** `infra/OPERATIONS.md` describes a scheduled provision/teardown of the
    workload resource group, and a teardown deletes the database. Separately, `hotdice.davidacm.dev`
@@ -116,8 +116,21 @@ account-deletion requirements into force.
 
 ## Two decisions only the owner can make
 
-The policy draft leaves these as placeholders on purpose. Each has legal weight; neither is a fact
-that can be read from the code.
+Each has legal weight; neither is a fact that can be read from the code. **Both are now decided**
+(#341): audience **A** and retention **A**, with diagnostics kept 90 days. The options are kept below
+for the record and in case either decision is revisited — a change to either must change the page,
+the store forms and (for diagnostics) the infrastructure together.
+
+| Decision | Owner's answer | Where it is applied |
+|---|---|---|
+| Audience | **A. A general-audience game, not directed at children under 13** | `OwnerDetails.AudienceStatement`; Play target age groups 13+ (`play-content-rating.md`); Apple "Made for Kids" **No** (`app-store-privacy-and-age-rating.md`) |
+| Game data and feedback retention | **A. Kept for as long as the service runs; nothing deletes them automatically today** (deletion by request) | `OwnerDetails.GameDataRetention`; `play-data-safety.md` point 4 |
+| Telemetry and log retention | **90 days** | `OwnerDetails.TelemetryRetention`; `dataRetention: 90` on the Log Analytics workspace and `retentionInDays: 90` on Application Insights in `infra/modules/workload.bicep` |
+| Operator | **david-acm** | `OwnerDetails.OperatorName`; `assets/legal/privacy-policy.md` |
+| Hosting region | **Azure East US 2** (what is deployed: the `rg-hotdice-eus2-*` groups and the `*.eastus2.azurecontainerapps.io` host — see `infra/OPERATIONS.md`) | `OwnerDetails.HostingRegion` |
+
+Still open (placeholders on the page and in the draft): the contact email, the governing
+jurisdiction and the effective date.
 
 **`<OWNER_DECISION_AUDIENCE>` — who the game is for.**
 
@@ -135,20 +148,21 @@ that can be read from the code.
 | B. A stated maximum (for example 12 months) | "deleted after N months" | Needs a deletion job that does not exist — a code change. On Google's form, automatic deletion within 90 days would also satisfy the deletion question by itself |
 | C. Deleted when the game ends or shortly after | "deleted within N days of the game finishing" | Also needs code; the most privacy-protective |
 
-Diagnostics retention is whatever the Log Analytics workspace is set to (`infra/modules/workload.bicep`
-sets no explicit value, so the platform default applies) — state the real number once checked in the
-Azure portal.
+Diagnostics retention is set explicitly to **90 days** on both the Log Analytics workspace and the
+Application Insights component in `infra/modules/workload.bicep` (before #341 nothing was set, so the
+AVM modules' default of 365 days applied). It takes effect on the next `CD - Infra Deploy` run, which
+the owner approves; until then the deployed resources keep their old setting — check it in the Azure
+portal after that deploy. Change the page and the template together.
 
 Both decisions are rows in the owner sign-off record in [`store-readiness.md`](store-readiness.md).
-The published privacy page keeps the same two as placeholders
-(`src/HotDice.Ui/Pages/Legal/OwnerDetails.cs` on branch `feature/341-privacy-support-pages`), so the
-page and this draft are filled in together.
+The published privacy page takes its answers from `src/HotDice.Ui/Pages/Legal/OwnerDetails.cs`, so
+the page and this draft are filled in together.
 
 ## Steps
 
-1. Owner: make the two decisions above, then read `assets/legal/privacy-policy.md` against the
-   inventory. Fill in `<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`,
-   `<OWNER_DECISION_AUDIENCE>` and `<OWNER_DECISION_RETENTION>`. Change anything that is not true.
+1. Owner: ~~make the two decisions above~~ (done, #341), then read `assets/legal/privacy-policy.md`
+   against the inventory. Fill in `<SUPPORT_EMAIL>` and `<EFFECTIVE_DATE>` (and in `OwnerDetails.cs`
+   the contact email, jurisdiction and effective date). Change anything that is not true.
 2. Developer: add `/privacy` and `/support` pages to `src/HotDice.Ui/Pages/` rendering that text
    (support page: the contact address, a link to the GitHub issue tracker, and the deletion-request
    instructions), link both from the About page, and capture storyboard evidence as for any UI change.
