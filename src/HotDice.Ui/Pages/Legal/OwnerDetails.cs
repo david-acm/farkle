@@ -11,7 +11,7 @@ namespace HotDice.Ui.Pages.Legal;
 public static class OwnerDetails
 {
   /// <summary>The person or legal entity that operates HotDice and is responsible for the data.</summary>
-  public static readonly string? OperatorName = null;
+  public static readonly string? OperatorName = "david-acm";
 
   /// <summary>The address players write to for support and privacy requests.</summary>
   public static readonly string? ContactEmail = null;
@@ -20,16 +20,20 @@ public static class OwnerDetails
   public static readonly string? Jurisdiction = null;
 
   /// <summary>The Azure region the database and telemetry are hosted in.</summary>
-  public static readonly string? HostingRegion = null;
+  public static readonly string? HostingRegion = "Azure East US 2, in the United States";
 
   /// <summary>How long game records, player names and feedback are kept.</summary>
-  public static readonly string? GameDataRetention = null;
+  public static readonly string? GameDataRetention =
+    "kept for as long as HotDice runs; nothing deletes them automatically today, but you can ask us to delete them (see below)";
 
   /// <summary>How long Application Insights telemetry and server logs are kept.</summary>
-  public static readonly string? TelemetryRetention = null;
+  public static readonly string? TelemetryRetention = "90 days, then deleted automatically";
 
   /// <summary>Who the app is intended for — in particular whether children are an intended audience.</summary>
-  public static readonly string? AudienceStatement = null;
+  public static readonly string? AudienceStatement =
+    "HotDice is a general-audience game. It is not directed at children under 13, and we do not knowingly "
+    + "collect personal information from them. If you think a child under 13 has given us information, "
+    + "contact us and we will delete it.";
 
   /// <summary>The date this version of the policy takes effect.</summary>
   public static readonly string? EffectiveDate = null;

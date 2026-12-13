@@ -2,8 +2,7 @@
 
 > **DRAFT — not yet published and not yet reviewed by the owner.** This is the versioned source for
 > the page both stores link to. Publishing steps, the values still to fill in
-> (`<PUBLISHER_NAME>`, `<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`, `<OWNER_DECISION_AUDIENCE>`,
-> `<OWNER_DECISION_RETENTION>`) and the facts each statement rests on are in
+> (`<SUPPORT_EMAIL>`, `<EFFECTIVE_DATE>`) and the facts each statement rests on are in
 > [`docs/privacy-policy-and-support.md`](../../docs/privacy-policy-and-support.md). Do not paste this
 > into a console or onto the site until its row in the owner sign-off record in
 > [`docs/store-readiness.md`](../../docs/store-readiness.md) is filled in.
@@ -11,7 +10,7 @@
 **Effective date:** `<EFFECTIVE_DATE>`
 
 HotDice is a free multiplayer dice game for iPhone, iPad, Android and the web, published by
-`<PUBLISHER_NAME>` ("we", "us"). This policy explains what information the game handles and why.
+david-acm ("we", "us"). This policy explains what information the game handles and why.
 
 ## The short version
 
@@ -72,19 +71,17 @@ information, health information, or advertising identifiers through the mobile a
   your dice and your scores.
 - **Anyone at all** can see a finished game's display names, scores and winner in the public game
   history, and can search it by name.
-- **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf.
+- **Microsoft Azure** hosts the game's server, database and diagnostics on our behalf, in its
+  East US 2 region in the United States.
 - **Google Fonts** serves fonts to the website (not the mobile app).
 
 We do not share information with advertisers or data brokers.
 
 ## How long we keep it
 
-`<OWNER_DECISION_RETENTION>`
-
-> **Owner decision — not yet made.** Replace the placeholder with the retention statement chosen from
-> the options in `docs/privacy-policy-and-support.md` ("Two decisions only the owner can make"). What
-> is true of the service today: nothing deletes game history or feedback automatically, and the
-> database may be reset, deleting everything, at any time.
+- **Games, display names and feedback** are kept for as long as HotDice runs. Nothing deletes them
+  automatically today; you can ask us to delete them (see below).
+- **Diagnostics and server logs** are kept for 90 days, then deleted automatically.
 
 ## Deleting your information
 
@@ -94,11 +91,9 @@ the display name you used, and we will delete the matching records.
 
 ## Children
 
-`<OWNER_DECISION_AUDIENCE>`
-
-> **Owner decision — not yet made.** Replace the placeholder with the audience statement chosen from
-> the options in `docs/privacy-policy-and-support.md`. The choice must match the target-audience
-> answer on Google Play and the age settings on the App Store.
+HotDice is a general-audience game. It is not directed at children under 13, and we do not knowingly
+collect personal information from them. If you think a child under 13 has given us information,
+contact us and we will delete it.
 
 ## Security
 
