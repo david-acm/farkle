@@ -74,7 +74,7 @@ echo "Test 5: a storyboard (screenshots) run writes a separate page"
 P3="$WORK/pages3"; mkdir -p "$P3"
 shots="$WORK/s1"; mkdir -p "$shots"
 for f in 01-landing 02-lobby 03-roll 04-drag 05-keep 06-pass; do
-  for vp in mobile medium large; do printf 'x' > "$shots/$f-$vp.png"; done
+  for vp in mobile medium large short; do printf 'x' > "$shots/$f-$vp.png"; done
 done
 PAGES_DIR="$P3" MODE=screenshots SCREENSHOTS_DIR="$shots" RUN_ID=2001 PR_NUMBER=7 \
   BRANCH=feature/s COMMIT_SHA=abcdef1234567 STATUS=success \
@@ -84,6 +84,7 @@ PAGES_DIR="$P3" MODE=screenshots SCREENSHOTS_DIR="$shots" RUN_ID=2001 PR_NUMBER=
 [ -f "$P3/runs/2001/screenshots/01-landing-mobile.png" ]; check "screenshot copied" $?
 grep -q '<img' "$P3/runs/2001/storyboard.html"; check "storyboard page embeds <img>" $?
 grep -q '>mobile<' "$P3/runs/2001/storyboard.html"; check "storyboard groups by viewport" $?
+grep -q '02-lobby-short.png' "$P3/runs/2001/storyboard.html"; check "storyboard shows the short-phone frames (#432)" $?
 grep -q '01-landing-mobile.png' "$P3/runs/2001/metadata.json"; check "metadata lists screenshots" $?
 grep -q 'storyboard.html' "$P3/index.html"; check "root table links to storyboard page" $?
 grep -q '📸' "$P3/index.html"; check "root table shows a Storyboard column entry" $?
