@@ -385,7 +385,17 @@ Identity migrations are applied automatically on startup (outside the `NSwag` en
 - **`TreatWarningsAsErrors = true`** (`Directory.Build.props`) — all warnings must be fixed
 - **Nullable reference types enabled**
 - **CodeQL** SAST runs in CI (`security-and-quality` query suite for C#); generated code is excluded via `.github/codeql/codeql-config.yml`
-- No StyleCop/Roslyn analyzer beyond compiler settings
+- **StyleCop.Analyzers** (#30) — pinned once in `Directory.Build.props` (`PrivateAssets=all`), so every
+  project gets it, the MAUI shell and `HotDice.DeviceTests` included. Rules are tuned in the `StyleCop.Analyzers`
+  section at the end of `.editorconfig`: each rule that fights an existing convention (`_camelCase` fields,
+  no `this.`, usings outside a file-scoped namespace, aligned columns, tuple-returning endpoints, several
+  types per file, no mandatory XML docs) is switched off with a one-line reason; everything else is on and,
+  with `TreatWarningsAsErrors`, fails the build. `stylecop.json` sets the 2-space indentation the code
+  fixes use. Generated code (`src/WebApp/Internal/Generated`, `src/HotDice.ApiClient`, `*.g.cs`) is marked
+  `generated_code = true` and never analysed. Fix violations with
+  `dotnet format HotDice.sln analyzers --diagnostics SAxxxx --severity warn`, but review its brace fixes
+  in 4-space-indented files (it re-indents them at 2). To turn a rule off, add it to that section with
+  its reason — don't sprinkle `#pragma` suppressions.
 
 ---
 
