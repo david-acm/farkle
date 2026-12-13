@@ -4,9 +4,11 @@ name: Ops - Load Test
 # Started by hand only. It never runs on a pull request and has no schedule yet: a weekly S1/S5 run
 # against the dev environment is a follow-up, once a baseline exists (docs/load-testing.md).
 #
-# Safety: the runner refuses a production host (a name ending in -prod, or one listed in the
-# LOAD_PRODUCTION_HOSTS repository variable) unless allow_production is true, and then this
-# workflow also waits for a reviewer on the `load-test-production` environment.
+# Safety (fail closed): the runner refuses every remote host that is not listed in the
+# LOAD_ALLOWED_HOSTS repository variable (name the environment built for the test there). The live
+# app's host, any host in LOAD_PRODUCTION_HOSTS and any host named *-prod are production: refused
+# even when allow-listed, unless allow_production is true, and then this workflow also waits for a
+# reviewer on the `load-test-production` environment.
 #
 # The target must run with Dice:Scripted=true, or virtual players cannot keep a scoring die.
 
@@ -49,7 +51,7 @@ on:
         default: "20"
         type: string
       allow_production:
-        description: "Allow a production target (needs a reviewer on load-test-production)"
+        description: "Allow production or an unlisted host (needs a reviewer on load-test-production)"
         required: false
         default: false
         type: boolean
@@ -89,6 +91,7 @@ jobs:
       WRITERS: ${{ inputs.writers }}
       ALLOW_PRODUCTION: ${{ inputs.allow_production }}
       LOAD_PRODUCTION_HOSTS: ${{ vars.LOAD_PRODUCTION_HOSTS }}
+      LOAD_ALLOWED_HOSTS: ${{ vars.LOAD_ALLOWED_HOSTS }}
       REPORT_DIR: ${{ github.workspace }}/load-report
     steps:
       - uses: actions/checkout@v7

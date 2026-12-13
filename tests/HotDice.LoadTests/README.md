@@ -47,7 +47,11 @@ The run prints a Markdown summary and writes the report folder (`load-report/` b
 | `load-games.txt` | The ids of every game the run created, for cleanup |
 
 Exit codes: `0` the run finished (the SLOs are reported, never enforced), `2` bad options, `3` the
-production guard refused the target, `4` `/health/ready` did not answer 2xx.
+guard refused the target, `4` `/health/ready` did not answer 2xx.
+
+The guard fails closed: `localhost` and loopback addresses are allowed; any other host must be
+named in `--allowed-hosts`; the live app is production and needs `--allow-production true`. See
+[`docs/load-testing.md`](../../docs/load-testing.md#safety-guard).
 
 ## Options
 
@@ -65,7 +69,8 @@ production guard refused the target, `4` `/health/ready` did not answer 2xx.
 | `--spike-factor` | `10` | S3: the spike is this many times `--games` |
 | `--writers` | `20` | S5: concurrent writers on the hot game |
 | `--readers` | `--games` | S6: concurrent history readers |
-| `--allow-production` (or `LOAD_ALLOW_PRODUCTION`) | `false` | Required to load a production host |
+| `--allowed-hosts` (or `LOAD_ALLOWED_HOSTS`) | none | Remote hosts allow-listed for load, comma-separated. Any other non-loopback host is refused |
+| `--allow-production` (or `LOAD_ALLOW_PRODUCTION`) | `false` | The only way to load production (the live app, a listed or `-prod` host) or an unlisted host |
 | `--production-hosts` (or `LOAD_PRODUCTION_HOSTS`) | none | Extra hosts that count as production, comma-separated |
 | `--report-dir`, `--run-id` | `load-report`, a UTC timestamp | Where the report goes; the tag in player names |
 

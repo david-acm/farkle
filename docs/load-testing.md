@@ -13,7 +13,7 @@ local quickstart and every option.
 |---|---|
 | Runner (NBomber, Kiota client + `/hubs/game`), S1–S6 | Done |
 | Client-side broadcast transit (`BroadcastClock`), p50/p95 per message type | Done |
-| Production guard, load-data tagging, `cleanup.sql` | Done |
+| Production guard (fails closed), load-data tagging, `cleanup.sql` | Done |
 | `Ops - Load Test` workflow (`load-test.yml`, manual only) | Done |
 | **Baseline on a production-sized environment** | **Not run.** It needs the dev workload provisioned and costs money; the owner decides when |
 | **SLOs confirmed** | **No: the thresholds below are proposals** until the baseline exists |
@@ -24,7 +24,8 @@ local quickstart and every option.
   also needs a reviewer on the `load-test-production` environment.
 - The target runs with **`Dice:Scripted=true`**. Without it a roll can have no scoring die, and the
   virtual player's keep is rejected, so the game script fails.
-- The target is **not production**, unless the run is deliberate (see the guard below).
+- The target is **allow-listed for load** (`LOAD_ALLOWED_HOSTS`) and is **not production**, unless
+  the run is deliberate (see the guard below).
 - The target is ready: the workflow waits on `/health/ready` like the post-deploy smoke.
 
 ## Scenarios
@@ -80,15 +81,25 @@ telemetry.
 
 ## Safety guard
 
-The runner refuses a target that looks like production unless `--allow-production true` is passed:
+The guard **fails closed**. It decides in this order:
 
-- a host whose first label ends in `-prod` (the production Container App is `ca-hotdice-web-prod`,
-  from `infra/modules/workload.bicep`), or
-- a host listed in `--production-hosts` / `LOAD_PRODUCTION_HOSTS`. Set the repository variable
-  `LOAD_PRODUCTION_HOSTS` to any custom production domain.
+1. **Production is refused** unless `--allow-production true` is passed, even if the host is also
+   allow-listed. Production is:
+   - the live app, `ca-hotdice-web-dev.bluetree-017e5a60.eastus2.azurecontainerapps.io`. It is named
+     "dev" (`infra/env/dev.bicepparam`), so no naming rule could find it, and it is listed in
+     `ProductionGuard.KnownProductionHosts`;
+   - any host in `--production-hosts` / `LOAD_PRODUCTION_HOSTS` (for example a custom domain);
+   - any host whose first label ends in `-prod`.
+2. **Loopback is allowed** (`localhost`, `127.0.0.0/8`, `::1`), for the local quickstart.
+3. **Any other host is refused** unless it is allow-listed for load with `--allowed-hosts` /
+   `LOAD_ALLOWED_HOSTS`. That covers every other `*.azurecontainerapps.io` host and any private IP.
+   Name the ephemeral environment built for the test there. `--allow-production true` also lets an
+   unlisted host through.
 
-In the workflow, `allow_production: true` also adds a job on the reviewer-gated
-`load-test-production` environment, so a second person approves before any load starts.
+In the workflow, set the repository variable `LOAD_ALLOWED_HOSTS` to the test environment's host.
+`allow_production: true` adds a job on the reviewer-gated `load-test-production` environment, so a
+second person approves before any load starts. That environment does not exist yet; the owner
+creates it, with required reviewers, before the first production-level run.
 
 ## Load data
 
