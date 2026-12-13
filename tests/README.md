@@ -129,4 +129,26 @@ dotnet test tests/HotDice.E2eTests/HotDice.E2eTests.csproj --filter "FullyQualif
 (`dotnet tool install -g Microsoft.Playwright.CLI`). 🐳 `HotDice.WebTests` accepts an existing
 Postgres through the `FARKLE_TEST_PG` connection string, otherwise it starts a Testcontainers one.
 
+### 🌪️ Chaos experiments (#424)
+
+`HotDice.WebTests/Chaos/` holds fault-injection experiments tagged `Category=Chaos`. Each one injects
+a fault through a test-only seam (`Harness/Chaos/`), clears it, and then checks the steady state in
+`SteadyState`: every player converges on the server snapshot, no turn is stuck, the view never moves
+back to an older version, and no 5xx leaks. The fault seams are:
+
+| Seam | Fault |
+|---|---|
+| `ChaosHubContext` | hold, duplicate or fail one game's SignalR push |
+| `ChaosNotificationGates` | hold a notification before its snapshot is loaded |
+| `ChaosCommitFaults` | delay a game's commit, or fail it with a database or concurrency error |
+| `ClientHttpFaults` | hold a client's response |
+
+`ChaosPlayer` drives the real `HotDice.Ui` store, `GameHubService` and `GameSessionLifecycle`. Faults
+are released with gates, never with sleeps, so every run is the same. An experiment that exposes a
+bug stays in the suite, skipped with the issue number and the observed failure.
+
+```bash
+dotnet test tests/HotDice.WebTests/HotDice.WebTests.csproj --filter "Category=Chaos"
+```
+
 📊 Coverage helpers live in `scripts/` (`coverage.sh`, `coverage-html.sh`, `diff-coverage.sh`).
