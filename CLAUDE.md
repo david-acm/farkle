@@ -172,6 +172,12 @@ A slice broadcasts by **returning** a `GameNotifications.*` from its endpoint �
 directly. Because it rides the Marten outbox, a broadcast only fires for events that actually committed.
 The client (`GameHubService`) listens and dispatches a BlazorState action so other players' UIs update live.
 
+**A failed push is retried (#437).** `NotificationRetryPolicy` (an `IHandlerPolicy` on the `GameNotifications`
+handler chains only — never the Wolverine.HTTP endpoints) retries twice at once, then with 0.1 s / 0.5 s / 2 s
+cooldowns, then dead-letters and logs at Error with the `GameId` (category `GameNotifier`). Retrying is safe:
+the notifier re-reads the latest snapshot and clients drop stale versions. Telemetry runs after the push in
+the same chain and never throws, so it logs exactly once per committed change.
+
 **Versioned snapshots (#422).** Every game payload — each broadcast, each command response and
 `GET /api/games/{id}` — carries `Version`, the game stream's version it was built from (`GameState.Version`;
 command responses get the post-append version from `SliceOutcome`). The client store applies a snapshot only

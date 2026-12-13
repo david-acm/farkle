@@ -72,6 +72,9 @@ public static class CritterStackServiceExtensions
       // touch IDocumentSession silently don't commit. Turns on the Marten transactional middleware.
       opts.Policies.AutoApplyTransactions();
 
+      // #437 — retry a failed live-update push instead of dead-lettering it on the first throw.
+      opts.Policies.Add(new NotificationRetryPolicy());
+
       // #303 — the Wolverine.HTTP game endpoints live in this (HotDice) assembly's slices.
       opts.Discovery.IncludeAssembly(typeof(CritterStackServiceExtensions).Assembly);
       foreach (var assembly in additionalEndpointAssemblies)
