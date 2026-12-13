@@ -14,6 +14,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <RootNamespace>HotDice.LoadTests</RootNamespace>
+    <!-- NBomber's advice for a load generator: server GC keeps the client from being the bottleneck. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
