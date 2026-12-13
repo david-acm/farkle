@@ -69,12 +69,12 @@ public class SummaryReportShould
         SummaryReport.Markdown(Header(), Steps, Transit, Slos, null).Should().NotContain("Hot stream");
 
         var hot = new HotStreamResult(
-            new ConsistencyReport(120, [7], 130, 131, false),
+            [new HotGameReport(4321, new ConsistencyReport(120, [7], 130, 131, false))],
             new Dictionary<string, int> { ["200"] = 120, ["400 RolledTwice"] = 30, ["500"] = 2 });
         var md = SummaryReport.Markdown(Header("s5"), Steps, Transit, Slos, hot);
 
         md.Should().Contain("### Hot stream (S5)");
-        md.Should().Contain("❌ inconsistent: 120 accepted, highest accepted version 130, read back 131, repeated versions 7");
+        md.Should().Contain("Game 4321: ❌ inconsistent: 120 accepted, highest accepted version 130, read back 131, repeated versions 7");
         md.Should().Contain("| 400 RolledTwice | 30 |");
         md.Should().Contain("| 500 | 2 |");
     }
@@ -82,9 +82,13 @@ public class SummaryReportShould
     [Fact]
     public void ConfirmAConsistentHotStream()
     {
-        var hot = new HotStreamResult(new ConsistencyReport(5, [], 9, 9, true), new Dictionary<string, int>());
+        var hot = new HotStreamResult(
+            [new HotGameReport(1, new ConsistencyReport(5, [], 9, 9, true)), new HotGameReport(2, new ConsistencyReport(3, [], 4, 4, true))],
+            new Dictionary<string, int>());
 
-        SummaryReport.Markdown(Header("s5"), Steps, Transit, Slos, hot)
-            .Should().Contain("✅ consistent: 5 accepted, highest accepted version 9, read back 9");
+        var md = SummaryReport.Markdown(Header("s5"), Steps, Transit, Slos, hot);
+
+        md.Should().Contain("- Game 1: ✅ consistent: 5 accepted, highest accepted version 9, read back 9");
+        md.Should().Contain("- Game 2: ✅ consistent: 3 accepted, highest accepted version 4, read back 4");
     }
 }

@@ -7,8 +7,11 @@ namespace HotDice.LoadTests.Measurement;
 /// <summary>What a run was, for the report header.</summary>
 public sealed record RunHeader(string RunId, LoadScenario Scenario, string Target, LoadOptions Options);
 
-/// <summary>The S5 hot-stream results: the consistency check plus each command outcome counted.</summary>
-public sealed record HotStreamResult(ConsistencyReport Consistency, IReadOnlyDictionary<string, int> Outcomes);
+/// <summary>One hot game's consistency check (a hot game that finishes is replaced, so S5 can have several).</summary>
+public sealed record HotGameReport(int GameId, ConsistencyReport Consistency);
+
+/// <summary>The S5 hot-stream results: each hot game's consistency check plus each command outcome counted.</summary>
+public sealed record HotStreamResult(IReadOnlyList<HotGameReport> Games, IReadOnlyDictionary<string, int> Outcomes);
 
 /// <summary>Renders a run as Markdown: the file the workflow appends to $GITHUB_STEP_SUMMARY.</summary>
 public static class SummaryReport
@@ -61,7 +64,7 @@ public static class SummaryReport
 
         if (hotStream is not null)
         {
-            var c = hotStream.Consistency;
+            var c = hotStream.Games[0].Consistency;
             md.AppendLine();
             md.AppendLine("### Hot stream (S5)");
             md.AppendLine();
