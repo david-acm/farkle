@@ -19,11 +19,7 @@ public partial class GameState
       {
         var p = action.Payload;
         if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
-        State.GameStage    = p.Stage;
-        State.HostPlayerId = p.HostPlayerId;
-        State.Roster       = p.Roster
-          .Select(lp => new PlayerStanding(lp.PlayerId, lp.Name, 0, lp.Color))
-          .ToList();
+        State.ApplySharedView(SharedView.Of(p)); // #433
         return Task.CompletedTask;
       }
     }

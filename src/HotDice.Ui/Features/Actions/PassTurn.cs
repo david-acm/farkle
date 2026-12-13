@@ -21,12 +21,7 @@ public partial class GameState
         // while the request was in flight; it already shows the turn this pass moved to.
         if (!State.ShouldApply(response.Version)) return;
 
-        State.CurrentPlayerId = response.CurrentPlayerId;
-        State.TurnNumber = response.TurnNumber; // #244
-        State.Scoreboard = (response.Scoreboard ?? [])
-          .Select(p => new PlayerStanding(p.PlayerId, p.Name, p.Score, p.Color))
-          .ToList();
-        State.WinnerName = response.Winner?.Name;
+        State.ApplySharedView(SharedView.Of(response)); // #433
         // Reset dice and turn score for the next turn.
         State.DiceInPlay.Clear();
         State.TurnScore = new(0);

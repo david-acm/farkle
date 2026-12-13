@@ -28,13 +28,7 @@ public partial class GameState
 
         var turnMoved = State.CurrentPlayerId != p.CurrentPlayerId;
 
-        State.CurrentPlayerId = p.CurrentPlayerId;
-        State.TurnNumber      = p.TurnNumber; // #244
-        State.Scoreboard      = p.Scoreboard
-          .Select(s => new PlayerStanding(s.PlayerId, s.Name, s.Score, s.Color))
-          .ToList();
-        State.Roster          = State.Scoreboard;
-        State.WinnerName      = p.Winner?.Name;
+        State.ApplySharedView(SharedView.Of(p)); // #433
 
         // A waiting player leaving does not touch the turn in flight. Only when the in-turn player
         // left does the turn move on: clear their dice and start a fresh awaiting-roll turn.

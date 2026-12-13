@@ -31,7 +31,7 @@ public partial class GameState
                 // change it carries (someone left) would otherwise be lost with the older broadcast.
                 if (State.IsMyTurn && p.CurrentPlayerId == State.PlayerId.Value)
                 {
-                    ApplyShared(p);
+                    State.ApplySharedView(SharedView.Of(p));
                     return Task.CompletedTask;
                 }
 
@@ -90,18 +90,9 @@ public partial class GameState
 
                 State.DiceInPlay = dice;
                 State.TurnScore  = new(p.TurnScore);
-                ApplyShared(p);
+                State.ApplySharedView(SharedView.Of(p)); // #433 — the whole shared view, winner included
 
                 return Task.CompletedTask;
-            }
-
-            private void ApplyShared(GameStateResponse p)
-            {
-                State.CurrentPlayerId = p.CurrentPlayerId;
-                State.TurnNumber      = p.TurnNumber; // #244 — keep spectators' turn ordinal current
-                State.Scoreboard = (p.Scoreboard ?? [])
-                    .Select(s => new PlayerStanding(s.PlayerId, s.Name, s.Score, s.Color))
-                    .ToList();
             }
         }
     }
