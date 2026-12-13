@@ -219,7 +219,8 @@ public class SharedViewShould : HandlerTestContext
       _ => throw new ArgumentOutOfRangeException(nameof(handler)),
     };
 
-    State.AppliedVersion.Should().Be(expected.Claims ? 9 : 5,
+    State.AppliedVersion.Should().Be(9, "the view now shows the v9 payload");
+    State.ClaimedVersion.Should().Be(expected.Claims ? 9 : 5,
       expected.Claims ? "the payload carries the whole shared view and is newer" : "a partial payload never claims its version");
     State.GameStage.Should().Be(expected.Stage, "stage");
     State.CurrentPlayerId.Should().Be(expected.CurrentPlayerId, "current player");
@@ -235,7 +236,7 @@ public class SharedViewShould : HandlerTestContext
     // Nothing was claimed, so the full payload at the same version still applies — winner included.
     await Sender.Send(new GameState.RemotePlayerAbandoned.Action(new PlayerAbandonedResponse(
       Game, Alice, "Alice", "Finished", Bob, NewScores, BobWon, TurnNumber: 4, Version: 9)));
-    State.AppliedVersion.Should().Be(9);
+    State.ClaimedVersion.Should().Be(9);
     State.WinnerName.Should().Be("Bob");
     State.Scoreboard.Select(p => p.Score).Should().Equal(newScores);
   }
