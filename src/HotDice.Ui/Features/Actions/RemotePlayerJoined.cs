@@ -18,12 +18,9 @@ public partial class GameState
       public override Task Handle(Action action, CancellationToken aCancellationToken)
       {
         var p = action.Payload;
-        if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
-        State.GameStage    = p.Stage;
-        State.HostPlayerId = p.HostPlayerId;
-        State.Roster       = p.Roster
-          .Select(lp => new PlayerStanding(lp.PlayerId, lp.Name, 0, lp.Color))
-          .ToList();
+        var view = SharedView.Of(p);
+        if (!State.ShouldApply(p.Version, view.IsComplete)) return Task.CompletedTask; // #422/#433
+        State.ApplySharedView(view);
         return Task.CompletedTask;
       }
     }

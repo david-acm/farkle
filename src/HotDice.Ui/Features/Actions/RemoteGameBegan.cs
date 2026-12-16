@@ -18,14 +18,9 @@ public partial class GameState
       public override Task Handle(Action action, CancellationToken aCancellationToken)
       {
         var p = action.Payload;
-        if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
-        State.GameStage       = p.Stage;
-        State.CurrentPlayerId = p.CurrentPlayerId;
-        State.HostPlayerId    = p.HostPlayerId;
-        State.TurnNumber      = p.TurnNumber; // #244
-        State.Scoreboard      = p.Roster
-          .Select(lp => new PlayerStanding(lp.PlayerId, lp.Name, 0, lp.Color))
-          .ToList();
+        var view = SharedView.Of(p);
+        if (!State.ShouldApply(p.Version, view.IsComplete)) return Task.CompletedTask; // #422/#433
+        State.ApplySharedView(view);
         // Play begins with the first player awaiting a roll, nothing committed yet — the same reset
         // the host's own BeginGame response makes, which the guard drops when this broadcast of the
         // same version beat it (#422).

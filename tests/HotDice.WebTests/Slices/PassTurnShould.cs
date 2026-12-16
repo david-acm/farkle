@@ -98,6 +98,31 @@ public class PassTurnShould(AppFixture fixture) : IntegrationTest(fixture)
     pass.Winner.Should().BeEquivalentTo(new ContractWinner(player1, "David", 5_000));
   }
 
+  // #433 — a pass response carries no stage, so the client derives it (a winner → Finished, else
+  // Rolling). It must agree with the stage the server's own snapshot reports after the pass.
+  [Fact]
+  public async Task LetTheClientDeriveTheServersStage_AfterAWinningPass()
+  {
+    var (gameId, player1, _) = await StartGameOnePassFromAWinAsync();
+
+    var pass = await UiGameService.PassTurnAsync(gameId, player1);
+    var snapshot = await UiGameService.GetGameStateAsync(gameId);
+
+    HotDice.Ui.Features.GameState.SharedView.Of(pass).Stage.Should().Be(snapshot!.Stage).And.Be("Finished");
+  }
+
+  [Fact]
+  public async Task LetTheClientDeriveTheServersStage_AfterAPassWithoutAWinner()
+  {
+    var (gameId, player1, _) = await StartTwoPlayerGameAsync();
+    await RollKeepScoringDiceAsync(gameId, player1);
+
+    var pass = await UiGameService.PassTurnAsync(gameId, player1);
+    var snapshot = await UiGameService.GetGameStateAsync(gameId);
+
+    HotDice.Ui.Features.GameState.SharedView.Of(pass).Stage.Should().Be(snapshot!.Stage).And.Be("Rolling");
+  }
+
   // Rolls for player 1 and keeps every scoring die (1s and 5s), returning the resulting turn score.
   private async Task<int> RollKeepScoringDiceAsync(int gameId, int player1)
   {

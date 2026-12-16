@@ -53,23 +53,10 @@ public partial class GameState
 
       private void Apply(GameStateResponse snapshot, int playerId)
       {
-        State.CurrentPlayerId = snapshot.CurrentPlayerId;
-        State.TurnNumber      = snapshot.TurnNumber; // #244
-        State.GameStage       = snapshot.Stage;
-        State.HostPlayerId    = snapshot.HostPlayerId;
-        State.WinnerName      = snapshot.Winner?.Name;
-
-        var standings = snapshot.Scoreboard
-          .Select(p => new PlayerStanding(p.PlayerId, p.Name, p.Score, p.Color))
-          .ToList();
-        // Never wipe a known roster to empty: the read model is eventually consistent, so a
-        // reconcile right after joining (#236) can read a view that exists but hasn't projected
-        // the just-joined player yet. Keep what we have; the PlayerJoined broadcast fills it in.
-        if (standings.Count > 0)
-        {
-          State.Scoreboard = standings;
-          State.Roster     = standings;
-        }
+        // #433 — the same shared view every versioned handler applies. It never wipes a known
+        // roster to empty: a reconcile right after joining (#236) can read a view that hasn't got
+        // the just-joined player yet; the PlayerJoined broadcast fills it in.
+        State.ApplySharedView(SharedView.Of(snapshot));
 
         // Dice and the in-progress turn score belong to the player whose turn it is.
         // In live play other players never see the active player's dice, so a restoring

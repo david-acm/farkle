@@ -78,18 +78,26 @@ public partial class GameState : State<GameState>
   // player's own command responses and restores, in whatever order the network delivers them;
   // every one passes through ShouldApply, so the view never moves back to an older version.
   internal long AppliedVersion { get; set; }
+  // #433 — the newest version applied by a payload that carries the WHOLE shared view. Every other
+  // payload at a claimed version is dropped, so only a complete one may claim (SharedView.IsComplete).
+  // A partial one (a lobby-shaped payload past the lobby) moves AppliedVersion but not the claim,
+  // leaving that version to the full payload (TurnChanged, PlayerAbandoned, a restore, …).
+  internal long ClaimedVersion { get; set; }
 
   // #422 — the one guard every server snapshot passes: apply it only if it is newer than what the
-  // store shows, and record it. Equal or older versions are dropped (GameNotifier re-reads the
-  // latest snapshot, so duplicates and coalesced versions are normal). Version 0 means unknown
-  // (a server revision from before #422, or a snapshot stored before Version existed): applied as
-  // it always was, without moving the guard. The in-turn player's own dice, selection and turn
-  // score are local state the guard never touches (see RollDice / KeepDice / SetDiceAside).
-  internal bool ShouldApply(long version)
+  // store shows, and record it. Older versions are dropped (GameNotifier re-reads the latest
+  // snapshot, so duplicates and coalesced versions are normal); a complete payload at the version a
+  // partial one showed still applies, a duplicate of a claimed or partial version does not. Version 0
+  // means unknown (a server revision from before #422, or a snapshot stored before Version existed):
+  // applied as it always was, without moving the guard. The in-turn player's own dice, selection and
+  // turn score are local state the guard never touches (see RollDice / KeepDice / SetDiceAside).
+  internal bool ShouldApply(long version, bool claimsVersion = true)
   {
     if (version <= 0) return true;
-    if (version <= AppliedVersion) return false;
+    if (version <= ClaimedVersion) return false;
+    if (claimsVersion ? version < AppliedVersion : version <= AppliedVersion) return false;
     AppliedVersion = version;
+    if (claimsVersion) ClaimedVersion = version;
     return true;
   }
 
@@ -134,6 +142,7 @@ public partial class GameState : State<GameState>
     HasActedThisTurn = false;
     DiceKeptThisTurn = 0;
     AppliedVersion   = 0; // versions are per game stream; a new game starts from scratch
+    ClaimedVersion   = 0;
   }
 }
 

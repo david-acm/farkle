@@ -19,12 +19,7 @@ public partial class GameState
             {
                 var p = action.Payload;
                 if (!State.ShouldApply(p.Version)) return Task.CompletedTask; // #422 — older than the view
-                State.CurrentPlayerId = p.CurrentPlayerId;
-                State.TurnNumber = p.TurnNumber; // #244
-                State.Scoreboard = (p.Scoreboard ?? [])
-                    .Select(s => new PlayerStanding(s.PlayerId, s.Name, s.Score, s.Color))
-                    .ToList();
-                State.WinnerName = p.Winner?.Name;
+                State.ApplySharedView(SharedView.Of(p)); // #433
                 State.DiceInPlay.Clear();
                 State.TurnScore = new(0);
                 // #286 — the turn moved on; reset the local stage to a fresh awaiting-roll turn.
